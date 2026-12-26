@@ -275,9 +275,7 @@ func TestTheLiveVersionAnswersForACrashedOne(t *testing.T) {
 		b, _ := io.ReadAll(r.Body)
 		_, _ = io.WriteString(w, "old "+r.Method+" "+string(b))
 	}
-	gone := httptest.NewServer(http.NotFoundHandler())
-	nobody := gone.Listener.Addr().String()
-	gone.Close()
+	const nobody = "127.0.0.1:1" // a port that was just given back may already belong to the next server of this test
 	large := strings.Repeat("x", smallBody+1)
 	for _, c := range []struct {
 		name, target, method, body string
