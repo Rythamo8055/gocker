@@ -299,6 +299,7 @@ func (l *link) dialEngine(ctx context.Context) (net.Conn, error) {
 		}
 		return nil, explain(err, l.name(), l.target())
 	}
+	conn.(*channel).over = c
 	return conn, nil
 }
 
@@ -327,8 +328,22 @@ func dialOver(ctx context.Context, c *ssh.Client, network, addr string) (net.Con
 
 type channel struct {
 	net.Conn
+	over  *ssh.Client // set where a cut must not look like the end, see Read
 	mu    sync.Mutex
 	timer *time.Timer
+}
+
+// Read tells a cut from an end. When the connection breaks, the library ends each channel as if the other side had said
+// all it had to say: half the output of a command would look like the whole, and the panel would wait for a command
+// that nobody listens to any more. So the server is asked for a sign of life, which costs one way there and back.
+func (c *channel) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	if err == io.EOF && c.over != nil {
+		if _, _, gone := c.over.SendRequest("keepalive@openssh.com", true, nil); gone != nil {
+			err = io.ErrUnexpectedEOF
+		}
+	}
+	return n, err
 }
 
 func (c *channel) SetDeadline(t time.Time) error {

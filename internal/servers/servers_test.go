@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -291,6 +292,32 @@ func TestReachThrough(t *testing.T) {
 	})}
 	go func() { _ = engine.Serve(l) }()
 	defer engine.Close()
+	v.link.learned(socket)
+	// An answer that ends is one thing, a line that is cut in the middle of it another.
+	for _, cut := range []bool{false, true} {
+		half := filepath.Join(dir, fmt.Sprint(cut))
+		far, err := net.Listen("unix", half)
+		must(t, err)
+		v.link.learned(half)
+		conn, err := v.link.dialEngine(ctx)
+		must(t, err)
+		said, err := far.Accept()
+		must(t, err)
+		_, _ = io.WriteString(said, "half")
+		_, err = io.ReadFull(conn, make([]byte, 4))
+		must(t, err)
+		want := io.EOF
+		if cut {
+			want = io.ErrUnexpectedEOF
+			d.drop()
+		} else {
+			_ = said.Close()
+		}
+		if n, err := conn.Read(make([]byte, 4)); n != 0 || err != want {
+			t.Errorf("cut %v: %d %v", cut, n, err)
+		}
+		_, _, _ = conn.Close(), said.Close(), far.Close()
+	}
 	v.link.learned(socket)
 	if st := v.drv.Status(ctx); !st.Available || st.Version != "29.1.0" {
 		t.Errorf("%+v", st)
