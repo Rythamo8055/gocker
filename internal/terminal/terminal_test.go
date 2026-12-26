@@ -407,9 +407,8 @@ func TestMachine(t *testing.T) {
 		w.send(c, websocket.MessageBinary, "echo secret=$GOCKER_SECRET."+enter)
 		w.until(c, "secret=.") // our own variables are not handed on
 		w.send(c, websocket.MessageText, `{"rows":33,"cols":111}`)
-		time.Sleep(200 * time.Millisecond)
-		w.send(c, websocket.MessageBinary, "stty size"+enter)
-		w.until(c, "33 111")
+		w.send(c, websocket.MessageBinary, `until [ "$(stty size)" = "33 111" ]; do sleep 0.1; done; echo size$((40+2))`+enter) // it takes a moment
+		w.until(c, "size42")
 	}
 	w.send(c, websocket.MessageBinary, "exit 3"+enter)
 	if _, b := w.until(c, ""); b == nil || b.Code != 3 || b.End != "" {
