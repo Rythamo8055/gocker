@@ -231,7 +231,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        panel: [coolify, dokploy, kamal]
+        panel: [coolify, dokploy]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -282,7 +282,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        panel: [coolify, dokploy]
+        panel: [coolify, dokploy, kamal]
     env:
       GOCKER_TAKEOVER_TEST: ${{ matrix.panel }}
       GOCKER_TAKEOVER_PROGRAM: /tmp/gocker
