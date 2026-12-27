@@ -131,6 +131,7 @@ func TestKamalComesBack(t *testing.T) {
 func TestNextVersionsOfKamalComeFromARepository(t *testing.T) {
 	ctx, c := context.Background(), newKamalConversion(t)
 	c.addRepo("repo_shop")
+	c.p.Grants = grants(core.GrantRepo, "repo_shop", core.LevelUse)
 	choice := map[string]takeChoice{}
 	for _, h := range c.all {
 		choice[h.ID] = takeChoice{ID: h.ID}

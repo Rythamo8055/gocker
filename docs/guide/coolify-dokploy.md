@@ -5,6 +5,8 @@ description: Convert a whole Coolify or Dokploy server into a Gocker server with
 ---
 Gocker can take over a server that runs Coolify or Dokploy, with everything on it. Nothing old is deleted, and one click brings the old panel back.
 
+Your apps came with Kamal? See [Move from Kamal](kamal.md).
+
 ## Convert the whole server
 
 This works when the old panel runs on the same machine. You need Gocker 0.3.1 or newer.

@@ -90,10 +90,12 @@ export default async function takeover({ signal, refresh }) {
     // The code of these apps is not known here, so somebody can say where their next versions are built from.
     const code = new Map();
     const codeOf = (place, list) => {
-      if (!repos.length || !list.some((i) => i.codeAway)) return null;
-      const f = field('code' + code.size, t('New versions come from', 'Yeni sürümler nereden gelsin'), { options: [['', t('Images, as until now', 'Şimdiye kadar olduğu gibi imajlardan')], ...repos.map((r) => [r.id, r.fullName])], help: t('With a repository Gocker builds each next version from its Dockerfile. The version that runs now comes along as it is.', 'Bir depo seçerseniz Gocker sonraki sürümleri oradaki Dockerfile ile hazırlar. Şu an çalışan sürüm olduğu gibi gelir.') });
+      if (!list.some((i) => i.codeAway)) return null;
+      const box = (...c) => h('div', { class: 'stack-xs', style: 'padding:.9rem 1.25rem 1.25rem' }, c);
+      if (!repos.length) return box(h('p', { class: 'small muted' }, around(t('Shall Gocker build the next versions from your code? Connect the repository under {0} before you start, then you can choose it here.', 'Sonraki sürümleri Gocker kodunuzdan mı hazırlasın? Başlamadan önce depoyu {0} bölümünde bağlayın, sonra burada seçebilirsiniz.'), h('a', { href: '#/repos' }, t('Code', 'Kodlar')))));
+      const f = field('code' + code.size, t('New versions come from', 'Yeni sürümler nereden gelsin'), { options: [['', t('Images, as until now', 'Şimdiye kadar olduğu gibi imajlardan')], ...repos.map((r) => [r.id, r.fullName])], help: t('With a repository Gocker builds each next version from its Dockerfile. The version that runs now comes along as it is. This cannot be changed later.', 'Bir depo seçerseniz Gocker sonraki sürümleri oradaki Dockerfile ile hazırlar. Şu an çalışan sürüm olduğu gibi gelir. Bu sonradan değiştirilemez.') });
       code.set(place, f.querySelector('select'));
-      return h('div', { style: 'max-width:420px' }, f);
+      return box(h('div', { style: 'max-width:420px' }, f));
     };
     const label = h('span'), go = btn(label, () => start(), { kind: 'primary', icon: 'flow' }), room = h('div', { role: 'status' }), lost = h('div', { role: 'status' });
     const tight = (n) => space.free > 0 && n + 2 ** 30 > space.free; // free is 0 when nobody knows; the server keeps the same reserve
