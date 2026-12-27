@@ -1,13 +1,20 @@
 package main
 
 import (
+	"bytes"
+	"cmp"
+	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/boracomet/gocker/internal/catalog"
+	"github.com/boracomet/gocker/internal/core"
 )
 
 // templateFields is what a person has to fill in, because Gocker cannot know it.
@@ -19,6 +26,9 @@ var templateFields = map[string][]m{
 	"adminer":    {{"key": "server", "value": "shop-database"}},
 	"static":     {{"key": "title", "value": "Opening soon"}, {"key": "text", "value": "Come back on Monday."}},
 }
+
+// firstPage is what a visitor opens of an app that has nothing at its main address.
+var firstPage = map[string]string{"typesense": "/health"}
 
 // The real test takes long, so a field that it does not fill in must be noticed before.
 func TestReadyMadeAppsAreFilledIn(t *testing.T) {
@@ -89,15 +99,15 @@ func TestReadyMadeApps(t *testing.T) {
 			start := time.Now()
 			s.waitLiveWithin(1, 12*time.Minute)
 			t.Logf("live after %s", time.Since(start).Round(time.Second))
-			s.answers(x.Web)
+			s.answers(x.Web, cmp.Or(firstPage[x.ID], "/"))
 			s.b.call("POST", "/apps/"+s.id+"/restart", m{}, nil, 200)
-			s.answers(x.Web)
+			s.answers(x.Web, cmp.Or(firstPage[x.ID], "/"))
 		})
 	}
 }
 
 // answers waits until the app runs and, for a web app, sends its visitors a page and not an error.
-func (s site) answers(web bool) {
+func (s site) answers(web bool, path string) {
 	s.t.Helper()
 	code, body := 0, ""
 	eventually(s.t, "the app to answer", 5*time.Minute, func() bool {
@@ -107,7 +117,7 @@ func (s site) answers(web bool) {
 		if !web {
 			return true
 		}
-		code, body = s.visit()
+		code, body = s.visitAt(path, "")
 		return code >= 200 && code < 400
 	})
 	if web {
@@ -126,4 +136,86 @@ func (s site) lastLines() string {
 	defer res.Body.Close()
 	out, _ := io.ReadAll(res.Body)
 	return string(out)
+}
+
+// TestReadyMadeAppsMoveOn starts search engines in the version before ours, puts something in and moves them on to ours.
+// What was in there must still be found: the files of one version of Meilisearch are nothing to the next by themselves.
+func TestReadyMadeAppsMoveOn(t *testing.T) {
+	if os.Getenv("GOCKER_TEMPLATE_TEST") != "1" || !strings.HasPrefix(cmp.Or(os.Getenv("GOCKER_TEMPLATE_PART"), "1/"), "1/") {
+		t.Skip("set GOCKER_TEMPLATE_TEST=1 to start search engines in the container engine of this machine")
+	}
+	cfg, b := startGocker(t)
+	for _, x := range []struct {
+		id, before, key string
+		fill            [][2]string // where to, and what
+		find            string
+	}{
+		{"meilisearch", "getmeili/meilisearch:v1.58", "MEILI_MASTER_KEY", [][2]string{{"/indexes/shoes/documents", `[{"id":1,"name":"red shoe"}]`}}, "/indexes/shoes/search?q=sheo"},
+		{"typesense", "typesense/typesense:29.1", "TYPESENSE_API_KEY", [][2]string{
+			{"/collections", `{"name":"shoes","fields":[{"name":"name","type":"string"}]}`},
+			{"/collections/shoes/documents", `{"id":"1","name":"red shoe"}`},
+		}, "/collections/shoes/documents/search?q=sheo&query_by=name"},
+	} {
+		t.Run(x.id, func(t *testing.T) {
+			tpl, _ := catalog.Get(x.id)
+			env, err := tpl.Render("moves-on", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			key := env[slices.IndexFunc(env, func(e core.EnvVar) bool { return e.Key == x.key })].Value
+			var a appAnswer
+			here := *b
+			here.t = t
+			here.call("POST", "/apps", m{"name": "Moves on " + x.id, "source": "image", "driver": "docker", "image": x.before, "port": tpl.Port, "web": true,
+				"healthPath": tpl.HealthPath, "memoryMb": tpl.MemoryMB, "env": env, "volumes": tpl.Volumes}, &a, 200)
+			s := site{t, &here, cfg, a.Item.ID, a.Item.Slug}
+			defer func() {
+				if t.Failed() {
+					t.Log(s.lastLines())
+				}
+			}()
+			ask := func(method, path, body string) (int, string) {
+				req, _ := http.NewRequest(method, "http://"+cfg.HTTPAddr+path, bytes.NewBufferString(body))
+				req.Host = s.slug + ".localhost"
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Authorization", "Bearer "+key)
+				req.Header.Set("X-TYPESENSE-API-KEY", key)
+				res, err := http.DefaultClient.Do(req)
+				if err != nil {
+					return 0, err.Error()
+				}
+				defer res.Body.Close()
+				out, _ := io.ReadAll(res.Body)
+				return res.StatusCode, string(out)
+			}
+			found := func(when string) {
+				t.Helper()
+				last := ""
+				defer func() {
+					if t.Failed() {
+						t.Log(when, last)
+					}
+				}()
+				eventually(t, when, 3*time.Minute, func() bool {
+					var code int
+					code, last = ask("GET", x.find, "")
+					return code == 200 && json.Valid([]byte(last)) && strings.Contains(last, "red shoe")
+				})
+			}
+			s.waitLiveWithin(1, 6*time.Minute)
+			for _, f := range x.fill {
+				if code, out := ask("POST", f[0], f[1]); code < 200 || code > 299 {
+					t.Fatalf("%s: %d %s", f[0], code, out)
+				}
+			}
+			found("a search in the version before")
+			s.b.call("PATCH", "/apps/"+s.id, m{"image": tpl.Image}, nil, 200)
+			s.b.call("POST", "/apps/"+s.id+"/deploy", m{}, nil, 200)
+			s.waitLiveWithin(2, 6*time.Minute)
+			found("the same search in ours")
+			if code, _ := func() (int, string) { key = "wrong"; return ask("GET", x.find, "") }(); code != 401 && code != 403 {
+				t.Errorf("a wrong key gets %d", code)
+			}
+		})
+	}
 }

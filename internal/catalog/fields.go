@@ -99,3 +99,13 @@ func connect(port, database, user, password, full string) []Connection {
 	}
 	return append(out, hidden(core.T("Password", "Şifre"), password), hidden(core.T("Full address", "Tam adres"), full))
 }
+
+// searchKey opens everything in a search engine.
+func searchKey() Field {
+	return Field{Key: "key", Label: core.T("Main key", "Ana anahtar"), Secret: true, Generated: true, rule: longKeyRule,
+		Help: core.T("Your app signs in with it. Leave it empty and we make a strong one. You find it on the app's page afterwards.", "Uygulamanız bununla bağlanır. Boş bırakın, güçlü bir anahtar üretilir. Sonra uygulamanın sayfasında görebilirsiniz.")}
+}
+
+func searchLines(port, key string) []Connection {
+	return []Connection{line(core.T("Address for your other apps", "Diğer uygulamalarınız için adres"), "http://{{slug}}:"+port), hidden(core.T("Main key", "Ana anahtar"), "{{env:"+key+"}}")}
+}

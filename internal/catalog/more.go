@@ -97,4 +97,33 @@ var more = []Template{
 		Volumes:    []core.Volume{volume("data", "/var/lib/ntfy")},
 		Connection: []Connection{line(core.T("Sign-in name", "Giriş adı"), "admin"), hidden(core.T("First password", "İlk şifre"), "{{env:NTFY_PASSWORD}}")},
 	},
+	{
+		ID: "meilisearch", Name: "Meilisearch", Category: categoryApp, Icon: "search", Web: true, MemoryMB: 1024,
+		Description: core.T(
+			"A search box for your own website or app. It finds the right thing while people are still typing, also with typing mistakes. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page, make a key there that can only search.",
+			"Kendi siteniz ya da uygulamanız için bir arama kutusu. Daha yazarken doğru sonucu bulur, yazım hatası olsa bile. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar oluşturun."),
+		Fields: []Field{searchKey()},
+		// Only small updates arrive under this name. The data fits one version only; with MEILI_UPGRADE_DB a later one
+		// changes it at its first start.
+		Image: "getmeili/meilisearch:v1.60", Port: 7700, HealthPath: "/health", StartTime: slowStart,
+		Env: []core.EnvVar{
+			secret("MEILI_MASTER_KEY", "{{key}}"), plain("MEILI_ENV", "production"), plain("MEILI_NO_ANALYTICS", "true"),
+			plain("MEILI_DB_PATH", "/meili_data/data.ms"), plain("MEILI_UPGRADE_DB", "true"),
+			plain("MEILI_MAX_INDEXING_MEMORY", "600Mb"), // by itself it goes by the memory of the whole machine
+		},
+		Volumes:    []core.Volume{volume("data", "/meili_data")},
+		Connection: searchLines("7700", "MEILI_MASTER_KEY"),
+	},
+	{
+		ID: "typesense", Name: "Typesense", Category: categoryApp, Icon: "search", Web: true, MemoryMB: 1024,
+		Description: core.T(
+			"A very fast search box for your own website or app, also with typing mistakes. It keeps everything that can be searched in memory, so give it two to three times the size of that data. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page, make a key there that can only search.",
+			"Kendi siteniz ya da uygulamanız için çok hızlı bir arama kutusu, yazım hatası olsa bile bulur. Aranabilen her şeyi bellekte tutar, bu yüzden ona o verinin iki üç katı kadar bellek verin. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar oluşturun."),
+		Fields: []Field{searchKey()},
+		// After a start it reads everything into memory before it answers.
+		Image: "typesense/typesense:30.2", Port: 8108, HealthPath: "/health", StartTime: slowStart,
+		Env:        []core.EnvVar{secret("TYPESENSE_API_KEY", "{{key}}"), plain("TYPESENSE_DATA_DIR", "/data")},
+		Volumes:    []core.Volume{volume("data", "/data")},
+		Connection: searchLines("8108", "TYPESENSE_API_KEY"),
+	},
 }
