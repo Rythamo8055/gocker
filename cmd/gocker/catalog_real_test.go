@@ -79,7 +79,9 @@ func TestReadyMadeApps(t *testing.T) {
 	}
 	remove := func(s site) { // the password again: this test takes longer than one confirmation lasts
 		s.b.call("POST", "/auth/confirm", m{"password": e2ePassword}, nil, 200)
-		s.b.call("DELETE", "/apps/"+s.id+"?data=1", nil, nil, 200)
+		slow, c := *s.b, *s.b.c // an app may take its time to end
+		c.Timeout, slow.c = 2*time.Minute, &c
+		slow.call("DELETE", "/apps/"+s.id+"?data=1", nil, nil, 200)
 	}
 
 	for i, x := range list.Items {
