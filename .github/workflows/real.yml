@@ -360,33 +360,31 @@ jobs:
           set +e
           docker network create kamal
           mkdir -p /tmp/apps/shop/tls/web
-          openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj /CN=own.example.com -addext 'subjectAltName=DNS:own.example.com' -keyout /tmp/apps/shop/tls/web/key.pem -out /tmp/apps/shop/tls/web/cert.pem
+          openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj /CN=own.example.com -addext 'subjectAltName=DNS:own.example.com' -keyout /tmp/apps/shop/tls/web/key.pem -out /tmp/apps/shop/tls/web/cert.pem 2>/dev/null
           chmod -R a+rX /tmp/apps
-          docker run -d --name kamal-proxy --network kamal -p 80:80 -p 443:443 -v kamal-proxy-config:/home/kamal-proxy/.config/kamal-proxy -v /tmp/apps:/home/kamal-proxy/.apps-config basecamp/kamal-proxy:v0.10.5
+          docker run -d --name pebble --network kamal -e PEBBLE_VA_ALWAYS_VALID=1 -e PEBBLE_VA_NOSLEEP=1 ghcr.io/letsencrypt/pebble:latest
+          docker cp pebble:/test/certs/pebble.minica.pem /tmp/ca.pem; ls -l /tmp/ca.pem; chmod a+r /tmp/ca.pem
+          sudo ss -tanp | grep ':443 ' | head
+          for n in 1 2 3 4 5 6; do
+            docker run -d --name kamal-proxy --network kamal -p 80:80 -p 443:443 -e SSL_CERT_FILE=/ca.pem -v /tmp/ca.pem:/ca.pem:ro -v kamal-proxy-config:/home/kamal-proxy/.config/kamal-proxy -v /tmp/apps:/home/kamal-proxy/.apps-config basecamp/kamal-proxy:v0.10.5 && break
+            sudo ss -tanp | grep ':443 ' | head
+            docker rm -f kamal-proxy; sleep 5
+          done
           docker run -d --name shop-web-1 --network kamal nginx:alpine
           docker run -d --name api-web-1 --network kamal nginx:alpine
           sleep 3
           docker exec kamal-proxy kamal-proxy deploy --help
           a=$(docker inspect -f '{{.Id}}' shop-web-1 | cut -c1-12); b=$(docker inspect -f '{{.Id}}' api-web-1 | cut -c1-12)
           d=/home/kamal-proxy/.apps-config/shop/tls/web
+          flag=$(docker exec kamal-proxy kamal-proxy deploy --help 2>&1 | grep -o -e '--[a-z-]*acme[a-z-]*directory' | head -1); echo "flag $flag"
           docker exec kamal-proxy kamal-proxy deploy shop-web --target "$a:80" --host own.example.com --health-check-path / --tls --tls-certificate-path $d/cert.pem --tls-private-key-path $d/key.pem
-          docker exec kamal-proxy kamal-proxy deploy api-web --target "$b:80" --host own.example.com --host two.example.com --path-prefix /api --health-check-path /
+          docker exec kamal-proxy kamal-proxy deploy api-web --target "$b:80" --host own.example.com --path-prefix /api --health-check-path /
+          docker exec kamal-proxy kamal-proxy deploy le-web --target "$b:80" --host one.example.com --host two.example.com --health-check-path / --tls $flag https://pebble:14000/dir
           docker exec kamal-proxy kamal-proxy list --json
           docker exec kamal-proxy kamal-proxy list
-          docker exec kamal-proxy cat /home/kamal-proxy/.config/kamal-proxy/kamal-proxy.state
-          curl -sk --resolve own.example.com:443:127.0.0.1 https://own.example.com/ -o /dev/null -w '%{http_code} %{ssl_verify_result}\n'
-          exit 0
-      - name: Cron with the rights an app gets here
-        run: |
-          set +e
-          opts='--init --pids-limit 512 --cap-drop MKNOD --cap-drop NET_RAW --cap-drop AUDIT_WRITE --cap-drop SETFCAP --security-opt no-new-privileges'
-          docker build -t deb - <<'D'
-          FROM debian:12-slim
-          RUN apt-get update -qq && apt-get install -y -qq cron >/dev/null
-          D
-          docker run -d --name deb $opts deb bash -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && cron -f"
-          docker run -d --name deb-free deb bash -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && cron -f"
-          docker run -d --name alp $opts alpine sh -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && crond -f"
-          sleep 130
-          for c in deb deb-free alp; do echo "== $c"; docker inspect -f '{{.State.Running}}' $c; docker exec $c cat /tmp/x; docker logs $c 2>&1 | tail -5; done
+          for h in own one two; do curl -sk --resolve $h.example.com:443:127.0.0.1 https://$h.example.com/ -o /dev/null -w '%{http_code}\n'; done
+          docker exec kamal-proxy cat /home/kamal-proxy/.config/kamal-proxy/kamal-proxy.state; echo
+          docker exec kamal-proxy find /home/kamal-proxy -type f -exec ls -ln {} +
+          for f in $(docker exec kamal-proxy find /home/kamal-proxy/.config/kamal-proxy/certs -type f -name '*example*'); do echo "== $f"; docker exec kamal-proxy cat "$f" | grep -e '-----'; done
+          docker logs kamal-proxy 2>&1 | grep -v '"msg":"Request"' | tail -20
           exit 0
