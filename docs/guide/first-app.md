@@ -66,6 +66,8 @@ Such a folder is a door from the app to the machine, so only people who look aft
 
 Pick one, give it a name, done. There are databases such as PostgreSQL, MySQL, MariaDB, MongoDB and Valkey (Redis), and apps such as WordPress, Nextcloud, Immich, Paperless-ngx, n8n, Odoo, Jellyfin and Uptime Kuma. Passwords are made for you, and the data survives updates.
 
+Meilisearch and Typesense give your own website a search box. The page of the app shows the address for your other apps and the main key. That key opens everything, so it belongs only into apps that run on your server. For searches straight from the browser, let the search engine make a key that can only search, and give the app a domain.
+
 Apps that need a database or other helpers, such as WordPress, Ghost, Umami and Immich, bring them along and start as one app of several containers. These need Docker; with Podman they do not work.
 
 To put an existing dump into a database, open the app: **Bring your data along** shows the command for its kind. For the files of another app, such as an uploads folder, look under **Settings → Storage that stays**. The commands run on the machine of the app, next to your file. An administrator can upload the file under **Files** and run the command under **Terminal**, all in the panel.

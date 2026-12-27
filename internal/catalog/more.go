@@ -100,8 +100,8 @@ var more = []Template{
 	{
 		ID: "meilisearch", Name: "Meilisearch", Category: categoryApp, Icon: "search", Web: true, MemoryMB: 1024,
 		Description: core.T(
-			"A search box for your own website or app. It finds the right thing while people are still typing, also with typing mistakes. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page, make a key there that can only search.",
-			"Kendi siteniz ya da uygulamanız için bir arama kutusu. Daha yazarken doğru sonucu bulur, yazım hatası olsa bile. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar oluşturun."),
+			"A search box for your own website or app. It finds the right thing while people are still typing, also with typing mistakes. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page: use one there that can only search.",
+			"Kendi siteniz ya da uygulamanız için bir arama kutusu. Daha yazarken doğru sonucu bulur, yazım hatası olsa bile. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar kullanın."),
 		Fields: []Field{searchKey()},
 		// Only small updates arrive under this name. The data fits one version only; with MEILI_UPGRADE_DB a later one
 		// changes it at its first start.
@@ -117,8 +117,8 @@ var more = []Template{
 	{
 		ID: "typesense", Name: "Typesense", Category: categoryApp, Icon: "search", Web: true, MemoryMB: 1024,
 		Description: core.T(
-			"A very fast search box for your own website or app, also with typing mistakes. It keeps everything that can be searched in memory, so give it two to three times the size of that data. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page, make a key there that can only search.",
-			"Kendi siteniz ya da uygulamanız için çok hızlı bir arama kutusu, yazım hatası olsa bile bulur. Aranabilen her şeyi bellekte tutar, bu yüzden ona o verinin iki üç katı kadar bellek verin. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar oluşturun."),
+			"A very fast search box for your own website or app, also with typing mistakes. It keeps everything that can be searched in memory, so give it two to three times the size of that data. It has no page of its own: your app sends it the data and asks it. Never put the main key into a web page: use one there that can only search.",
+			"Kendi siteniz ya da uygulamanız için çok hızlı bir arama kutusu, yazım hatası olsa bile bulur. Aranabilen her şeyi bellekte tutar, bu yüzden ona o verinin iki üç katı kadar bellek verin. Kendine ait bir sayfası yoktur: veriyi ona uygulamanız gönderir ve ona sorar. Ana anahtarı asla bir web sayfasına koymayın, orada yalnızca arama yapabilen bir anahtar kullanın."),
 		Fields: []Field{searchKey()},
 		// After a start it reads everything into memory before it answers.
 		Image: "typesense/typesense:30.2", Port: 8108, HealthPath: "/health", StartTime: slowStart,
