@@ -10,7 +10,7 @@ import (
 	"github.com/boracomet/gocker/internal/lazyre"
 )
 
-// Folder is where a panel keeps its files on the machine.
+// Folder is where a panel keeps its files on the machine, "" for Kamal: its few settings hold nothing of an app.
 func Folder(panel string) string {
 	return map[string]string{Coolify: "/data/coolify", Dokploy: "/etc/dokploy"}[panel]
 }
@@ -39,7 +39,7 @@ func (h Holding) Held(panel string) (out Held) {
 				if code && !strings.HasPrefix(m.Name, h.Host+"_") && !strings.HasPrefix(m.Name, h.Host+"-") {
 					out.Volumes = append(out.Volumes, m.Name)
 				}
-			case below(from, folder) && (!h.brought(m) || code && h.Compose.Text == ""):
+			case folder != "" && below(from, folder) && (!h.brought(m) || code && h.Compose.Text == ""):
 				out.Paths = append(out.Paths, from)
 			}
 		}
@@ -75,7 +75,7 @@ func Mounted(panel string, all ...core.Neighbor) (out Held) {
 			switch from := path.Clean(m.Source); {
 			case m.Kind == core.MountVolume:
 				out.Volumes = append(out.Volumes, m.Name)
-			case below(from, Folder(panel)):
+			case Folder(panel) != "" && below(from, Folder(panel)):
 				out.Paths = append(out.Paths, from)
 			}
 		}
@@ -86,6 +86,9 @@ func Mounted(panel string, all ...core.Neighbor) (out Held) {
 // Behind names the containers that visitors reach through the web server of the old panel although it does not know them.
 // That ends when ours takes over.
 func (f Found) Behind(all []core.Neighbor, items []Holding) (out []string) {
+	if f.Panel == Kamal {
+		return nil // ReadKamal says it, its web server reads no labels
+	}
 	for _, n := range all {
 		if slices.Contains(slices.Concat(f.Own, f.Proxy), n.Name) || (n.Service != "" && slices.Contains(slices.Concat(f.OwnServices, f.ProxyServices), n.Service)) ||
 			slices.ContainsFunc(items, func(h Holding) bool {
@@ -106,6 +109,9 @@ func (f Found) Behind(all []core.Neighbor, items []Holding) (out []string) {
 
 // mentions finds paths below a folder in a text.
 func mentions(text, folder string) (out []string) {
+	if folder == "" {
+		return nil
+	}
 	inPath := func(c byte) bool {
 		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("._-@+/", c) >= 0
 	}

@@ -1,0 +1,4 @@
+proxy:
+  hosts: [staging.shop.example.test]
+env:
+  clear: {GREETING: "hello there", SITE: "the rehearsal"}

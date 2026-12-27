@@ -116,6 +116,7 @@ func (s *Service) showTakeover(ctx context.Context, st *takeState) any {
 type reading struct {
 	found movein.Found
 	notes []core.Text
+	certs map[string][]byte // of its web server
 	all   []movein.Holding
 	n     neighborhood
 	old   []core.Neighbor
@@ -140,6 +141,14 @@ func (s *Service) readOld(ctx context.Context, b takeBody) (reading, error) {
 	r.n, r.found = n, all[at]
 	if !r.found.Problem.IsZero() {
 		return r, core.Conflict("takeover_problem", r.found.Problem)
+	}
+	if b.Panel == movein.Kamal { // its containers tell everything
+		if r.old, err = n.Neighbors(ctx); err != nil {
+			return r, err
+		}
+		told, err := r.found.ReadKamal(ctx, n, r.old)
+		r.all, r.notes, r.certs = told.Items, told.Notes, told.Certs
+		return r, err
 	}
 	address, key := r.found.Address, strings.TrimSpace(b.Key)
 	if b.URL != "" {
@@ -200,12 +209,12 @@ func (s *Service) lookTakeover(c *gin.Context) {
 		needed += size
 		domains := []string{}
 		for _, d := range h.Domains {
-			domains = append(domains, d.Host)
+			domains = append(domains, d.Host+d.Path)
 		}
 		v := gin.H{
 			"id": h.ID, "kind": h.Kind, "name": h.Name, "project": h.Project, "environment": h.Environment, "from": cmpFrom(h.Item),
 			"variables": len(h.Env), "volumes": len(h.Copies), "size": size, "domains": domains,
-			"notes": notNil(h.Notes), "reaches": notNil(h.Reaches), "blocked": nil, "idle": h.Idle(),
+			"notes": notNil(h.Notes), "reaches": notNil(h.Reaches), "blocked": nil, "idle": h.Idle(), "codeAway": h.CodeAway(),
 		}
 		if !h.Blocked.IsZero() {
 			v["blocked"] = h.Blocked
@@ -327,7 +336,7 @@ func (s *Service) startTakeover(c *gin.Context) {
 	st.Fronts = append(partsOf(r.old, r.found.Proxy), servicesOf(r.svc, r.found.ProxyServices)...)
 	needed := int64(0)
 	for _, h := range r.all {
-		i := &takeItem{ID: h.ID, Kind: h.Kind, Name: h.Name, Project: h.Project, Status: itemWaiting, Notes: []core.Text{}, Domains: []takeDomain{},
+		i := &takeItem{ID: h.ID, Kind: h.Kind, Name: h.Name, Project: h.Project, First: h.First, Status: itemWaiting, Notes: []core.Text{}, Domains: []takeDomain{},
 			Main: h.Main, Adopt: h.Adopt, Built: h.Built, Copies: h.Copies, Old: []oldPart{}, Held: h.Held(b.Panel)}
 		ch, chosen := choice[h.ID]
 		switch {
@@ -358,11 +367,12 @@ func (s *Service) startTakeover(c *gin.Context) {
 		httpx.Fail(c, errTakeSpace)
 		return
 	}
-	var acme []byte
 	if at := r.found.Certs; at.Container != "" {
-		if acme, err = r.n.ReadNeighborFile(ctx, at.Container, at.Path); err != nil {
+		acme, err := r.n.ReadNeighborFile(ctx, at.Container, at.Path)
+		if err != nil {
 			slog.Warn("the certificates of the old panel could not be read; new ones are asked for", "err", err)
 		}
+		r.certs = movein.Certificates(acme)
 	}
 	s.taken.mu.Lock()
 	s.taken.state, s.taken.loaded, s.taken.lets, s.taken.back, s.taken.cancel = st, true, map[string]bool{}, false, nil
@@ -372,7 +382,7 @@ func (s *Service) startTakeover(c *gin.Context) {
 		return
 	}
 	s.o.Audit.Record(ctx, p, "takeover.start", "panel", b.Panel, map[string]any{"apps": len(choice)})
-	if !s.spawn(func() { s.prepareTakeover(p, r.found, r.all, choice, acme) }) {
+	if !s.spawn(func() { s.prepareTakeover(p, r.found, r.all, choice, r.certs) }) {
 		httpx.Fail(c, errClosing)
 		return
 	}
@@ -514,7 +524,7 @@ func (st *takeState) view() gin.H {
 	for _, i := range st.Items {
 		domains := []gin.H{}
 		for _, d := range i.Domains {
-			domains = append(domains, gin.H{"host": d.Host, "https": d.HTTPS, "ok": d.OK})
+			domains = append(domains, gin.H{"host": d.Host + d.Path, "https": d.HTTPS, "ok": d.OK})
 		}
 		items = append(items, gin.H{"id": i.ID, "kind": i.Kind, "name": i.Name, "project": i.Project, "appId": i.AppID, "status": i.Status,
 			"error": i.Error, "domains": domains, "notes": slices.Clone(notNil(i.Notes))})
@@ -574,7 +584,7 @@ func (s *Service) lookAround(ctx context.Context) {
 	})
 	if err != nil {
 		slog.Warn("what is used on this machine could not be read, so nothing is offered for deletion", "err", err)
-		held = movein.Held{Paths: []string{movein.Folder(panel)}, Volumes: volumes}
+		held = movein.Held{Paths: folderOf(panel), Volumes: volumes}
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -626,10 +636,18 @@ func (s *Service) usedAround(ctx context.Context, panel string, volumes []string
 		}
 		// Nobody can tell what one from a repository asks for while it has no container.
 		if a.Driver == core.DriverCompose && text == "" && !slices.ContainsFunc(all, func(n core.Neighbor) bool { return n.AppID == a.ID }) {
-			held.Paths, held.Volumes = append(held.Paths, movein.Folder(panel)), append(held.Volumes, volumes...)
+			held.Paths, held.Volumes = append(held.Paths, folderOf(panel)...), append(held.Volumes, volumes...)
 		}
 	}
 	return held, nil
+}
+
+// folderOf is the folder of a panel as a list, which is empty when it has none.
+func folderOf(panel string) []string {
+	if dir := movein.Folder(panel); dir != "" {
+		return []string{dir}
+	}
+	return nil
 }
 
 // commands remove the old panel. Only people run them, when they are sure.
@@ -690,6 +708,6 @@ func (st *takeState) commands() []gin.H {
 	if len(st.keep()) > 0 || slices.ContainsFunc(st.Items, func(i *takeItem) bool { return i.Status != itemLive }) {
 		return out // what stayed in the old panel can have its data in that folder
 	}
-	say(core.T("Delete its settings and backups", "Ayarlarını ve yedeklerini silin"), "sudo rm -rf", []string{movein.Folder(st.Panel)})
+	say(core.T("Delete its settings and backups", "Ayarlarını ve yedeklerini silin"), "sudo rm -rf", folderOf(st.Panel))
 	return out
 }

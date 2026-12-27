@@ -28,12 +28,12 @@ const (
 )
 
 // prepare makes every app here and its first version, while the old ones go on. all are the apps of the old panel.
-func (s *Service) prepareTakeover(p *core.Principal, found movein.Found, all []movein.Holding, choice map[string]takeChoice, acme []byte) {
+func (s *Service) prepareTakeover(p *core.Principal, found movein.Found, all []movein.Holding, choice map[string]takeChoice, certs map[string][]byte) {
 	ctx, end := s.taken.begin(s.base)
 	defer end()
 	s.o.Proxy.Yield(true)
-	if len(acme) > 0 {
-		if n, err := s.o.Proxy.TakeCerts(movein.Certificates(acme)); err != nil {
+	if len(certs) > 0 {
+		if n, err := s.o.Proxy.TakeCerts(certs); err != nil {
 			slog.Warn("the certificates of the old panel were not taken over; new ones are asked for", "err", err)
 		} else {
 			slog.Info("certificates of the old panel taken over", "count", n)
@@ -47,6 +47,9 @@ func (s *Service) prepareTakeover(p *core.Principal, found movein.Found, all []m
 		byID[h.ID] = h
 		if c, ok := choice[h.ID]; ok {
 			repo := c.RepoID
+			if repo != "" && h.CodeAway() { // it goes on as the image that ran, and the next version is built from the code
+				h.Source, h.App.BuildMethod = core.SourceGit, core.BuildAuto
+			}
 			if h.Source == core.SourceGit && repo == "" {
 				var note core.Text
 				var err error
@@ -86,8 +89,8 @@ func (s *Service) prepareTakeover(p *core.Principal, found movein.Found, all []m
 			}
 			i.Domains = []takeDomain{}
 			for _, d := range a.Domains {
-				if slices.Contains(a.out.Domains, d.Host) {
-					i.Domains = append(i.Domains, takeDomain{Host: d.Host, HTTPS: d.HTTPS})
+				if slices.Contains(a.out.Domains, d.Host+d.Path) {
+					i.Domains = append(i.Domains, takeDomain{Host: d.Host, Path: d.Path, HTTPS: d.HTTPS})
 				}
 			}
 			i.Status = itemPreparing
@@ -222,7 +225,7 @@ func (s *Service) switchOver() {
 	for _, first := range []bool{true, false} {
 		var wait sync.WaitGroup
 		for _, i := range items {
-			if (i.Kind == movein.KindDatabase) == first {
+			if i.early() == first {
 				wait.Go(func() { s.startTaken(ctx, i) })
 			}
 		}
@@ -257,7 +260,7 @@ func (s *Service) bringData(ctx context.Context, n neighborhood, items []*takeIt
 	// Apps before their databases.
 	for _, databases := range []bool{false, true} {
 		if err := each(items, func(i *takeItem) error {
-			if (i.Kind == movein.KindDatabase) != databases || i.Copied {
+			if i.early() != databases || i.Copied {
 				return nil
 			}
 			s.noteItem(i, itemStopping, nil)
@@ -385,7 +388,7 @@ func (s *Service) reachable(ctx context.Context, items []*takeItem) {
 	}
 	for _, r := range routes {
 		for _, h := range r.Hosts {
-			leads[h.Host] = r.AppID
+			leads[h.Host+h.Path] = r.AppID
 		}
 	}
 	_ = each(items, func(i *takeItem) error {
@@ -393,7 +396,7 @@ func (s *Service) reachable(ctx context.Context, items []*takeItem) {
 			s.taken.mu.Lock()
 			live, d := i.Status == itemLive, i.Domains[n]
 			s.taken.mu.Unlock()
-			ok := live && leads[d.Host] == i.AppID && s.answers(ctx, d)
+			ok := live && leads[d.Host+d.Path] == i.AppID && s.answers(ctx, d)
 			if ctx.Err() != nil {
 				return nil
 			}
@@ -455,7 +458,7 @@ func (s *Service) answers(ctx context.Context, d takeDomain) bool {
 			TLSClientConfig: &tls.Config{InsecureSkipVerify: true}, // it is our own web server, and this is about the app behind it
 		},
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, scheme+"://"+strings.TrimPrefix(d.Host, "*.")+"/", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, scheme+"://"+strings.TrimPrefix(d.Host, "*.")+d.Path+"/", nil)
 	if err != nil {
 		return false
 	}
@@ -483,7 +486,7 @@ func (s *Service) giveBack(why *core.Text) {
 	}
 	for _, databases := range []bool{false, true} {
 		_ = each(items, func(i *takeItem) error {
-			if i.AppID != "" && (i.Kind == movein.KindDatabase) == databases {
+			if i.AppID != "" && i.early() == databases {
 				s.taken.let(i.AppID, false)
 				s.stopTaken(ctx, i)
 			}
@@ -503,7 +506,7 @@ func (s *Service) giveBack(why *core.Text) {
 			errs = wake(ctx, n, fronts)
 			for _, databases := range []bool{true, false} {
 				errs = errors.Join(errs, each(items, func(i *takeItem) error {
-					if (i.Kind == movein.KindDatabase) != databases {
+					if i.early() != databases {
 						return nil
 					}
 					return wake(ctx, n, i.Old)

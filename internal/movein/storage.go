@@ -30,13 +30,23 @@ func (h *Holding) storage(c core.Neighbor) {
 		case clock(m.Path):
 			continue
 		case socket(m):
+			if h.mine != nil {
+				h.reach(core.T("Until now it could steer Docker itself. Here it runs without that.",
+					"Şimdiye kadar Docker'ın kendisini yönetebiliyordu. Burada bu olmadan çalışır."))
+				continue
+			}
 			h.reach(core.T(
 				"In the old panel it could steer Docker itself. Here it runs without that.",
 				"Eski panelde Docker'ın kendisini yönetebiliyordu. Burada bu olmadan çalışır."))
 			continue
 		case m.Kind == core.MountBind && ofSystem(m.Source), !storable(m.Path):
-			h.reach(core.Tf("In the old panel it saw %s of the machine as %s. Here it runs without that.",
-				"Eski panelde makinenin %s konumunu %s olarak görüyordu. Burada bu olmadan çalışır.", m.Source, m.Path))
+			if h.mine != nil {
+				h.reach(core.Tf("Until now it saw %s of the machine as %s. Here it runs without that.",
+					"Şimdiye kadar makinenin %s konumunu %s olarak görüyordu. Burada bu olmadan çalışır.", m.Source, m.Path))
+			} else {
+				h.reach(core.Tf("In the old panel it saw %s of the machine as %s. Here it runs without that.",
+					"Eski panelde makinenin %s konumunu %s olarak görüyordu. Burada bu olmadan çalışır.", m.Source, m.Path))
+			}
 			h.Volumes = slices.DeleteFunc(h.Volumes, func(v core.Volume) bool { return v.Path == m.Path })
 			continue
 		}

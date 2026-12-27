@@ -41,7 +41,7 @@ type Found struct {
 // CertPlace is the file in which a web server keeps its certificates. Container is "" when there is none.
 type CertPlace struct{ Container, Path string }
 
-// Find looks for Coolify and Dokploy among the containers of this machine.
+// Find looks for Coolify, Dokploy and Kamal among the containers of this machine.
 func Find(ctx context.Context, e Engine) ([]Found, error) {
 	all, err := e.Neighbors(ctx)
 	if err != nil {
@@ -58,9 +58,12 @@ func Find(ctx context.Context, e Engine) ([]Found, error) {
 	if f, ok := findDokploy(all, services); ok {
 		out = append(out, f)
 	}
+	if f, ok := findKamal(all); ok {
+		out = append(out, f)
+	}
 	for n := range out {
 		f := &out[n]
-		if f.Problem.IsZero() && f.Version == "" {
+		if f.Panel != Kamal && f.Problem.IsZero() && f.Version == "" {
 			f.Version = version(ctx, e, *f)
 		}
 	}
@@ -332,6 +335,9 @@ func hold(i Item, neighbors []core.Neighbor, services []core.NeighborService) Ho
 	}
 	running := func(n core.Neighbor) bool { return n.Running }
 	slices.SortStableFunc(live, func(a, b core.Neighbor) int { // the names of newer ones come later
+		if (a.ID == i.lead) != (b.ID == i.lead) {
+			return map[bool]int{true: -1, false: 1}[a.ID == i.lead]
+		}
 		if a.Running != b.Running {
 			return map[bool]int{true: -1, false: 1}[a.Running]
 		}
@@ -343,6 +349,8 @@ func hold(i Item, neighbors []core.Neighbor, services []core.NeighborService) Ho
 		h.note(core.T(
 			"It has no container on this machine right now. Its settings come along, but no version that runs and nothing that it stored.",
 			"Şu anda bu makinede konteyneri yok. Ayarları gelir, ama çalışan bir sürümü ve depoladığı bir şey gelmez."))
+	case i.mine != nil && !slices.ContainsFunc(live, running):
+		h.note(core.T("It is stopped right now.", "Şu anda durmuş durumda."))
 	case len(live) > 0 && !slices.ContainsFunc(live, running):
 		h.note(core.T("It is stopped in the old panel right now.", "Şu anda eski panelde durmuş durumda."))
 	}
@@ -354,9 +362,11 @@ func hold(i Item, neighbors []core.Neighbor, services []core.NeighborService) Ho
 	if len(live) == 0 {
 		return h
 	}
-	h.names(live)
-	h.ports(live)
-	h.shared(neighbors)
+	if i.mine == nil { // for Kamal its web server told all of this
+		h.names(live)
+		h.ports(live)
+		h.shared(neighbors)
+	}
 	if (h.Kind != KindCompose || len(h.Reaches) == 0) && slices.ContainsFunc(h.Old, open) { // a file that is trusted opens them again
 		h.note(notePorts)
 	}
@@ -369,6 +379,9 @@ func open(n core.Neighbor) bool {
 
 // owns tells whether a container belongs to the item, and whether it only shows a change request.
 func (i *Item) owns(n core.Neighbor) (mine, preview bool) {
+	if i.mine != nil {
+		return i.mine(n), false
+	}
 	l, host := n.Labels, i.Host
 	pull := l["coolify.pullRequestId"]
 	preview = pull != "" && pull != "0"
@@ -399,7 +412,7 @@ func (i *Item) theirs(key, value string) bool {
 	case "APP_NAME", "COMPOSE_PROJECT_NAME":
 		return value == i.Host
 	}
-	return strings.HasPrefix(key, "COOLIFY_")
+	return strings.HasPrefix(key, "COOLIFY_") || i.mine != nil && strings.HasPrefix(key, "KAMAL_")
 }
 
 // forget takes out notes that are not true any more.

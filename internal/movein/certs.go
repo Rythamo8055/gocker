@@ -1,6 +1,7 @@
 package movein
 
 import (
+	"bytes"
 	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
@@ -40,14 +41,11 @@ func Certificates(acme []byte) map[string][]byte {
 		if err != nil || pair.Leaf == nil {
 			return
 		}
-		data := append(tidyPEM(key), tidyPEM(chain)...)
 		for _, host := range slices.Concat([]string{c.Domain.Main}, c.Domain.Sans, pair.Leaf.DNSNames) {
 			host = strings.ToLower(strings.TrimSuffix(host, "."))
-			probe := strings.Replace(host, "*", "any", 1)
-			if host == "" || pair.Leaf.VerifyHostname(probe) != nil || !pair.Leaf.NotAfter.After(until[host]) {
-				continue
+			if data, end, ok := pairFor(host, key, chain); ok && end.After(until[host]) {
+				out[host], until[host] = data, end
 			}
-			out[host], until[host] = data, pair.Leaf.NotAfter
 		}
 	}
 	for name, raw := range file {
@@ -64,6 +62,18 @@ func Certificates(acme []byte) map[string][]byte {
 		}
 	}
 	return out
+}
+
+// pairFor puts a key and its chain together when they are a certificate for a name.
+func pairFor(host string, key, chain []byte) (data []byte, until time.Time, ok bool) {
+	pair, err := tls.X509KeyPair(chain, key)
+	if err != nil || pair.Leaf == nil || host == "" || pair.Leaf.VerifyHostname(strings.Replace(host, "*", "any", 1)) != nil {
+		return nil, until, false
+	}
+	if data = tidyPEM(key); !bytes.Equal(key, chain) { // both can lie in one file
+		data = append(data, tidyPEM(chain)...)
+	}
+	return data, pair.Leaf.NotAfter, true
 }
 
 // tidyPEM writes the blocks again, so that nothing stands between them.
