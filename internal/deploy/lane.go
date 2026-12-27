@@ -100,7 +100,14 @@ func (s *Service) bump(l *lane) {
 func (s *Service) isBusy(l *lane) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return (l.running != nil || l.waiting != nil) && !l.saving
+	return l.running != nil || l.waiting != nil
+}
+
+// lent says that the version on its way stands still, so that its app can be stopped and started for a copy of the data.
+func (s *Service) lent(l *lane) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return l.saving
 }
 
 // Deploy implements core.Deployer: it queues a new version and returns at once.

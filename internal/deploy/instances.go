@@ -73,7 +73,7 @@ func (s *Service) acquireIdle(ctx context.Context, l *lane) error {
 	look := time.NewTicker(200 * time.Millisecond)
 	defer look.Stop()
 	for {
-		if s.isBusy(l) {
+		if s.isBusy(l) && !s.lent(l) {
 			return errBusy
 		}
 		select {

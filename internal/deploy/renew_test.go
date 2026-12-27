@@ -58,6 +58,9 @@ func TestNewerVersionWithACopyFirst(t *testing.T) {
 		if inst := r.app(r.a); inst.Image != "nginx:2" {
 			t.Errorf("saved before the newer image was there: %s", inst.Image)
 		}
+		if !r.isBusy(r.lane(app)) {
+			t.Error("others may think that no version is on its way")
+		}
 		r.saved = append(r.saved, app)
 		return "bak_1", errors.Join(r.Stop(ctx, app), r.Start(ctx, app))
 	}
