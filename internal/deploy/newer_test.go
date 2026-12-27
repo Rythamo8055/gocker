@@ -31,9 +31,9 @@ func newShelf(t *testing.T) *shelf {
 		f.asked = append(f.asked, image)
 		return f.digest, f.away
 	}
-	f.o.Backup = func(_ context.Context, app string) error {
+	f.o.Backup = func(_ context.Context, app string) (string, error) {
 		f.saved = append(f.saved, app)
-		return f.broken
+		return "bak_" + app, f.broken
 	}
 	return f
 }
@@ -356,10 +356,10 @@ func TestARoundSeesWhatChangedMeanwhile(t *testing.T) {
 	second := f.addApp(func(a *core.App) { a.AutoDeploy, a.CreatedAt = true, 2 }, nil, nil)
 	f.live(first.ID)
 	live := f.live(second.ID)
-	f.o.Backup = func(ctx context.Context, _ string) error {
+	f.o.Backup = func(ctx context.Context, _ string) (string, error) {
 		a := f.app(second)
 		a.AutoDeploy = false
-		return f.st.UpdateApp(ctx, a)
+		return "bak_1", f.st.UpdateApp(ctx, a)
 	}
 	f.push("second")
 	f.round(0)

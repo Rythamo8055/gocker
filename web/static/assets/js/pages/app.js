@@ -133,14 +133,15 @@ export default async function app({ params, signal, refresh }) {
   function newsNote() {
     const { newer, offer } = a.news || {};
     if (!published || a.state === 'stopped' || !newer && !offer) return null;
-    const change = async () => {
-      if (!await confirm(t('Change to {0}?', '{0} sürümüne geçilsin mi?', offer), data.volumes.length > 0 ? t('The new version may change the stored data, and going back does not undo that. Make a backup first.', 'Yeni sürüm saklanan verileri değiştirebilir; önceki sürüme dönmek bunu geri almaz. Önce bir yedek alın.') : t('If it does not work, the version that is online stays.', 'Çalışmazsa yayındaki sürüm yerinde kalır.'), t('Change', 'Geç'))) return;
-      Object.assign(a, (await patch('/apps/' + id, { image: offer })).item);
-      await publish();
+    // The server saves the data before the newer version starts, and takes both back when that does not work.
+    const update = async () => {
+      if (!await confirm(t('Update {0}?', '{0} güncellensin mi?', a.name), data.volumes.length > 0 ? t('Gocker saves the data first; the app may be away for a moment. If the new version does not work, the one from before comes back with its data.', 'Gocker önce verileri yedekler; uygulama kısa bir süre kapalı kalabilir. Yeni sürüm çalışmazsa önceki sürüm verileriyle birlikte geri gelir.') : t('If it does not work, the version that is online stays.', 'Çalışmazsa yayındaki sürüm yerinde kalır.'), t('Update', 'Güncelle'))) return;
+      const r = await hurried((more) => post(`/apps/${id}/deploy`, { renew: true, ...more }), manage);
+      if (r) go(`/apps/${id}/versions/${r.deployment.id}`);
     };
     const tell = (text, may, label, act) => note('info', text, may && h('div', { class: 'row', style: 'margin-top:.6rem' }, btn(label, act, { kind: 's' })));
-    return [newer && tell(t('The registry has a newer image for {0}.', 'Depoda {0} için daha yeni bir imaj var.', a.image), use, t('Publish the newer image', 'Yeni imajı yayınla'), publish),
-      offer && tell(t('This ready-made app has a newer version: {0}.', 'Bu hazır uygulamanın daha yeni bir sürümü var: {0}.', offer), manage, t('Change to it', 'Bu sürüme geç'), change)];
+    return [newer && !offer && tell(t('The registry has a newer image for {0}.', 'Depoda {0} için daha yeni bir imaj var.', a.image), use, t('Update', 'Güncelle'), manage ? update : publish),
+      offer && tell(t('This ready-made app has a newer version: {0}.', 'Bu hazır uygulamanın daha yeni bir sürümü var: {0}.', offer), manage, t('Update', 'Güncelle'), update)];
   }
 
   async function serviceCard() {

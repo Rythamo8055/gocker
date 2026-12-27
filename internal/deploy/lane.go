@@ -28,6 +28,7 @@ type lane struct {
 	working bool // work is running for this lane
 	fixing  bool // a repair is on its way
 	deleted bool
+	saving  bool              // the version on its way waits for a copy of the data, which may stop and start the app
 	holds   int               // backup jobs that work with the app's data: nothing may start it
 	target  string            // where the proxy sends traffic, "" = nowhere
 	ports   map[string]string // as Instance.Ports
@@ -99,7 +100,7 @@ func (s *Service) bump(l *lane) {
 func (s *Service) isBusy(l *lane) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return l.running != nil || l.waiting != nil
+	return (l.running != nil || l.waiting != nil) && !l.saving
 }
 
 // Deploy implements core.Deployer: it queues a new version and returns at once.
@@ -305,6 +306,7 @@ func (s *Service) settle(ctx context.Context, j *job, status string) {
 	d.Status, d.FinishedAt = status, core.Now()
 	s.finish(ctx, d)
 	s.announce(ctx, d)
+	s.renewed(ctx, d)
 }
 
 // finish saves how a deployment ended. When the database cannot take it, e.g. because the disk is full, the
@@ -408,6 +410,7 @@ func (s *Service) work(l *lane) {
 			continue
 		}
 		s.announce(context.WithoutCancel(s.base), d)
+		s.renewed(context.WithoutCancel(s.base), d)
 		if drv != nil { // last: whatever goes wrong here must not keep the app busy
 			s.pruneOthers(d.AppID) // first: afterwards nobody knows the oldest ones any more
 			s.prune(drv, d.AppID, d.ServerID)

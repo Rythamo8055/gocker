@@ -40,6 +40,8 @@ type rollout struct {
 	away   map[string][]core.Instance // and what already runs of it there
 	lost   bool                       // the app moves away from a machine that does not answer
 	free   func()                     // gives the build slot back
+
+	renewal *renewal // the data was saved for this version
 }
 
 // run carries out one deployment and returns it with its final status, and the driver when one was used.
@@ -85,6 +87,9 @@ func (r *rollout) fail(ctx context.Context, err error) {
 		r.say(core.T("That may pass, so this version is tried once more in a minute.", "Bu geçici olabilir, bu yüzden sürüm bir dakika sonra bir kez daha denenecek."))
 	default:
 		r.d.Status, r.d.Error = core.DeployFailed, messageOf(err)
+		if r.renewal != nil && r.renewal.Touched {
+			r.d.Error = join(r.d.Error, textDataReturns)
+		}
 		r.say(r.d.Error)
 		slog.Warn("deployment failed", "app", r.d.AppID, "deployment", r.d.ID, "err", r.hide(err.Error()))
 	}
@@ -144,6 +149,9 @@ func (r *rollout) do(ctx context.Context) error {
 		}
 	}
 	r.send(ctx)
+	if err := r.save(ctx); err != nil {
+		return err
+	}
 	if err := r.enter(ctx); err != nil {
 		return err
 	}
@@ -549,6 +557,9 @@ func (r *rollout) comeBack(ctx context.Context, cause error) error {
 
 // start runs the new version and waits until it works. When it does not, nothing of it is left.
 func (r *rollout) start(ctx context.Context) (core.Instance, error) {
+	if err := r.touch(ctx); err != nil {
+		return core.Instance{}, err
+	}
 	if r.data { // only now, because the old version has let go of the data
 		if err := r.first(ctx); err != nil {
 			return core.Instance{}, err

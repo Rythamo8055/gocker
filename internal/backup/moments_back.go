@@ -269,6 +269,6 @@ func (s *Service) runMoment(ctx context.Context, r *record, app core.App, h *his
 	if back {
 		s.setRestoring(r.ID)
 		defer s.setRestoring("")
-		s.runRestore(ctx, *r, app, userID)
+		_ = s.runRestore(ctx, *r, app, userID)
 	}
 }

@@ -157,6 +157,7 @@ func (s *Service) deployApp(c *gin.Context) {
 		UploadID  string `json:"uploadId"` // code that was sent for this app
 		Trial     bool   `json:"trial"`
 		InFreeze  bool   `json:"inFreeze"` // although no version goes live right now
+		Renew     bool   `json:"renew"`    // with the newer image that the app's page offers, after a copy of the data
 	}
 	if c.Request.ContentLength != 0 && !httpx.Bind(c, &b) { // the body may be left out
 		return
@@ -167,6 +168,12 @@ func (s *Service) deployApp(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	if b.Renew {
+		if err := allow(p, app, core.LevelManage); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
 	agreed, hurry, err := s.mayPublish(ctx, p, app, b.Trial, b.InFreeze)
 	if err != nil {
 		httpx.Fail(c, err)
@@ -178,12 +185,18 @@ func (s *Service) deployApp(c *gin.Context) {
 			return
 		}
 	}
-	d, err := s.Deploy(ctx, core.DeployRequest{AppID: app.ID, Trigger: core.TriggerManual, CommitSHA: b.CommitSHA, UserID: p.UserID, Trial: b.Trial, Agreed: agreed, InFreeze: hurry})
+	ask := core.DeployRequest{AppID: app.ID, Trigger: core.TriggerManual, CommitSHA: b.CommitSHA, UserID: p.UserID, Trial: b.Trial, Agreed: agreed, InFreeze: hurry}
+	var d *core.Deployment
+	if b.Renew {
+		d, err = s.renew(ctx, p, app, ask)
+	} else {
+		d, err = s.Deploy(ctx, ask)
+	}
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	s.o.Audit.Record(ctx, p, "app.deploy", "app", app.ID, map[string]any{"name": app.Name, "deployment": d.ID, "number": d.Number, "trial": d.Trial, "inFreeze": d.InFreeze})
+	s.o.Audit.Record(ctx, p, "app.deploy", "app", app.ID, map[string]any{"name": app.Name, "deployment": d.ID, "number": d.Number, "trial": d.Trial, "inFreeze": d.InFreeze, "renew": b.Renew})
 	httpx.OK(c, gin.H{"deployment": d})
 }
 

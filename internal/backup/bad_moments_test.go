@@ -92,17 +92,36 @@ func TestCopyBeforeAnUpdate(t *testing.T) {
 	w.app("app_a", core.StateRunning, map[string]map[string]string{"data": {"a": "1"}})
 	w.app("app_b", core.StateRunning, map[string]map[string]string{"data": {"b": "1"}})
 	delete(w.drv.vols, "app_b/data") // it never wrote anything
-	for _, id := range []string{"app_a", "app_b"} {
-		if err := w.s.BeforeUpdate(t.Context(), id); err != nil {
-			t.Errorf("%s: %v", id, err)
+	for id, stored := range map[string]bool{"app_a": true, "app_b": false} {
+		if saved, err := w.s.BeforeUpdate(t.Context(), id); err != nil || (saved != "") != stored {
+			t.Errorf("%s: %q %v", id, saved, err)
 		}
 	}
 	if got := counted(w.idle()); got["app_a done"] != 1 || len(w.note.take()) != 0 {
 		t.Errorf("%v", got)
 	}
 	delete(w.drv.vols, "app_a/data")
-	if err := w.s.BeforeUpdate(t.Context(), "app_a"); err == nil || len(w.note.take()) != 1 {
+	if _, err := w.s.BeforeUpdate(t.Context(), "app_a"); err == nil || len(w.note.take()) != 1 {
 		t.Errorf("the update goes on without the data: %v", err)
+	}
+}
+
+// When the newer version did not work, what it changed goes away and the copy from before comes back.
+func TestCopyComesBackAfterAnUpdate(t *testing.T) {
+	w := newWorld(t)
+	w.app("app_a", core.StateRunning, map[string]map[string]string{"data": {"a": "1"}})
+	saved, err := w.s.BeforeUpdate(t.Context(), "app_a")
+	must(t, err)
+	w.drv.vols["app_a/data"] = map[string]string{"a": "changed", "b": "new"}
+	must(t, w.s.AfterUpdate(t.Context(), saved, "app_a", "user_1"))
+	if got := w.drv.vols["app_a/data"]; len(got) != 1 || got["a"] != "1" {
+		t.Errorf("%v", got)
+	}
+	if got := counted(w.idle()); got["app_a done"] != 2 || len(w.note.take()) != 0 { // the second is what the newer version left
+		t.Errorf("%v", got)
+	}
+	if err := w.s.AfterUpdate(t.Context(), "bak_gone", "app_a", "user_1"); err == nil || len(w.note.take()) != 1 {
+		t.Errorf("a copy that is gone: %v", err)
 	}
 }
 

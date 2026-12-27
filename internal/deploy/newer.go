@@ -168,7 +168,7 @@ func (s *Service) updateItself(ctx context.Context, app core.App, n *store.Image
 		return err
 	}
 	if s.o.Backup != nil && s.keepsData(ctx, s.o.Drivers.Get(app.Place()), app.ID, cur.Artifact, vols) {
-		if err := s.o.Backup(ctx, app.ID); err != nil { // people hear of it from there
+		if _, err := s.o.Backup(ctx, app.ID); err != nil { // people hear of it from there
 			return err
 		}
 		now, err := s.st.App(ctx, app.ID) // that may have taken long
@@ -205,8 +205,8 @@ func (r *rollout) renewed(ctx context.Context) error {
 }
 
 var errNotHandedOut = core.Unavailable("newer_image_missing", core.T(
-	"The registry has a newer image, but it could not be downloaded now, so nothing was changed. Press “Publish the newer image” later to try again.",
-	"Depoda daha yeni bir imaj var ama şu anda indirilemedi, bu yüzden hiçbir şey değiştirilmedi. Yeniden denemek için daha sonra “Yeni imajı yayınla” düğmesine basın."))
+	"The registry has a newer image, but it could not be downloaded now, so nothing was changed. Press “Update” later to try again.",
+	"Depoda daha yeni bir imaj var ama şu anda indirilemedi, bu yüzden hiçbir şey değiştirilmedi. Yeniden denemek için daha sonra “Güncelle” düğmesine basın."))
 
 func (s *Service) notifyNewer(apps []core.App) {
 	switch len(apps) {
@@ -215,8 +215,8 @@ func (s *Service) notifyNewer(apps []core.App) {
 	case 1:
 		s.o.Notify.Notify(s.base, core.Event{Kind: core.EventNewerImage, Severity: core.SeverityInfo, AppID: apps[0].ID, Link: "/apps/" + apps[0].ID,
 			Title: core.Tf("%s: a newer image is there", "%s: daha yeni bir imaj var", apps[0].Name),
-			Body: core.Tf("%s has new content in its registry. Open the app and press “Publish the newer image” when it suits you.",
-				"%s için deposunda yeni bir içerik var. Uygulamayı açın ve uygun olduğunuzda “Yeni imajı yayınla” düğmesine basın.", apps[0].Image)})
+			Body: core.Tf("%s has new content in its registry. Open the app and press “Update” when it suits you.",
+				"%s için deposunda yeni bir içerik var. Uygulamayı açın ve uygun olduğunuzda “Güncelle” düğmesine basın.", apps[0].Image)})
 		return
 	}
 	names := make([]string, 0, len(apps))
@@ -225,8 +225,8 @@ func (s *Service) notifyNewer(apps []core.App) {
 	}
 	s.o.Notify.Notify(s.base, core.Event{Kind: core.EventNewerImage, Severity: core.SeverityInfo, Link: "/apps",
 		Title: core.Tf("Newer images are there for %d apps", "%d uygulama için daha yeni imaj var", len(apps)),
-		Body: core.Tf("%s. Open each app and press “Publish the newer image” when it suits you.",
-			"%s. Her uygulamayı açın ve uygun olduğunuzda “Yeni imajı yayınla” düğmesine basın.", strings.Join(names, ", "))})
+		Body: core.Tf("%s. Open each app and press “Update” when it suits you.",
+			"%s. Her uygulamayı açın ve uygun olduğunuzda “Güncelle” düğmesine basın.", strings.Join(names, ", "))})
 }
 
 // databases are programs that cannot open the files of another main version, by the last part of their image's name.

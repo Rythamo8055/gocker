@@ -79,7 +79,7 @@ func (s *Service) finish(ctx context.Context, r *record, err error) error {
 }
 
 // runRestore puts an app backup back into app. Its result is shown next to that backup.
-func (s *Service) runRestore(ctx context.Context, r record, app core.App, userID string) {
+func (s *Service) runRestore(ctx context.Context, r record, app core.App, userID string) error {
 	logIf("old result not cleared", s.setNote(ctx, r.ID, core.Text{}), "backup", r.ID)
 	notBack, err := s.restoreApp(ctx, r, app, userID)
 	var note core.Text
@@ -97,13 +97,14 @@ func (s *Service) runRestore(ctx context.Context, r record, app core.App, userID
 	logIf("result not saved", s.setNote(ctx, r.ID, note), "backup", r.ID)
 	logIf("old entries not removed", s.tidy(ctx, kindApp, app.ID), "app", app.ID)
 	if note.IsZero() {
-		return
+		return nil
 	}
 	severity := core.SeverityWarning
 	if notBack != nil || errors.Is(err, errHalfBack) {
 		severity = core.SeverityCritical // the app is not running
 	}
 	s.tellRestore(ctx, app, severity, note)
+	return errors.Join(err, notBack)
 }
 
 func (s *Service) tellRestore(ctx context.Context, app core.App, severity string, what core.Text) {

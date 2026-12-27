@@ -437,7 +437,7 @@ func (s *Service) restore(c *gin.Context) {
 		httpx.Fail(c, errBusy)
 		return
 	}
-	if !s.workOn(r.ID, func(ctx context.Context) { s.runRestore(ctx, r, app, p.UserID) }) {
+	if !s.workOn(r.ID, func(ctx context.Context) { _ = s.runRestore(ctx, r, app, p.UserID) }) {
 		httpx.Fail(c, errClosing)
 		return
 	}

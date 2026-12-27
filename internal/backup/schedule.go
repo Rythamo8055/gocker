@@ -326,13 +326,36 @@ func (s *Service) daily(ctx context.Context, kind string, app core.App, plan sch
 	return nil
 }
 
-// BeforeUpdate copies the data of an app right before Gocker gives it a newer version by itself. The copy counts as one
-// of the daily ones, so older ones make room for it.
-func (s *Service) BeforeUpdate(ctx context.Context, appID string) error {
+// BeforeUpdate copies the data of an app right before it gets a newer version, and returns the ID of that backup, or ""
+// when nothing is stored. The copy counts as one of the daily ones, so older ones make room for it.
+func (s *Service) BeforeUpdate(ctx context.Context, appID string) (string, error) {
 	plan, err := s.schedule(ctx)
 	if err != nil {
-		return err
+		return "", err
 	}
+	if err := s.take(ctx); err != nil {
+		return "", err
+	}
+	defer s.give()
+	app, err := s.st.App(ctx, appID)
+	if err != nil {
+		return "", err
+	}
+	err = s.daily(ctx, kindApp, app, plan.schedule)
+	r, had := s.newest(ctx, appID)
+	switch {
+	case hasCode(err, errNothingStored.Code) && !had: // but storage that was full once and is gone now stops the update
+		return "", nil
+	case err != nil:
+		return "", err
+	case !had:
+		return "", errGone
+	}
+	return r.ID, nil
+}
+
+// AfterUpdate puts the copy of BeforeUpdate back, because the newer version did not work.
+func (s *Service) AfterUpdate(ctx context.Context, id, appID, userID string) error {
 	if err := s.take(ctx); err != nil {
 		return err
 	}
@@ -341,13 +364,18 @@ func (s *Service) BeforeUpdate(ctx context.Context, appID string) error {
 	if err != nil {
 		return err
 	}
-	err = s.daily(ctx, kindApp, app, plan.schedule)
-	if hasCode(err, errNothingStored.Code) {
-		if _, had := s.newest(ctx, appID); !had { // but storage that was full once and is gone now stops the update
-			return nil
-		}
+	r, err := s.record(ctx, id)
+	if err == nil {
+		err = s.canRestore(ctx, r, app)
 	}
-	return err
+	if err != nil {
+		s.tellRestore(ctx, app, core.SeverityWarning, messageOf(err))
+		return err
+	}
+	defer s.hold(id)()
+	s.setRestoring(id)
+	defer s.setRestoring("")
+	return s.runRestore(ctx, r, app, userID)
 }
 
 // prune keeps the newest backups that the schedule made of one target. The others were made on somebody's request, or

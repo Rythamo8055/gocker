@@ -57,7 +57,8 @@ type Options struct {
 	Tasks      func(context.Context, *core.Principal, core.App, core.Task) error  // gives an app a command that ran at fixed times in another panel
 	Repos      Adopter                                                            // connects the repositories of apps from another panel
 	Newest     func(ctx context.Context, image string) (digest string, err error) // what a registry has behind the name of an image; nil = never asked
-	Backup     func(ctx context.Context, appID string) error                      // copies the data of an app now; it tells people itself when that fails
+	Backup     func(ctx context.Context, appID string) (id string, err error)     // copies the data of an app now, "" = it stores nothing; it tells people itself when that fails
+	Restore    func(ctx context.Context, id, appID, userID string) error          // puts such a copy back; it tells people itself when that fails
 	WebClosed  func(context.Context) core.Text                                    // how to open the ports for visitors when a firewall closes them; may be nil
 	Company    Company                                                            // the sign-in provider, for apps that open with an account; may be nil
 	Confirm    gin.HandlerFunc                                                    // the *confirm* rule; without it nothing can be deleted
@@ -150,6 +151,8 @@ type Service struct {
 
 	asking atomic.Bool // registries, about newer images
 
+	renewing sync.Mutex // the notes about newer versions
+
 	routeMu    sync.Mutex // one route table at a time, so an older one never replaces a newer one
 	routeStale bool
 }
@@ -225,6 +228,7 @@ func (s *Service) Run(ctx context.Context) {
 	s.recover(ctx)
 	s.resumeTakeover(ctx)
 	s.resumeMoved(ctx)
+	s.resumeRenewals(ctx)
 	close(s.ready)
 	s.reconcile(ctx)
 	s.spawn(s.watchChanges)

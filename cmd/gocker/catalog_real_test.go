@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"cmp"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/boracomet/gocker/internal/catalog"
+	"github.com/boracomet/gocker/internal/config"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -138,23 +140,24 @@ func (s site) lastLines() string {
 	return string(out)
 }
 
-// TestReadyMadeAppsMoveOn starts search engines in the version before ours, puts something in and moves them on to ours.
-// What was in there must still be found: the files of one version of Meilisearch are nothing to the next by themselves.
+// TestReadyMadeAppsMoveOn starts search engines in the version before ours, puts something in and updates them the way
+// the button on their page does. What was in there must still be found: the files of one version of Meilisearch are
+// nothing to the next by themselves. Without the setting that changes them, the new version ends, and all must be as before.
 func TestReadyMadeAppsMoveOn(t *testing.T) {
 	if os.Getenv("GOCKER_TEMPLATE_TEST") != "1" || !strings.HasPrefix(cmp.Or(os.Getenv("GOCKER_TEMPLATE_PART"), "1/"), "1/") {
 		t.Skip("set GOCKER_TEMPLATE_TEST=1 to start search engines in the container engine of this machine")
 	}
 	cfg, b := startGocker(t)
 	for _, x := range []struct {
-		id, before, key string
-		fill            [][2]string // where to, and what
-		find            string
+		id, before, key, needs string
+		fill                   [][2]string // where to, and what
+		find                   string
 	}{
-		{"meilisearch", "getmeili/meilisearch:v1.58", "MEILI_MASTER_KEY", [][2]string{{"/indexes/shoes/documents", `[{"id":1,"name":"red shoe"}]`}}, "/indexes/shoes/search?q=sheo"},
-		{"typesense", "typesense/typesense:29.1", "TYPESENSE_API_KEY", [][2]string{
+		{"meilisearch", "getmeili/meilisearch:v1.58", "MEILI_MASTER_KEY", "MEILI_UPGRADE_DB", [][2]string{{"/indexes/shoes/documents", `[{"id":1,"name":"red sneaker"}]`}}, "/indexes/shoes/search?q=snaeker"},
+		{"typesense", "typesense/typesense:29.1", "TYPESENSE_API_KEY", "", [][2]string{
 			{"/collections", `{"name":"shoes","fields":[{"name":"name","type":"string"}]}`},
-			{"/collections/shoes/documents", `{"id":"1","name":"red shoe"}`},
-		}, "/collections/shoes/documents/search?q=sheo&query_by=name"},
+			{"/collections/shoes/documents", `{"id":"1","name":"red sneaker"}`},
+		}, "/collections/shoes/documents/search?q=snaeker&query_by=name"},
 	} {
 		t.Run(x.id, func(t *testing.T) {
 			tpl, _ := catalog.Get(x.id)
@@ -199,7 +202,7 @@ func TestReadyMadeAppsMoveOn(t *testing.T) {
 				eventually(t, when, 3*time.Minute, func() bool {
 					var code int
 					code, last = ask("GET", x.find, "")
-					return code == 200 && json.Valid([]byte(last)) && strings.Contains(last, "red shoe")
+					return code == 200 && json.Valid([]byte(last)) && strings.Contains(last, "red sneaker")
 				})
 			}
 			s.waitLiveWithin(1, 6*time.Minute)
@@ -209,9 +212,36 @@ func TestReadyMadeAppsMoveOn(t *testing.T) {
 				}
 			}
 			found("a search in the version before")
-			s.b.call("PATCH", "/apps/"+s.id, m{"image": tpl.Image}, nil, 200)
-			s.b.call("POST", "/apps/"+s.id+"/deploy", m{}, nil, 200)
-			s.waitLiveWithin(2, 6*time.Minute)
+			db, err := sql.Open("sqlite", cfg.Path(config.DatabaseFile))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if _, err := db.Exec(`UPDATE apps SET template_id=? WHERE id=?`, x.id, s.id); err != nil { // as if it had come from an older Gocker
+				t.Fatal(err)
+			}
+			update := func() { s.b.call("POST", "/apps/"+s.id+"/deploy", m{"renew": true}, nil, 200) }
+			number := 2
+			if x.needs != "" {
+				without := slices.DeleteFunc(slices.Clone(env), func(e core.EnvVar) bool { return e.Key == x.needs })
+				s.b.call("PUT", "/apps/"+s.id+"/env", m{"items": without}, nil, 200)
+				update()
+				var now struct{ Item struct{ Image string } }
+				eventually(t, "the version from before to come back", 6*time.Minute, func() bool {
+					var notes int
+					_ = db.QueryRow(`SELECT COUNT(*) FROM settings WHERE key='renewal:' || ?`, s.id).Scan(&notes)
+					s.b.call("GET", "/apps/"+s.id, nil, &now, 200)
+					return notes == 0 && now.Item.Image == x.before && s.view().Item.State == "running"
+				})
+				if v := s.view().Item.Current; v == nil || v.Number != 1 {
+					t.Fatalf("live is %+v", v)
+				}
+				found("the same search after the update was taken back")
+				s.b.call("PUT", "/apps/"+s.id+"/env", m{"items": env}, nil, 200)
+				number++
+			}
+			update()
+			s.waitLiveWithin(number, 6*time.Minute)
 			found("the same search in ours")
 			if code, _ := func() (int, string) { key = "wrong"; return ask("GET", x.find, "") }(); code != 401 && code != 403 {
 				t.Errorf("a wrong key gets %d", code)

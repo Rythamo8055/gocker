@@ -34,11 +34,13 @@ A commit with `[skip ci]` in its first line is not published by itself either. *
 
 ## Newer images
 
-An app from an image or a ready-made app keeps exactly the content it was published with. Once a night Gocker asks the registry whether something newer stands behind the same name, for example a repaired `postgres:18`. It downloads nothing for that. When there is something, you see it on the app and get one message. Press **Publish the newer image** when it suits you.
+An app from an image or a ready-made app keeps exactly the content it was published with. Once a night Gocker asks the registry whether something newer stands behind the same name, for example a repaired `postgres:18`. It downloads nothing for that. When there is something, you see it on the app and get one message. Press **Update** when it suits you.
 
 To leave that to Gocker, turn on **Publish newer images by itself** in the settings of the app. It is off at first. An app that stores data is backed up before, and without a backup nothing is changed. Then it is a version like every other: approval and quiet times count, and when it does not work, the old one stays. Gocker does not try the same image twice, also when it could not be downloaded; you get a message then and can press the button later. When you go back to the version before, Gocker leaves it at that until the next image.
 
-A name like `latest` can also bring a new main version. A database cannot open its old data with that, so Gocker renews one by itself only when its image names the main version, like `postgres:18`. When a ready-made app comes with a later version in a new Gocker, the app offers it; you decide.
+A name like `latest` can also bring a new main version. A database cannot open its old data with that, so Gocker renews one by itself only when its image names the main version, like `postgres:18`. When a ready-made app comes with a later version in a new Gocker, the app offers it under the same button; you decide.
+
+**Update** needs no preparation. When the app stores data, Gocker saves it right before the new version starts. If the new version does not work, the one from before comes back together with that data. What was stored in the few moments between is not lost either: it lies under **Backups** as a copy of its own.
 
 Gocker does not ask about apps with a compose file, images with a checksum in their name and apps that are stopped. When a registry does not answer, it asks again the next night.
 

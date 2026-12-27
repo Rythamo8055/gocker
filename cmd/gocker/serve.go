@@ -308,7 +308,8 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		Tasks: func(ctx context.Context, p *core.Principal, a core.App, t core.Task) error {
 			return jobs.Adopt(ctx, p, a, t)
 		},
-		Newest: docker.Newest, Backup: func(ctx context.Context, app string) error { return copies.BeforeUpdate(ctx, app) },
+		Newest: docker.Newest, Backup: func(ctx context.Context, app string) (string, error) { return copies.BeforeUpdate(ctx, app) },
+		Restore:   func(ctx context.Context, id, app, user string) error { return copies.AfterUpdate(ctx, id, app, user) },
 		WebClosed: security.WebClosed, Confirm: auth.RequireConfirm(), Person: auth.RequirePerson(), Company: people.Provider,
 	})
 	git.SetDeployer(apps)
