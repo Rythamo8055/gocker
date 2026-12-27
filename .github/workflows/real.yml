@@ -369,6 +369,8 @@ jobs:
           ssh -o StrictHostKeyChecking=accept-new root@127.0.0.1 id
           docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2
           docker version --format '{{.Server.Version}}'
+          sudo ss -tlnp; sudo systemctl list-units --type=service --state=running | head -60
+          for u in $(sudo ss -Htlnp '( sport = :80 or sport = :443 )' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u); do ps -o pid,args -p $u; systemctl status $u --no-pager | head -5; done
       - name: Deploy
         run: |
           mkdir -p /tmp/shop && cd /tmp/shop && git init -q . && git config user.email a@example.com && git config user.name a
@@ -440,7 +442,7 @@ jobs:
           YML
           # a second app: its own certificate and a path
           git add -A && git commit -qm one
-          kamal setup 2>&1 | tail -50
+          kamal setup > /tmp/setup.log 2>&1; grep -vE 'INFO (\[|Upl)|Pull|Download' /tmp/setup.log | tail -70; docker ps -a
           echo again >> app.txt; git add -A; git commit -qm two
           kamal deploy 2>&1 | tail -5
           kamal deploy -d staging 2>&1 | tail -30
@@ -464,6 +466,7 @@ jobs:
       - name: Look
         if: always()
         run: |
+          set +e
           docker ps -a --no-trunc
           docker network ls; docker volume ls
           curl -s -H 'Host: shop.example.test' http://127.0.0.1/x; curl -skI --resolve le.example.test:443:127.0.0.1 https://le.example.test/ | head; curl -skI --resolve safe.example.test:443:127.0.0.1 https://safe.example.test/api/q | head
