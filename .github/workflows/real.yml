@@ -350,157 +350,43 @@ jobs:
           for c in $(docker ps -aq --filter label=dev.gocker.app); do docker inspect -f '== {{.Name}} {{.State.Status}} {{.State.ExitCode}}' "$c"; docker logs --tail 20 "$c" 2>&1; done
           if [ "$GOCKER_TAKEOVER_TEST" = coolify ]; then docker logs --tail 40 coolify; docker logs --tail 40 coolify-proxy; else docker service logs --tail 40 dokploy; docker logs --tail 40 dokploy-traefik; fi
 
-  kamal-look:
-    name: What Kamal leaves on a machine
+  kamal-look: # for a look only, and gone again before this branch is finished
     if: inputs.only == 'kamal-look'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install
-        run: |
-          sudo gem install kamal --no-document > /tmp/gem.log 2>&1 || { tail -30 /tmp/gem.log; exit 1; }
-          kamal version
-          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
-          sudo mkdir -p /root/.ssh && sudo tee -a /root/.ssh/authorized_keys < ~/.ssh/id_ed25519.pub > /dev/null
-          sudo systemctl start ssh || sudo systemctl start sshd
-          ssh -o StrictHostKeyChecking=accept-new root@127.0.0.1 id
-          docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2
-          docker version --format '{{.Server.Version}}'
-          sudo ss -tlnp; sudo systemctl list-units --type=service --state=running | head -60
-          for u in $(sudo ss -Htlnp '( sport = :80 or sport = :443 )' | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u); do ps -o pid,args -p $u; systemctl status $u --no-pager | head -5; done
-      - name: Deploy
-        run: |
-          mkdir -p /tmp/shop && cd /tmp/shop && git init -q . && git config user.email a@example.com && git config user.name a
-          mkdir -p config .kamal files
-          openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout /tmp/key.pem -out /tmp/cert.pem -days 60 -subj /CN=safe.example.test -addext subjectAltName=DNS:safe.example.test 2> /dev/null
-          cat > app.py <<'PY'
-          import http.server, os, socket, sys, time
-          if sys.argv[1:] == ['worker']:
-              while True: time.sleep(1)
-          class H(http.server.BaseHTTPRequestHandler):
-              def do_GET(self):
-                  b = ('hello ' + self.path + '\n').encode()
-                  self.send_response(200); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
-          http.server.ThreadingHTTPServer(('', 3000), H).serve_forever()
-          PY
-          printf 'FROM python:3-alpine\nENV FROM_IMAGE=yes\nWORKDIR /app\nCOPY app.py .\nRUN mkdir -p /app/public && echo x > /app/public/a.txt\nEXPOSE 3000\nCMD ["python","-u","app.py"]\n' > Dockerfile
-          echo 'CREATE TABLE goods (name text);' > files/init.sql
-          printf 'KAMAL_REGISTRY_PASSWORD=x\nPOSTGRES_PASSWORD=made-up-1\nREDIS_PASSWORD=made-up-2\nAPI_KEY=made-up-3\n' > .kamal/secrets-common
-          printf 'CERT="%s"\nKEY="%s"\n' "$(cat /tmp/cert.pem)" "$(cat /tmp/key.pem)" >> .kamal/secrets-common
-          touch .kamal/secrets .kamal/secrets.staging
-          cat > config/deploy.yml <<'YML'
-          service: shop
-          image: maker/shop
-          servers:
-            web:
-              hosts: [127.0.0.1]
-            job:
-              hosts: [127.0.0.1]
-              cmd: python -u app.py worker
-              options:
-                memory: 200m
-            cron:
-              hosts: [127.0.0.1]
-              cmd: sh -c "(env && echo '* * * * * true') | crontab - && crond -f"
-          proxy:
-            hosts: [shop.example.test, www.shop.example.test]
-            app_port: 3000
-            healthcheck: {path: /up, interval: 2}
-          registry:
-            server: 127.0.0.1:5000
-            username: x
-            password: [KAMAL_REGISTRY_PASSWORD]
-          builder: {arch: amd64, driver: docker}
-          asset_path: /app/public
-          volumes: ["shop_storage:/app/storage", "/srv/shop-files:/app/files"]
-          env:
-            clear: {GREETING: "hello there", DB_HOST: shop-db}
-            secret: [API_KEY]
-          ssh: {user: root}
-          accessories:
-            db:
-              image: postgres:17-alpine
-              host: 127.0.0.1
-              port: "127.0.0.1:5432:5432"
-              env:
-                clear: {POSTGRES_USER: shop, POSTGRES_DB: goods}
-                secret: [POSTGRES_PASSWORD]
-              files: ["files/init.sql:/docker-entrypoint-initdb.d/setup.sql"]
-              directories: ["data:/var/lib/postgresql/data"]
-            redis:
-              image: redis:7-alpine
-              host: 127.0.0.1
-              cmd: redis-server --requirepass made-up-2 --appendonly yes
-              volumes: ["shop_redis:/data"]
-          YML
-          cat > config/deploy.staging.yml <<'YML'
-          proxy:
-            hosts: [staging.shop.example.test]
-          YML
-          # a second app: its own certificate and a path
-          git add -A && git commit -qm one
-          kamal setup > /tmp/setup.log 2>&1; grep -vE 'INFO (\[|Upl)|Pull|Download' /tmp/setup.log | tail -70; docker ps -a
-          echo again >> app.txt; git add -A; git commit -qm two
-          kamal deploy 2>&1 | tail -5
-          kamal deploy -d staging 2>&1 | tail -30
-          cat > config/api.yml <<'YML'
-          service: api
-          image: maker/api
-          servers: [127.0.0.1]
-          proxy:
-            host: safe.example.test
-            app_port: 3000
-            path_prefix: /api
-            ssl: {certificate_pem: CERT, private_key_pem: KEY}
-          registry: {server: "127.0.0.1:5000", username: x, password: [KAMAL_REGISTRY_PASSWORD]}
-          builder: {arch: amd64, driver: docker}
-          ssh: {user: root}
-          YML
-          sed -e 's/service: api/service: le/; s/safe.example.test/le.example.test/; /path_prefix/d; s/ssl: .*/ssl: true/; s#maker/api#maker/le#' config/api.yml > config/le.yml
-          sed -e 's/service: api/service: any/; /host:/d; /path_prefix/d; /ssl:/d; s#maker/api#maker/any#' config/api.yml > config/any.yml
-          git add -A && git commit -qm three
-          for c in api le any; do kamal setup -c config/$c.yml 2>&1 | tail -30; done
-      - name: Look
-        if: always()
+      - name: The proxy
         run: |
           set +e
-          docker ps -a --no-trunc
-          docker network ls; docker volume ls
-          curl -s -H 'Host: shop.example.test' http://127.0.0.1/x; curl -skI --resolve le.example.test:443:127.0.0.1 https://le.example.test/ | head; curl -skI --resolve safe.example.test:443:127.0.0.1 https://safe.example.test/api/q | head
-          docker exec kamal-proxy kamal-proxy list | cat -v
-          docker exec kamal-proxy kamal-proxy list --help
-          docker exec kamal-proxy kamal-proxy --help
-          docker exec kamal-proxy sh -c 'id; ls -laR ~ | head -80'
-          docker exec kamal-proxy sh -c 'cat ~/.config/kamal-proxy/*.state' || true
-          sudo find /root/.kamal /root/shop-* /root/api* /srv/shop-files | head -60
-          sudo sh -c 'for f in $(find /root/.kamal -type f | head -20); do echo "== $f"; head -c 600 $f; done'
-          docker logs kamal-proxy 2>&1 | tail -40
-      - name: Inspect
-        if: always()
-        run: docker inspect $(docker ps -aq) | jq -c '.[] | {Name,Image,State:{Status:.State.Status},Config:(.Config|{Image,Entrypoint,Cmd,Env,Labels,ExposedPorts,User,StopTimeout,Healthcheck}),HostConfig:(.HostConfig|{RestartPolicy,Memory,AutoRemove,PortBindings,Binds}),Networks:(.NetworkSettings.Networks|map_values({Aliases,DNSNames,IPAddress})),Mounts}' | tee /tmp/inspect.json
-      - name: The first Kamal
-        if: always()
+          docker network create kamal
+          mkdir -p /tmp/apps/shop/tls/web
+          openssl req -x509 -newkey rsa:2048 -nodes -days 90 -subj /CN=own.example.com -addext 'subjectAltName=DNS:own.example.com' -keyout /tmp/apps/shop/tls/web/key.pem -out /tmp/apps/shop/tls/web/cert.pem
+          chmod -R a+rX /tmp/apps
+          docker run -d --name kamal-proxy --network kamal -p 80:80 -p 443:443 -v kamal-proxy-config:/home/kamal-proxy/.config/kamal-proxy -v /tmp/apps:/home/kamal-proxy/.apps-config basecamp/kamal-proxy:v0.10.5
+          docker run -d --name shop-web-1 --network kamal nginx:alpine
+          docker run -d --name api-web-1 --network kamal nginx:alpine
+          sleep 3
+          docker exec kamal-proxy kamal-proxy deploy --help
+          a=$(docker inspect -f '{{.Id}}' shop-web-1 | cut -c1-12); b=$(docker inspect -f '{{.Id}}' api-web-1 | cut -c1-12)
+          d=/home/kamal-proxy/.apps-config/shop/tls/web
+          docker exec kamal-proxy kamal-proxy deploy shop-web --target "$a:80" --host own.example.com --health-check-path / --tls --tls-certificate-path $d/cert.pem --tls-private-key-path $d/key.pem
+          docker exec kamal-proxy kamal-proxy deploy api-web --target "$b:80" --host own.example.com --host two.example.com --path-prefix /api --health-check-path /
+          docker exec kamal-proxy kamal-proxy list --json
+          docker exec kamal-proxy kamal-proxy list
+          docker exec kamal-proxy cat /home/kamal-proxy/.config/kamal-proxy/kamal-proxy.state
+          curl -sk --resolve own.example.com:443:127.0.0.1 https://own.example.com/ -o /dev/null -w '%{http_code} %{ssl_verify_result}\n'
+          exit 0
+      - name: Cron with the rights an app gets here
         run: |
-          docker rm -f $(docker ps -aq --filter name=shop --filter name=api --filter name=le- --filter name=any- --filter name=kamal-proxy)
-          sudo gem install kamal -v 1.9.3 --no-document > /tmp/gem1.log 2>&1 || tail /tmp/gem1.log
-          mkdir -p /tmp/one/config && cd /tmp/one && git init -q . && git config user.email a@example.com && git config user.name a
-          cp /tmp/shop/app.py /tmp/shop/Dockerfile . && printf 'KAMAL_REGISTRY_PASSWORD=x\n' > .env
-          cat > config/deploy.yml <<'YML'
-          service: old
-          image: maker/old
-          servers:
-            web:
-              hosts: [127.0.0.1]
-              labels: {traefik.http.routers.old.rule: "Host(`old.example.test`)"}
-          registry: {server: "127.0.0.1:5000", username: x, password: [KAMAL_REGISTRY_PASSWORD]}
-          builder: {multiarch: false}
-          healthcheck: {port: 3000, path: /up}
-          ssh: {user: root}
-          YML
-          git add -A && git commit -qm one
-          export KAMAL_REGISTRY_PASSWORD=x
-          kamal _1.9.3_ setup 2>&1 | tail -40
-          docker ps -a --no-trunc; docker inspect $(docker ps -aq) | jq -c '.[] | {Name,Config:(.Config|{Image,Cmd,Labels})}'
+          set +e
+          opts='--init --pids-limit 512 --cap-drop MKNOD --cap-drop NET_RAW --cap-drop AUDIT_WRITE --cap-drop SETFCAP --security-opt no-new-privileges'
+          docker build -t deb - <<'D'
+          FROM debian:12-slim
+          RUN apt-get update -qq && apt-get install -y -qq cron >/dev/null
+          D
+          docker run -d --name deb $opts deb bash -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && cron -f"
+          docker run -d --name deb-free deb bash -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && cron -f"
+          docker run -d --name alp $opts alpine sh -c "(env && echo '* * * * * date >> /tmp/x') | crontab - && crond -f"
+          sleep 130
+          for c in deb deb-free alp; do echo "== $c"; docker inspect -f '{{.State.Running}}' $c; docker exec $c cat /tmp/x; docker logs $c 2>&1 | tail -5; done
+          exit 0
