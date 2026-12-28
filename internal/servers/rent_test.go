@@ -521,7 +521,7 @@ func TestPrepareTwiceAtOnce(t *testing.T) {
 	f.start(w.s, "")
 	f.withDocker()
 	f.join(w.s)
-	installScript = `echo x >>"$HOME/tries"; while [ ! -e "$HOME/go" ]; do sleep 0.05; done`
+	installScript = `echo x >>"$HOME/tries"; while [ -e "$HOME/tries" ] && [ ! -e "$HOME/go" ]; do sleep 0.05; done` // ends with the folder of the test, too
 	over := make(chan error, 2)
 	go func() { over <- w.s.Prepare(t.Context(), "srv_1") }()
 	eventually(t, "the installer", func() bool { return f.read("root/tries") != "" })
@@ -552,7 +552,7 @@ func TestPrepareEndsWithTheServer(t *testing.T) {
 	w, f := newWorld(t), newFresh(t)
 	f.start(w.s, "")
 	f.join(w.s)
-	installScript = `echo x >"$HOME/tries"; while [ ! -e "$HOME/go" ]; do sleep 0.05; done`
+	installScript = `echo x >"$HOME/tries"; while [ -e "$HOME/tries" ] && [ ! -e "$HOME/go" ]; do sleep 0.05; done` // ends with the folder of the test, too
 	defer f.write("root/go", "")
 	over := make(chan error, 1)
 	go func() { over <- w.s.Prepare(t.Context(), "srv_1") }()
