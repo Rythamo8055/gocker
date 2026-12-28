@@ -405,7 +405,7 @@ func TestServersAreWatchedToo(t *testing.T) {
 	if err := w.s.st.DB.QueryRow(`SELECT COUNT(*) FROM alert_events WHERE resolved_at = 0`).Scan(&open); err != nil || open != 1 || len(*w.sent) != 2 {
 		t.Error(open, err, len(*w.sent))
 	}
-	if body := list(); strings.Contains(body, "srv") {
+	if body := list(); strings.Contains(body, `"srv"`) || strings.Contains(body, "web-2") { // "srv" alone can be part of a random id
 		t.Error(body)
 	}
 }
