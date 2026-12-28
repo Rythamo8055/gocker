@@ -1,7 +1,8 @@
-// Sites: addresses that are checked again and again, and names that lead somewhere else.
+// Sites: the addresses of all apps, addresses that are checked again and again, and names that lead somewhere else.
 import { get, post, put, del } from '../api.js';
 import { t, tx, ago, clock, dateTime, duration, num, percent } from '../i18n.js';
 import { h, fill, btn, card, head, note, empty, form, field, check, confirm, dialog, status, chart, skeleton, tabs, toast } from '../ui.js';
+import { icon } from '../icons.js';
 import { can } from '../main.js';
 import { certTerms } from '../parts.js';
 import { signsCard } from './signs.js';
@@ -14,12 +15,24 @@ const certSoon = (c) => c.certUntil > 0 && c.certUntil - Date.now() < 14 * 864e5
 
 export default async function sites({ params, signal, refresh }) {
   const checks = can('alerts.manage'), names = can('settings.manage');
-  if (!checks && !names) throw Object.assign(new Error(t('Your role does not include this page. Ask an administrator if you need it.', 'Rolünüz bu sayfayı içermiyor. Gerekiyorsa bir yöneticiye sorun.')), { status: 403 });
-  const tab = params.tab || (checks ? 'checks' : 'redirects');
+  const tab = params.tab || 'addresses';
+  if ((tab === 'checks' && !checks) || (tab === 'redirects' && !names)) throw Object.assign(new Error(t('Your role does not include this page. Ask an administrator if you need it.', 'Rolünüz bu sayfayı içermiyor. Gerekiyorsa bir yöneticiye sorun.')), { status: 403 });
   if (tab === 'checks' && params.id) return one();
-  const strip = tabs([checks && ['checks', t('Checks', 'Kontroller'), '#/sites/checks'], names && ['redirects', t('Redirects', 'Yönlendirmeler'), '#/sites/redirects']], tab, t('Sites', 'Siteler'));
-  const top = (action) => [head(t('Sites', 'Siteler'), t('Know before your visitors do when an address stops working.', 'Bir adres açılmaz olduğunda ziyaretçilerinizden önce siz öğrenin.'), action), strip];
-  return tab === 'redirects' && names ? redirects() : list();
+  const strip = tabs([['addresses', t('Addresses', 'Adresler'), '#/sites'], checks && ['checks', t('Checks', 'Kontroller'), '#/sites/checks'], names && ['redirects', t('Redirects', 'Yönlendirmeler'), '#/sites/redirects']], tab, t('Sites', 'Siteler'));
+  const top = (action) => [head(t('Sites', 'Siteler'), t('Under which addresses your apps answer, and whether they work.', 'Uygulamalarınız hangi adreslerde açılıyor ve bu adresler çalışıyor mu?'), action), strip];
+  return tab === 'redirects' ? redirects() : tab === 'checks' ? list() : addresses();
+
+  // Every address belongs to an app and is changed there. Here they stand together.
+  async function addresses() {
+    const apps = (await get('/apps', { signal })).items, page = (a) => `#/apps/${a.id}/addresses`;
+    const rows = apps.flatMap((a) => (a.domains || []).map((d) => ({ a, d }))).sort((x, y) => (x.d.host + x.d.path).localeCompare(y.d.host + y.d.path));
+    const mine = apps.filter((a) => a.level === 'manage' && a.web).sort((x, y) => x.name.localeCompare(y.name));
+    const choose = () => dialog(t('For which app?', 'Hangi uygulama için?'), (close) => h('div', { class: 'list card flush', style: 'max-height:60vh;overflow:auto' }, mine.map((a) => h('a', { href: page(a), onclick: () => close() }, h('strong', { class: 'grow break' }, a.name), icon('next')))));
+    const add = mine.length > 0 && btn(t('Add an address', 'Adres ekle'), choose, { kind: 'primary', icon: 'plus' });
+    if (!rows.length) return [...top(), h('div', { class: 'card' }, empty(t('No addresses yet', 'Henüz adres yok'), mine.length ? t('Give an app an address of its own, such as shop.example.com. Gocker gets the certificate for https by itself.', 'Bir uygulamaya magaza.example.com gibi kendi adresini verin. https sertifikasını Gocker kendisi alır.') : t('Publish an app first. Then you give it an address here.', 'Önce bir uygulama yayınlayın. Sonra adresini buradan verirsiniz.'), add || (can('apps.create') && btn(t('New app', 'Yeni uygulama'), null, { href: '#/apps/new', kind: 'primary', icon: 'plus' })) || null, true))];
+    return [...top(add), h('div', { class: 'card flush' }, h('div', { class: 'list' }, rows.map(({ a, d }) => h('a', { href: page(a) }, h('div', { class: 'grow' }, h('strong', { class: 'break' }, d.host + d.path), h('div', { class: 'small muted break' }, a.name, d.lastError && ' · ' + d.lastError)),
+      status(...({ active: ['ok', t('Works', 'Çalışıyor')], error: ['bad', t('Problem', 'Sorun var')] }[d.status] || ['busy', t('Being set up', 'Hazırlanıyor')])), icon('next')))))];
+  }
 
   function edit(c, done) {
     return dialog(c ? t('Change check', 'Kontrolü değiştir') : t('New check', 'Yeni kontrol'), (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => {
