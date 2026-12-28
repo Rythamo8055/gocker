@@ -251,6 +251,8 @@ func (s *Service) loadGeo() (*geo, error) {
 
 // fetchGeo downloads the lists anew. The old ones stay when anything is wrong with the new ones.
 func (s *Service) fetchGeo(ctx context.Context) (*geo, error) {
+	s.fetching.Lock()
+	defer s.fetching.Unlock()
 	if err := os.MkdirAll(s.o.Dir, 0o700); err != nil {
 		return nil, err
 	}

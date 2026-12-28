@@ -19,6 +19,23 @@ const sites = {
 const rights = (s) => t('It needs these permissions: {0}. For instant updates (webhook) also: {1}.', 'Gereken izinler: {0}. Anında güncelleme (webhook) için ayrıca: {1}.', s.rights.join(', '), s.hooks);
 const tokenField = (help) => field('token', t('Key (token)', 'Anahtar (token)'), { type: 'password', autocomplete: 'off', help: help || t('Stored encrypted on this machine.', 'Bu makinede şifreli saklanır.') });
 
+// The list stands below one another or side by side, as the person likes it. This browser remembers it.
+const LOOK = 'gocker.repos';
+const tiled = () => { try { return localStorage.getItem(LOOK) === 'tiles'; } catch { return false; } };
+const state = (r) => !r.ready ? status('warn', t('Key missing', 'Anahtar bekliyor')) : r.lastError ? status('bad', t('Problem', 'Sorun var')) : null;
+const facts = (r) => [r.private ? t('private', 'özel') : t('public', 'herkese açık'), t(r.apps === 1 ? '1 app' : '{0} apps', '{0} uygulama', r.apps), r.lastCheckedAt ? t('checked {0}', 'son kontrol {0}', ago(r.lastCheckedAt)) : ''].filter(Boolean).join(' · ');
+const asRow = (r) => h('a', { href: '#/repos/' + r.id }, h('span', { class: 'tile' }, mark(r.provider)), h('div', { class: 'grow' }, h('strong', { class: 'break' }, r.fullName), h('div', { class: 'small muted' }, facts(r))), state(r), icon('next'));
+const asTile = (r) => { const [owner, ...name] = r.fullName.split('/'); return h('a', { class: 'card repo', href: '#/repos/' + r.id }, h('span', { class: 'tile' }, mark(r.provider)), h('div', { class: 'grow' }, name.length > 0 && h('div', { class: 'small muted break' }, owner), h('strong', { class: 'break' }, name.join('/') || owner), h('div', { class: 'small muted' }, facts(r)), state(r))); };
+function shelf(items) {
+  const box = h('div'), ways = h('div', { class: 'segs', role: 'group', 'aria-label': t('How the list looks', 'Liste nasıl görünsün') });
+  const draw = (tiles) => {
+    fill(ways, [[false, 'rows', t('Below one another', 'Alt alta')], [true, 'tiles', t('Side by side', 'Yan yana')]].map(([on, sign, label]) => h('button', { type: 'button', title: label, 'aria-label': label, 'aria-pressed': String(tiles === on), onclick: () => { try { localStorage.setItem(LOOK, on ? 'tiles' : 'rows'); } catch { /* not kept */ } draw(on); ways.children[on ? 1 : 0].focus(); } }, icon(sign))));
+    fill(box, tiles ? h('div', { class: 'grid' }, items.map(asTile)) : h('div', { class: 'card flush' }, h('div', { class: 'list' }, items.map(asRow))));
+  };
+  draw(tiled());
+  return h('section', { class: 'stack-s' }, h('div', { class: 'between' }, h('span', { class: 'small muted' }, t(items.length === 1 ? '1 repository' : '{0} repositories', '{0} depo', items.length)), ways), box);
+}
+
 export default async function repos({ params, query, signal, refresh }) {
   if (params.id) return one(params.id, signal, refresh);
   if (['code', 'installation_id', 'setup_action'].some((k) => query.has(k))) { back = query; location.replace('#/repos'); return skeleton(); }
@@ -189,7 +206,7 @@ export default async function repos({ params, query, signal, refresh }) {
     head(t('Code', 'Kodlar'), t('Repositories Gocker can publish. It only reads them and never changes your code.', 'Gocker’ın yayınlayabildiği depolar. Yalnızca okur, kodunuzu asla değiştirmez.'), manage && [btn(t('By address', 'Adresle ekle'), byUrl, { icon: 'globe' }), !accounts.items.length && btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { icon: 'branch' }), ready[0] ? btn(t('Add a repository', 'Depo ekle'), () => browse(ready[0]), { kind: 'primary', icon: 'plus' }) : btn(t('Connect GitHub', "GitHub'ı bağla"), () => connect(), { kind: 'primary', icon: 'github' })]),
     problem && note('bad', problem),
     waiting && note('info', t('An owner of the organisation still has to allow this on GitHub. Open this page again afterwards.', "Kuruluşun bir sahibinin buna GitHub'da izin vermesi gerekiyor. Sonra bu sayfayı yeniden açın.")),
-    list.items.length ? h('div', { class: 'card flush' }, h('div', { class: 'list' }, list.items.map((r) => h('a', { href: '#/repos/' + r.id }, h('span', { class: 'tile' }, mark(r.provider)), h('div', { class: 'grow' }, h('strong', { class: 'break' }, r.fullName), h('div', { class: 'small muted' }, [r.private ? t('private', 'özel') : t('public', 'herkese açık'), t(r.apps === 1 ? '1 app' : '{0} apps', '{0} uygulama', r.apps), r.lastCheckedAt ? t('checked {0}', 'son kontrol {0}', ago(r.lastCheckedAt)) : ''].filter(Boolean).join(' · '))), !r.ready ? status('warn', t('Key missing', 'Anahtar bekliyor')) : r.lastError ? status('bad', t('Problem', 'Sorun var')) : null, icon('next')))))
+    list.items.length ? shelf(list.items)
       : h('div', { class: 'card' }, empty(t('No repositories yet', 'Henüz depo yok'), manage ? t('Connect GitHub, choose a repository, and every new commit can go online by itself.', "GitHub'ı bağlayın, bir depo seçin; her yeni kod kendiliğinden yayına çıkabilsin.") : t('An administrator can give your role access to repositories.', 'Bir yönetici rolünüze depo erişimi verebilir.'), null, true)),
     accounts.items.length > 0 && h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Connected accounts', 'Bağlı hesaplar')), h('div', { class: 'row' }, btn(t('Another GitHub account', 'Başka GitHub hesabı'), () => connect(), { kind: 's' }), btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { kind: 's' }))), h('div', { class: 'list' }, accounts.items.map(account))),
   ];

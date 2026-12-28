@@ -167,6 +167,9 @@ type Service struct {
 	counts   map[string]int64
 	behind   int64 // when a request came through Cloudflare without telling from whom
 
+	fetching sync.Mutex // one download of the list of countries at a time
+	places   places
+
 	saving sync.Mutex // one change of the settings at a time
 	wall   wall
 

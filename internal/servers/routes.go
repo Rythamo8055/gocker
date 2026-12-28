@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +38,9 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 // view is a server as the page shows it.
 type view struct {
 	Row
-	State   string    `json:"state"` // new, away, unready, ready
+	Address string    `json:"address"` // the one people know it by, "" when only its name is known
+	Country string    `json:"country"` // two letters, "" when nobody knows
+	State   string    `json:"state"`   // new, away, unready, ready
 	Problem core.Text `json:"problem"`
 	Taken   bool      `json:"taken"` // another panel looks after it
 	Checked int64     `json:"checked"`
@@ -116,9 +119,50 @@ func (s *Service) index(c *gin.Context) {
 	}
 	items := make([]view, 0, len(list))
 	for _, v := range list {
-		items = append(items, v.view(counts[v.row.ID]))
+		i := v.view(counts[v.row.ID])
+		i.Address, i.Country = s.placed(i.Host, i.Addrs)
+		items = append(items, i)
 	}
-	httpx.OK(c, gin.H{"items": items, "command": keyCommand(key), "here": counts[""]})
+	own := ownAddress()
+	var public []string
+	if s.Own != nil {
+		public = s.Own(ctx)
+	}
+	address, country := s.placed(own, public)
+	httpx.OK(c, gin.H{"items": items, "command": keyCommand(key), "here": counts[""], "own": gin.H{"address": address, "country": country}})
+}
+
+// placed tells which address to show for a machine, and in which country it is. host is how it is reached, public are
+// the addresses under which the internet knows it.
+func (s *Service) placed(host string, public []string) (address, country string) {
+	list := public
+	if ip, err := netip.ParseAddr(host); err == nil {
+		address, list = ip.Unmap().String(), append([]string{host}, public...)
+	} else if len(public) > 0 {
+		address = public[0]
+	}
+	for _, a := range list {
+		if ip, err := netip.ParseAddr(a); err == nil && s.Country != nil {
+			if country = s.Country(ip); country != "" {
+				break
+			}
+		}
+	}
+	return address, country
+}
+
+// ownAddress is the address this machine has in its network. Nothing is sent: the system only says which way it would take.
+func ownAddress() string {
+	for _, to := range []string{"192.0.2.1:9", "[2001:db8::1]:9"} {
+		if c, err := net.Dial("udp", to); err == nil {
+			a, _ := c.LocalAddr().(*net.UDPAddr)
+			_ = c.Close()
+			if a != nil && !a.IP.IsLoopback() && !a.IP.IsUnspecified() {
+				return a.AddrPort().Addr().Unmap().WithZone("").String()
+			}
+		}
+	}
+	return ""
 }
 
 func (s *Service) counts(ctx context.Context) (map[string]int, error) {

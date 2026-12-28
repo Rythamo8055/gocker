@@ -338,6 +338,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	machines.Changed, machines.Where, visits.Aside = apps.Reroute, apps.Where, apps.Aside
 	machines.Visits = visits
 	machines.Shelter, shields.Spread, shields.Elsewhere = shields, machines.Spread, machines.Sheltered
+	machines.Country, machines.Own = shields.Country, tun.PublicIPs
 	tun.Awake = apps.Awake
 	tun.Machines, tun.Where, tun.HereSSH = machines, apps.Where, func(ctx context.Context) int {
 		if ports, _ := security.SSHPorts(ctx); len(ports) > 0 {

@@ -1,6 +1,7 @@
 // The machines apps run on: this one, and others that the panel reaches over SSH.
 import { get, post, put, patch, del } from '../api.js';
-import { t, tx, bytes, percent, num, ago, clock, duration, around } from '../i18n.js';
+import { t, tx, bytes, percent, num, ago, clock, duration, around, lang } from '../i18n.js';
+import { logo } from '../logos.js';
 import { h, fill, btn, card, head, note, meter, form, field, check, choices, dialog, confirm, command, status, chart, tabs, toast, keepFocus, empty } from '../ui.js';
 import { can, go } from '../main.js';
 import { screen } from './terminal.js';
@@ -17,12 +18,21 @@ const figures = (s) => h('div', { class: 'stack-s' },
   s.memKnown && line(t('Memory', 'Bellek'), `${bytes(s.memUsed)} / ${bytes(s.memTotal)}`, share(s.memUsed, s.memTotal)),
   line(t('Disk', 'Disk'), `${bytes(s.diskUsed)} / ${bytes(s.diskTotal)}`, share(s.diskUsed, s.diskTotal)));
 
+// about shows where a machine is and what runs on it: the flag and the address, the sign and the name of the system.
+let names;
+const country = (code) => { try { return (names ||= new Intl.DisplayNames([lang()], { type: 'region' })).of(code) || code; } catch { return code; } };
+const flag = (code) => /^[A-Z]{2}$/.test(code || '') && h('span', { class: 'flag', role: 'img', 'aria-label': country(code), title: country(code) }, String.fromCodePoint(...[...code].map((c) => 0x1F1E6 + c.charCodeAt(0) - 65)));
+const system = (name) => (name || '').replace(/^darwin/i, 'macOS').replace(/^\w/, (c) => (name.startsWith('darwin') ? c : c.toUpperCase()));
+const about = (m, name, more) => h('div', { class: 'stack-xs small muted' },
+  (m.address || name) && h('div', { class: 'facts' }, flag(m.country), m.address && h('span', { class: 'mono break' }, m.address), name && name !== m.address && h('span', { class: 'break' }, name)),
+  h('div', { class: 'facts' }, logo(m.os), h('span', { class: 'break' }, [system(m.os), ...more].filter(Boolean).join(' · '))));
+
 const serverCard = (s, bill) => h('a', { class: 'card stack-s', href: '#/servers/' + s.id }, h('div', { class: 'between' }, h('h3', { class: 'break' }, s.name), look(s)),
-  h('div', { class: 'small muted break' }, [s.host, s.os, apps(s.apps), bill].filter(Boolean).join(' · ')),
+  about(s, s.host, [apps(s.apps), bill]),
   s.state === 'away' || s.state === 'unready' ? h('p', { class: 'small' }, tx(s.problem)) : s.checked > 0 && figures(s));
 
-const hereCard = (here, n, bill) => h('a', { class: 'card stack-s', href: '#/monitoring' }, h('div', { class: 'between' }, h('h3', null, t('This machine', 'Bu makine')), status('ok', t('The panel runs here', 'Panel burada'))),
-  h('div', { class: 'small muted break' }, [here.hostname, here.platform || here.os, apps(n), bill].filter(Boolean).join(' · ')),
+const hereCard = (here, own, n, bill) => h('a', { class: 'card stack-s', href: '#/monitoring' }, h('div', { class: 'between' }, h('h3', null, t('This machine', 'Bu makine')), status('ok', t('The panel runs here', 'Panel burada'))),
+  about({ ...own, os: here.platform || here.os }, here.hostname, [apps(n), bill]),
   figures({ cpu: here.now.cpu, memKnown: true, memUsed: here.now.memUsed, memTotal: here.memoryTotal, diskUsed: here.now.diskUsed, diskTotal: here.diskTotal }));
 
 export const direct = (on) => check('direct', t('Visitors come to this server directly', 'Ziyaretçiler doğrudan bu sunucuya gelsin'), on, t('Its sites then work even while the panel is off, with their own certificates. Needs ports 80 and 443 free and open there. Turned off, visitors come through the panel\'s machine.', 'Böylece siteleri panel kapalıyken de çalışır ve kendi sertifikalarını alır. Orada 80 ve 443 portlarının boş ve açık olması gerekir. Kapalıysa ziyaretçiler panelin makinesinden geçer.'));
@@ -93,7 +103,7 @@ export default async function servers({ params, signal, refresh }) {
   const order = (s) => rented.orders.find((o) => o.server === s.id);
   const put = (box, what) => { const refocus = keepFocus(box); fill(box, what); box.hidden = !box.firstChild; refocus(); };
   // As long as its order is under way a server only stands above: in the list it would look as if something were missing.
-  const draw = () => put(grid, [here && hereCard(here, r.here, order({ id: '' }) && rent.ui.bill(rented, order({ id: '' }))), r.items.filter((s) => !order(s) || !rent.ui.moving(order(s))).map((s) => serverCard(s, order(s) && rent.ui.bill(rented, order(s))))]);
+  const draw = () => put(grid, [here && hereCard(here, r.own, r.here, order({ id: '' }) && rent.ui.bill(rented, order({ id: '' }))), r.items.filter((s) => !order(s) || !rent.ui.moving(order(s))).map((s) => serverCard(s, order(s) && rent.ui.bill(rented, order(s))))]);
   draw();
   again(signal, async () => { r = await get('/servers', { signal, quiet: true }); draw(); }, late);
   rent?.ui && rent.ui.watch(signal, rented, (x, changed) => { rented = x; put(orders, rent.ui.above(x, changed)); put(accounts, rent.ui.accounts(x, changed)); draw(); });

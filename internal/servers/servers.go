@@ -85,6 +85,11 @@ type Service struct {
 	// Visits keeps the visits those servers counted, nil = nobody wants to know. It needs Shelter. Set it before Run.
 	Visits core.Counter
 
+	// Country tells in which country an address is, "" when nobody knows. Own lists the public addresses of this machine.
+	// Both may be nil. Set them before Run.
+	Country func(netip.Addr) string
+	Own     func(context.Context) []string
+
 	// Needed says why a server has to stay in the list, although no app runs there. Set it before Run.
 	Needed func(ctx context.Context, server string) error
 	build  func(server string) builder
