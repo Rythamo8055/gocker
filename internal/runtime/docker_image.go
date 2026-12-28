@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/lazyre"
@@ -337,6 +339,90 @@ func writtenName(ref string) string {
 		return ""
 	}
 	return name
+}
+
+// Look implements core.Opener.
+func (d *Docker) Look(ctx context.Context, s core.InstanceSpec) ([]core.Image, func(), error) {
+	id, done, err := d.unstarted(ctx, s)
+	if err != nil {
+		return nil, nil, err
+	}
+	list, err := d.Images(ctx, id)
+	if err != nil {
+		done()
+		return nil, nil, err
+	}
+	return list, done, nil
+}
+
+// unstarted makes a container of an image that never runs, only to read its files.
+func (d *Docker) unstarted(ctx context.Context, s core.InstanceSpec) (string, func(), error) {
+	if !imagePattern.MatchString(s.Artifact) {
+		return "", nil, errArtifactMissing
+	}
+	e, panel, err := d.connect(ctx)
+	if err != nil {
+		return "", nil, err
+	}
+	if _, err := d.artifact(ctx, e, panel, s); err != nil {
+		return "", nil, err
+	}
+	id, err := e.create(ctx, "gocker-look-"+core.NewSecret(8), createRequest{
+		Image: s.Artifact, Cmd: []string{"true"}, // an image without a command cannot be created without one
+		Labels:     panelLabels(panel, labels{labelHelper: helperLook}),
+		HostConfig: hostConfig{NetworkMode: "none", SecurityOpt: []string{"no-new-privileges"}, CapDrop: []string{"ALL"}},
+	})
+	if err != nil {
+		return "", nil, d.engineError(err)
+	}
+	return id, d.keepHelper(ctx, e, id), nil
+}
+
+// keepHelper protects a container of ours from being taken for one that was left behind, until the returned func removes it.
+func (d *Docker) keepHelper(ctx context.Context, e *engine, id string) func() {
+	d.mu.Lock()
+	d.helpers[id] = true
+	d.mu.Unlock()
+	return sync.OnceFunc(func() {
+		d.mu.Lock()
+		delete(d.helpers, id)
+		d.mu.Unlock()
+		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
+		defer cancel()
+		if err := e.removeWhole(bg, id); err != nil {
+			slog.Warn("docker: could not remove a container of our own", "err", err)
+		}
+	})
+}
+
+// Look implements core.Opener.
+func (c *Compose) Look(ctx context.Context, s core.InstanceSpec) (list []core.Image, done func(), err error) {
+	_, v, err := c.load(s.Artifact)
+	if err != nil {
+		return nil, nil, err
+	}
+	var drops []func()
+	done = func() {
+		for _, drop := range drops {
+			drop()
+		}
+	}
+	seen := map[string]bool{}
+	for _, name := range slices.Sorted(maps.Keys(v.Images)) {
+		ref := v.Images[name]
+		if ref == "" || seen[ref] {
+			continue
+		}
+		seen[ref] = true
+		id, drop, err := c.d.unstarted(ctx, core.InstanceSpec{App: s.App, Artifact: ref})
+		if err != nil {
+			done()
+			return nil, nil, err
+		}
+		drops = append(drops, drop)
+		list = append(list, core.Image{Container: id, Name: writtenName(ref), Service: name})
+	}
+	return list, done, nil
 }
 
 // Images implements core.Imager.

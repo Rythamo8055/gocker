@@ -37,6 +37,7 @@ type version struct {
 	Number     int       `json:"number"`
 	Status     string    `json:"status"`
 	WaitsFor   string    `json:"waitsFor,omitempty"`
+	Holes      core.Text `json:"holes,omitzero"`
 	Error      core.Text `json:"error,omitzero"`
 	CreatedAt  int64     `json:"createdAt"`
 	FinishedAt int64     `json:"finishedAt"`
@@ -46,6 +47,9 @@ func (v version) short() map[string]any {
 	m := map[string]any{"id": v.ID, "number": v.Number, "status": v.Status}
 	if v.WaitsFor != "" {
 		m["waitsFor"] = v.WaitsFor
+		if !v.Holes.IsZero() {
+			m["holes"] = v.Holes.EN
+		}
 	}
 	if !v.Error.IsZero() {
 		m["error"] = v.Error.EN

@@ -118,6 +118,11 @@ func (s *Service) checkoutAndScan(ctx context.Context, app core.App, sha *string
 	if *sha == "" {
 		*sha = c.SHA
 	}
+	return s.scanCode(ctx, app, dir)
+}
+
+// scanCode looks at the code of an app that was checked out into dir.
+func (s *Service) scanCode(ctx context.Context, app core.App, dir string) (result, error) {
 	from, err := build.SourceDir(dir, app.RootDir)
 	if err != nil {
 		return result{}, err
@@ -163,19 +168,7 @@ func (s *Service) lookIntoImages(ctx context.Context, app core.App) (*images, er
 			return errNoContainer
 		}
 		for _, one := range list {
-			im := Image{Name: one.Name, Service: one.Service}
-			if len(list) == 1 && im.Name == "" && !app.HasCode() {
-				im.Name = app.Image
-			}
-			im.File = im.Name
-			if one.Service != "" {
-				im.File = strings.TrimSuffix(one.Service+": "+im.Name, ": ")
-			}
-			dir := s.workFolder()
-			pkgs, err := readImage(ctx, func(ctx context.Context, name string) (core.File, io.ReadCloser, error) {
-				return look.ReadFile(ctx, one.Container, name)
-			}, dir, &im)
-			remove(dir)
+			im, pkgs, err := s.openImage(ctx, app, one, len(list) == 1, look.ReadFile)
 			if err != nil {
 				return err
 			}
@@ -189,6 +182,24 @@ func (s *Service) lookIntoImages(ctx context.Context, app core.App) (*images, er
 		out.Failed, out.Count, out.List, out.Pkgs = 1, 0, []Image{}, []pkg{}
 	}
 	return out, err
+}
+
+// openImage reads what one image says about its packages. only tells that the app has no other image.
+func (s *Service) openImage(ctx context.Context, app core.App, one core.Image, only bool, open func(ctx context.Context, container, path string) (core.File, io.ReadCloser, error)) (Image, []pkg, error) {
+	im := Image{Name: one.Name, Service: one.Service}
+	if only && im.Name == "" && !app.HasCode() {
+		im.Name = app.Image
+	}
+	im.File = im.Name
+	if one.Service != "" {
+		im.File = strings.TrimSuffix(one.Service+": "+im.Name, ": ")
+	}
+	dir := s.workFolder()
+	defer remove(dir)
+	pkgs, err := readImage(ctx, func(ctx context.Context, name string) (core.File, io.ReadCloser, error) {
+		return open(ctx, one.Container, name)
+	}, dir, &im)
+	return im, pkgs, err
 }
 
 func originOf(a core.App) origin {

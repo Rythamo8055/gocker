@@ -138,6 +138,8 @@ func (s *session) outcome(ctx context.Context, app appView, d core.Deployment) e
 		s.good(core.Tf("Version %d of %s is ready.", "%[2]s uygulamasının %[1]d numaralı sürümü hazır.", d.Number, name))
 		if d.WaitsFor == core.WaitsForApproval {
 			s.say(core.Tf("It goes live when somebody who manages the app agrees: gocker approve %s", "Uygulamayı yöneten biri onaylayınca yayına girer: gocker approve %s", word(app.Slug)))
+		} else if d.WaitsFor == core.WaitsForHoles {
+			s.holes(app, d)
 		} else if known && now.Item.Waiting != nil {
 			s.say(core.Tf("It goes live by itself on %s.", "%s tarihinde kendiliğinden yayına girer.", when(now.Item.Waiting.Until)))
 		}
@@ -208,6 +210,13 @@ func (s *session) logLine(data []byte) {
 	}
 }
 
+// holes tells why the security check stopped a version.
+func (s *session) holes(app appView, d core.Deployment) {
+	s.warn(core.Tf("Version %d waits. What is live stays.", "%d numaralı sürüm bekliyor. Yayındaki sürüm yerinde kalıyor.", d.Number))
+	s.warn(d.Holes)
+	s.say(core.Tf("Repair it and publish again. To let it go live all the same: gocker approve %s --anyway", "Düzeltip yeniden yayınlayın. Yine de yayına almak için: gocker approve %s --anyway", word(app.Slug)))
+}
+
 // approve lets a version go live that waits for somebody to agree, or for the end of a time without versions.
 func (s *session) approve(ctx context.Context, in input) error {
 	app, err := s.findApp(ctx, in.words[0])
@@ -221,12 +230,20 @@ func (s *session) approve(ctx context.Context, in input) error {
 		Deployment core.Deployment `json:"deployment"`
 	}
 	path := "/deployments/" + url.PathEscape(app.Waiting.Deployment.ID) + "/approve"
-	if _, err := s.panel.call(ctx, http.MethodPost, path, map[string]bool{"now": in.has("anyway")}, &done); err != nil {
+	answer := map[string]bool{"now": in.has("anyway")}
+	if in.has("anyway") && app.Waiting.Deployment.WaitsFor == core.WaitsForHoles {
+		answer = map[string]bool{"now": false, "holes": true}
+	}
+	if _, err := s.panel.call(ctx, http.MethodPost, path, answer, &done); err != nil {
 		return err
 	}
 	d := done.Deployment
 	if d.ID == "" {
 		return errNotGocker
+	}
+	if d.Status == core.DeployWaiting && d.WaitsFor == core.WaitsForHoles {
+		s.holes(app, d)
+		return nil
 	}
 	if d.Status == core.DeployWaiting {
 		s.good(core.Tf("Approved. Version %d goes live by itself on %s. At once: gocker approve %s --anyway", "Onaylandı. %d numaralı sürüm %s tarihinde kendiliğinden yayına girer. Hemen yayınlamak için: gocker approve %s --anyway", d.Number, when(app.Waiting.Until), word(app.Slug)))

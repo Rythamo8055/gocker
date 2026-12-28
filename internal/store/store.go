@@ -422,7 +422,12 @@ CREATE TABLE signs ( -- jobs elsewhere that call an address when they are done
 ALTER TABLE apps ADD COLUMN ends_at INTEGER NOT NULL DEFAULT 0; -- when it is stopped and then deleted by itself, 0 = never
 ALTER TABLE apps ADD COLUMN ends_told INTEGER NOT NULL DEFAULT 0; -- when it was stopped for that`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09}
+// version10 came with 0.7.6.
+const version10 = `
+ALTER TABLE deployments ADD COLUMN holes TEXT NOT NULL DEFAULT '{}'; -- core.Text: urgent holes found before it went live
+ALTER TABLE deployments ADD COLUMN holes_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live all the same`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

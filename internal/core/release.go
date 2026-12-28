@@ -1,6 +1,8 @@
 package core
 
 import (
+	"context"
+	"io"
 	"slices"
 	"time"
 )
@@ -16,8 +18,23 @@ const (
 const (
 	WaitsForApproval = "approval"
 	WaitsForFreeze   = "freeze"
+	WaitsForHoles    = "holes"  // somebody has to decide about urgent holes in it
 	WaitsForSwitch   = "switch" // the data of another panel on this machine is not here yet
 )
+
+// What happens to a new version in which the security check finds an urgent hole.
+const (
+	HolesPass   = ""       // it goes live; the check afterwards tells about it
+	HolesStop   = "stop"   // it waits until somebody decides
+	HolesStrict = "strict" // the same, and also when it could not be checked
+)
+
+// NewVersion is what there is to look at before a version goes live.
+type NewVersion struct {
+	Dir    string  // its code, "" when there is none
+	Images []Image // what it runs from
+	Open   func(ctx context.Context, container, path string) (File, io.ReadCloser, error)
+}
 
 // Release says who lets a new version of an app go live, and when none does.
 type Release struct {
@@ -30,11 +47,13 @@ type Release struct {
 	// Once: from the first to the last day as "2006-01-02", both included.
 	First string `json:"first"`
 	Last  string `json:"last"`
+
+	Holes string `json:"holes"` // HolesPass and so on
 }
 
 // Empty tells that every version goes live as soon as it is ready.
 func (r Release) Empty() bool {
-	return r.Approval == ApproveNobody && len(r.Days) == 0 && r.First == ""
+	return r.Approval == ApproveNobody && len(r.Days) == 0 && r.First == "" && r.Holes == HolesPass
 }
 
 // Agreed tells whether everybody who has to agree to this version did.

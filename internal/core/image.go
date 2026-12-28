@@ -12,6 +12,13 @@ type Image struct {
 	Service   string // of an app of several containers
 }
 
+// Opener is a Driver that can open the images of a version that does not run yet.
+type Opener interface {
+	Imager
+	// Look makes containers that never start. done removes them.
+	Look(ctx context.Context, s InstanceSpec) (images []Image, done func(), err error)
+}
+
 // Imager is a Driver whose instances are made from images.
 type Imager interface {
 	// Images tells which images an instance runs from, each of them once.

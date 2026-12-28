@@ -52,18 +52,19 @@ type Options struct {
 	Names     Namer                              // makes names lead here; nil when there is none
 	RecordIPs func(context.Context) []string     // what a DNS record for this machine should say
 
-	Template   func(id string) (catalog.Template, bool)                           // catalog.Get
-	PanelNames func() []string                                                    // every name the panel is opened under; no app may take one
-	Tasks      func(context.Context, *core.Principal, core.App, core.Task) error  // gives an app a command that ran at fixed times in another panel
-	Repos      Adopter                                                            // connects the repositories of apps from another panel
-	Newest     func(ctx context.Context, image string) (digest string, err error) // what a registry has behind the name of an image; nil = never asked
-	Backup     func(ctx context.Context, appID string) (id string, err error)     // copies the data of an app now, "" = it stores nothing; it tells people itself when that fails
-	Restore    func(ctx context.Context, id, appID, userID string) error          // puts such a copy back; it tells people itself when that fails
-	WebClosed  func(context.Context) core.Text                                    // how to open the ports for visitors when a firewall closes them; may be nil
-	Company    Company                                                            // the sign-in provider, for apps that open with an account; may be nil
-	HookBase   func() string                                                      // the public address of the panel, "" when others cannot reach it; may be nil
-	Confirm    gin.HandlerFunc                                                    // the *confirm* rule; without it nothing can be deleted
-	Person     gin.HandlerFunc                                                    // the same, but never for a key; without it no app gets a folder of the machine
+	Template   func(id string) (catalog.Template, bool)                                        // catalog.Get
+	PanelNames func() []string                                                                 // every name the panel is opened under; no app may take one
+	Tasks      func(context.Context, *core.Principal, core.App, core.Task) error               // gives an app a command that ran at fixed times in another panel
+	Repos      Adopter                                                                         // connects the repositories of apps from another panel
+	Newest     func(ctx context.Context, image string) (digest string, err error)              // what a registry has behind the name of an image; nil = never asked
+	Backup     func(ctx context.Context, appID string) (id string, err error)                  // copies the data of an app now, "" = it stores nothing; it tells people itself when that fails
+	Urgent     func(ctx context.Context, app core.App, v core.NewVersion) ([]core.Text, error) // the urgent holes in a version that is not live yet; may be nil
+	Restore    func(ctx context.Context, id, appID, userID string) error                       // puts such a copy back; it tells people itself when that fails
+	WebClosed  func(context.Context) core.Text                                                 // how to open the ports for visitors when a firewall closes them; may be nil
+	Company    Company                                                                         // the sign-in provider, for apps that open with an account; may be nil
+	HookBase   func() string                                                                   // the public address of the panel, "" when others cannot reach it; may be nil
+	Confirm    gin.HandlerFunc                                                                 // the *confirm* rule; without it nothing can be deleted
+	Person     gin.HandlerFunc                                                                 // the same, but never for a key; without it no app gets a folder of the machine
 
 	HealthTimeout time.Duration                                            // how long a new version may take to answer, 0 = 90 seconds
 	LookupHost    func(ctx context.Context, host string) ([]string, error) // nil = the system's resolver

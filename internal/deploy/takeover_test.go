@@ -393,7 +393,7 @@ func TestCommandsLeaveWhatIsStillUsed(t *testing.T) {
 func TestPreparedVersionCannotStartBeforeItsData(t *testing.T) {
 	c := newConversion(t)
 	c.prepareOnly()
-	d, err := c.Approve(context.Background(), c.taken.state.Items[0].Deployment, "user_1", true)
+	d, err := c.Approve(context.Background(), c.taken.state.Items[0].Deployment, "user_1", true, false)
 	if err != nil || d.Status != core.DeployWaiting || d.WaitsFor != core.WaitsForSwitch {
 		t.Errorf("an approval put it live: %s %s %v", d.Status, d.WaitsFor, err)
 	}

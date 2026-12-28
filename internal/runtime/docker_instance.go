@@ -32,6 +32,7 @@ const (
 	labelPorts      = "dev.gocker.ports"   // those that are published besides the one the app answers at, such as 22/tcp
 
 	helperSandbox = "sandbox" // a copy of an app for a trial: it has storage without a name
+	helperLook    = "look"    // never runs: only its files are read
 
 	stopTimeout = 30 * time.Second // on top of the grace time, for the engine's own work
 )
@@ -358,7 +359,7 @@ func (d *Docker) List(ctx context.Context) ([]core.Instance, error) {
 			// in our list yet, hence the minute.
 			if !d.helping(f.Id) && time.Since(time.Unix(f.Created, 0)) > time.Minute {
 				remove := e.remove
-				if f.Labels[labelHelper] == helperSandbox {
+				if kind := f.Labels[labelHelper]; kind == helperSandbox || kind == helperLook {
 					remove = e.removeWhole
 				}
 				if err := remove(ctx, f.Id); err != nil {

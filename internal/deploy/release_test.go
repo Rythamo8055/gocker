@@ -80,7 +80,7 @@ func TestVersionWaitsForAnApproval(t *testing.T) {
 	}
 
 	builds := b.builds()
-	d, err := b.Approve(bg, second.ID, "user_1", false)
+	d, err := b.Approve(bg, second.ID, "user_1", false, false)
 	b.must(err)
 	got := b.wait(d.ID)
 	if got.Status != core.DeployLive || got.ApprovedBy != "user_1" || got.WaitsFor != "" || got.Artifact != second.Artifact || b.builds() != builds {
@@ -93,7 +93,7 @@ func TestVersionWaitsForAnApproval(t *testing.T) {
 			t.Errorf("%q is not in the log:\n%s", want, log)
 		}
 	}
-	if _, err := b.Approve(bg, second.ID, "user_1", false); !errors.Is(err, errNotWaiting) {
+	if _, err := b.Approve(bg, second.ID, "user_1", false, false); !errors.Is(err, errNotWaiting) {
 		t.Errorf("agreed twice: %v", err)
 	}
 
@@ -122,7 +122,7 @@ func TestWaitingVersionBringsItsSettings(t *testing.T) {
 		t.Fatalf("%s, and the app has %+v already (%v)", second.Status, a, err)
 	}
 	b.git.set("") // what somebody agreed to counts, not what is in the code by now
-	d, err := b.Approve(bg, second.ID, "user_1", false)
+	d, err := b.Approve(bg, second.ID, "user_1", false, false)
 	b.must(err)
 	got := b.wait(d.ID)
 	s := b.spec(got)
@@ -158,7 +158,7 @@ func TestNewerVersionTakesThePlaceInTheWaitingRoom(t *testing.T) {
 	if b.status(one.ID) != core.DeploySuperseded || two.Status != core.DeployWaiting {
 		t.Fatalf("%s and %s", b.status(one.ID), two.Status)
 	}
-	if _, err := b.Approve(bg, one.ID, "user_1", false); !errors.Is(err, errNotWaiting) {
+	if _, err := b.Approve(bg, one.ID, "user_1", false, false); !errors.Is(err, errNotWaiting) {
 		t.Fatalf("an older one: %v", err)
 	}
 	b.must(b.Cancel(bg, two))
@@ -179,10 +179,10 @@ func TestTwoPeopleForAVersion(t *testing.T) {
 	if d.Status != core.DeployWaiting {
 		t.Fatalf("%s", d.Status)
 	}
-	if _, err := b.Approve(bg, d.ID, "user_1", true); !errors.Is(err, errOwnVersion) {
+	if _, err := b.Approve(bg, d.ID, "user_1", true, false); !errors.Is(err, errOwnVersion) {
 		t.Fatalf("their own: %v", err)
 	}
-	_, err := b.Approve(bg, d.ID, "user_2", false)
+	_, err := b.Approve(bg, d.ID, "user_2", false, false)
 	b.must(err)
 	if got := b.wait(d.ID); got.Status != core.DeployLive || got.CreatedBy != "user_1" || got.ApprovedBy != "user_2" {
 		t.Fatalf("%+v", got)
@@ -238,12 +238,12 @@ func TestApprovalInAFreeze(t *testing.T) {
 	if d.WaitsFor != core.WaitsForApproval {
 		t.Fatalf("%+v", d)
 	}
-	d, err := b.Approve(bg, d.ID, "user_2", false)
+	d, err := b.Approve(bg, d.ID, "user_2", false, false)
 	b.must(err)
 	if d.Status != core.DeployWaiting || d.WaitsFor != core.WaitsForFreeze || d.ApprovedBy != "user_2" {
 		t.Fatalf("%+v", d)
 	}
-	_, err = b.Approve(bg, d.ID, "user_1", true) // the second pair of eyes was there already
+	_, err = b.Approve(bg, d.ID, "user_1", true, false) // the second pair of eyes was there already
 	b.must(err)
 	if got := b.wait(d.ID); got.Status != core.DeployLive || !got.InFreeze || got.ApprovedBy != "user_2" {
 		t.Fatalf("%+v", got)
@@ -260,7 +260,7 @@ func TestWaitingVersionAfterAMove(t *testing.T) {
 	_, err := b.st.DB.Exec(`UPDATE deployments SET artifact='' WHERE id=?`, d.ID) // as when the panel arrives on a new machine
 	b.must(err)
 	builds := b.builds()
-	_, err = b.Approve(bg, d.ID, "user_1", false)
+	_, err = b.Approve(bg, d.ID, "user_1", false, false)
 	b.must(err)
 	if got := b.wait(d.ID); got.Status != core.DeployLive || got.CommitSHA != d.CommitSHA || b.builds() != builds+1 {
 		t.Fatalf("%+v after %s", got, b.drv.history())
@@ -309,7 +309,7 @@ func TestReleaseSettings(t *testing.T) {
 		raw, _ := json.Marshal(x)
 		return string(raw)
 	}
-	if s := show(w.ok("owner", "GET", path, "")); s != `{"approval":"","days":[],"first":"","from":"","last":"","to":"","until":0}` {
+	if s := show(w.ok("owner", "GET", path, "")); s != `{"approval":"","days":[],"first":"","from":"","holes":"","last":"","to":"","until":0}` {
 		t.Errorf("%s", s)
 	}
 	for _, who := range []string{"dev", "viewer"} {

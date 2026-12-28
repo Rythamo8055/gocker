@@ -552,3 +552,51 @@ func TestAfterDeployCanBeOff(t *testing.T) {
 		t.Error("scanned although it is off")
 	}
 }
+
+// Before a version goes live only what is urgent counts, and nothing is written down.
+func TestUrgentBeforeAVersion(t *testing.T) {
+	b := newBench(t)
+	b.app("app_1")
+	ctx := context.Background()
+	app, err := b.st.App(ctx, "app_1")
+	b.must(err)
+	dir := t.TempDir()
+	write := func(name, text string) { b.must(os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600)) }
+	write("readme.md", "hello")
+	look := func() string {
+		t.Helper()
+		found, err := b.s.Urgent(ctx, app, core.NewVersion{Dir: dir})
+		b.must(err)
+		var out []string
+		for _, f := range found {
+			out = append(out, f.EN)
+		}
+		return strings.Join(out, "\n")
+	}
+	if got := look(); got != "" {
+		t.Fatal(got)
+	}
+	key := token(1)
+	write("a.txt", "x\n"+key)
+	got := look()
+	if !strings.Contains(got, "(a.txt:") || !strings.Contains(got, "has to be renewed") || strings.Contains(got, key) {
+		t.Fatalf("%q", got)
+	}
+	if r, err := b.s.scanRow(ctx, "app_1"); err != nil || r != nil {
+		t.Errorf("it wrote down a scan: %+v %v", r, err)
+	}
+	// What somebody chose to ignore stops nothing.
+	r, err := b.s.scanCode(ctx, app, dir)
+	b.must(err)
+	for _, f := range r.Findings {
+		b.must(b.s.setIgnored(ctx, "app_1", f.Key, true))
+	}
+	if got := look(); got != "" {
+		t.Errorf("ignored, but: %s", got)
+	}
+	if _, err := b.s.Urgent(ctx, app, core.NewVersion{Images: []core.Image{{Container: "x"}}, Open: func(context.Context, string, string) (core.File, io.ReadCloser, error) {
+		return core.File{}, nil, fmt.Errorf("the engine is away")
+	}}); err == nil {
+		t.Error("an image that could not be read counts as fine")
+	}
+}

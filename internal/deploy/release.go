@@ -53,8 +53,12 @@ func (s *Service) gate(ctx context.Context, d core.Deployment) (string, time.Tim
 	if err != nil || !there {
 		return "", time.Time{}, err
 	}
+	holes := r.Holes != core.HolesPass && !d.Holes.IsZero() && !d.HolesOK
 	if d.Trial {
 		trials, err := s.st.Trials(ctx, d.AppID)
+		if err == nil && trials[d.AppID].Percent == 0 && holes { // testers are visitors too
+			return core.WaitsForHoles, time.Time{}, nil
+		}
 		if err != nil || trials[d.AppID].Percent == 0 {
 			return "", time.Time{}, err
 		}
@@ -63,6 +67,8 @@ func (s *Service) gate(ctx context.Context, d core.Deployment) (string, time.Tim
 	switch {
 	case !r.Agreed(d):
 		return core.WaitsForApproval, until, nil
+	case holes:
+		return core.WaitsForHoles, until, nil
 	case !until.IsZero() && !d.InFreeze:
 		return core.WaitsForFreeze, until, nil
 	}
@@ -83,6 +89,9 @@ func (r *rollout) wait(ctx context.Context, why string, until time.Time) error {
 	case core.WaitsForApproval:
 		r.say(core.T("This version is ready. It goes live when somebody who manages the app agrees.",
 			"Bu sürüm hazır. Uygulamayı yöneten biri onayladığında yayına girer."))
+	case core.WaitsForHoles:
+		r.say(core.T("This version is ready, but it waits because of what the security check said. Somebody who manages the app decides whether it goes live.",
+			"Bu sürüm hazır, ama güvenlik kontrolünün söyledikleri yüzünden bekliyor. Yayına girip girmeyeceğine uygulamayı yöneten biri karar verir."))
 	default:
 		r.say(core.Tf("This version is ready. Nothing goes live before %s; then it does so by itself.",
 			"Bu sürüm hazır. %s öncesinde hiçbir şey yayına girmez; o saatte kendiliğinden girer.", until.Format(minute)))
@@ -115,8 +124,8 @@ func (s *Service) skipOlder(ctx context.Context, app core.App, d core.Deployment
 }
 
 // Approve agrees to a version that waits. now also lets it go live although no version does right now; without that
-// it waits for the end of such a time by itself.
-func (s *Service) Approve(ctx context.Context, id, userID string, now bool) (core.Deployment, error) {
+// it waits for the end of such a time by itself. holes lets it go live in spite of the holes that were found in it.
+func (s *Service) Approve(ctx context.Context, id, userID string, now, holes bool) (core.Deployment, error) {
 	d, err := s.st.Deployment(ctx, id)
 	if err != nil {
 		return d, err
@@ -135,13 +144,14 @@ func (s *Service) Approve(ctx context.Context, id, userID string, now bool) (cor
 	if err != nil {
 		return d, err
 	}
-	if r := all[d.AppID]; !r.Agreed(d) {
-		if r.Approval == core.ApproveTwo && d.CreatedBy == userID {
-			return d, errOwnVersion
-		}
+	r, asked := all[d.AppID], holes && !d.Holes.IsZero() && !d.HolesOK
+	if (asked || !r.Agreed(d)) && r.Approval == core.ApproveTwo && d.CreatedBy == userID {
+		return d, errOwnVersion
+	}
+	if !r.Agreed(d) {
 		d.ApprovedBy = userID
 	}
-	d.InFreeze = d.InFreeze || now
+	d.InFreeze, d.HolesOK = d.InFreeze || now, d.HolesOK || asked
 	why, _, err := s.gate(ctx, d)
 	if err != nil {
 		return d, err
@@ -195,7 +205,7 @@ func (s *Service) goOn(ctx context.Context, l *lane, d core.Deployment) (core.De
 	} else if d.Artifact == "" || d.ServerID != app.ServerID { // it was built on another machine
 		d.Artifact, d.ServerID = "", app.ServerID
 		if app.Source != core.SourceGit { // only a commit stays what somebody agreed to
-			d.ApprovedBy = ""
+			d.ApprovedBy, d.HolesOK = "", false
 		}
 	}
 	d.Status, d.WaitsFor = core.DeployQueued, ""
@@ -311,7 +321,7 @@ type WaitingView struct {
 
 func (s *Service) waitingView(p *core.Principal, app core.App, d core.Deployment, r core.Release) *WaitingView {
 	v := WaitingView{Deployment: d, Until: ms(r.FrozenUntil(s.now()))}
-	v.Own = r.Approval == core.ApproveTwo && !r.Agreed(d) && d.CreatedBy == p.UserID
+	v.Own = r.Approval == core.ApproveTwo && (!r.Agreed(d) || d.WaitsFor == core.WaitsForHoles) && d.CreatedBy == p.UserID
 	v.MayApprove = p.LevelOn(app) >= core.LevelManage && !p.ReadOnly && !v.Own
 	return &v
 }
@@ -362,6 +372,7 @@ func (s *Service) patchRelease(c *gin.Context) {
 		To       *string `json:"to"`
 		First    *string `json:"first"`
 		Last     *string `json:"last"`
+		Holes    *string `json:"holes"`
 	}
 	if !httpx.Bind(c, &b) {
 		return
@@ -382,6 +393,7 @@ func (s *Service) patchRelease(c *gin.Context) {
 	set(&r.To, b.To)
 	set(&r.First, b.First)
 	set(&r.Last, b.Last)
+	set(&r.Holes, b.Holes)
 	if r, err = goodRelease(r); err != nil {
 		httpx.Fail(c, err)
 		return
@@ -399,7 +411,7 @@ func (s *Service) patchRelease(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	s.o.Audit.Record(ctx, p, "app.release", "app", app.ID, map[string]any{"name": app.Name, "approval": r.Approval, "days": r.Days, "from": r.From, "to": r.To, "first": r.First, "last": r.Last})
+	s.o.Audit.Record(ctx, p, "app.release", "app", app.ID, map[string]any{"name": app.Name, "approval": r.Approval, "days": r.Days, "from": r.From, "to": r.To, "first": r.First, "last": r.Last, "holes": r.Holes})
 	httpx.OK(c, gin.H{"item": s.releaseView(r)})
 }
 
@@ -407,6 +419,9 @@ func (s *Service) patchRelease(c *gin.Context) {
 func goodRelease(r core.Release) (core.Release, error) {
 	if !slices.Contains([]string{core.ApproveNobody, core.ApproveOne, core.ApproveTwo}, r.Approval) {
 		return r, core.Bad("approval", "bad_approval", core.T("Choose who has to agree.", "Kimin onaylaması gerektiğini seçin."))
+	}
+	if !slices.Contains([]string{core.HolesPass, core.HolesStop, core.HolesStrict}, r.Holes) {
+		return r, core.Bad("holes", "bad_holes", core.T("Choose what happens when an urgent hole is found.", "Acil bir açık bulununca ne olacağını seçin."))
 	}
 	r.Days = slices.Clone(r.Days)
 	slices.Sort(r.Days)
@@ -447,17 +462,18 @@ func (s *Service) approveDeployment(c *gin.Context) {
 		return
 	}
 	var b struct {
-		Now bool `json:"now"`
+		Now   bool `json:"now"`
+		Holes bool `json:"holes"`
 	}
 	if c.Request.ContentLength != 0 && !httpx.Bind(c, &b) { // the body may be left out
 		return
 	}
 	ctx, p := c.Request.Context(), httpx.User(c)
-	d, err := s.Approve(ctx, d.ID, p.UserID, b.Now)
+	d, err := s.Approve(ctx, d.ID, p.UserID, b.Now, b.Holes)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	s.o.Audit.Record(ctx, p, "deployment.approve", "app", app.ID, map[string]any{"name": app.Name, "deployment": d.ID, "number": d.Number, "now": b.Now})
+	s.o.Audit.Record(ctx, p, "deployment.approve", "app", app.ID, map[string]any{"name": app.Name, "deployment": d.ID, "number": d.Number, "now": b.Now, "holes": b.Holes})
 	httpx.OK(c, gin.H{"deployment": d})
 }

@@ -320,9 +320,11 @@ type Deployment struct {
 	Status        string `json:"status"`
 	Trigger       string `json:"trigger"`
 	Trial         bool   `json:"trial"`      // it was to run beside the live version, not to take its place
-	WaitsFor      string `json:"waitsFor"`   // of a waiting one: WaitsForApproval or WaitsForFreeze
+	WaitsFor      string `json:"waitsFor"`   // of a waiting one: WaitsForApproval and so on
 	ApprovedBy    string `json:"approvedBy"` // user ID of who agreed to it, "" = nobody
 	InFreeze      bool   `json:"inFreeze"`   // it may go live although no version does right now
+	Holes         Text   `json:"holes"`      // urgent holes found in it before it went live
+	HolesOK       bool   `json:"holesOk"`    // somebody lets it go live all the same
 	Branch        string `json:"branch"`     // or TagRef and the name of a tag
 	CommitSHA     string `json:"commitSha"`
 	CommitMessage string `json:"commitMessage"`

@@ -209,6 +209,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		return "https://" + host + httpsPort
 	}
 	var sites *uptime.Service
+	var code *scan.Service
 	tun, err := tunnel.New(tunnel.Options{Store: st, Audit: st, PanelAddr: cfg.PanelAddr, DataDir: cfg.DataDir, Confirm: auth.RequireConfirm(), Person: auth.RequirePerson(), SecureURL: secureURL,
 		StatusHost: func() string { return sites.StatusHost() }})
 	if err != nil {
@@ -327,6 +328,9 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		Tasks: func(ctx context.Context, p *core.Principal, a core.App, t core.Task) error {
 			return jobs.Adopt(ctx, p, a, t)
 		},
+		Urgent: func(ctx context.Context, a core.App, v core.NewVersion) ([]core.Text, error) {
+			return code.Urgent(ctx, a, v)
+		},
 		Newest: docker.Newest, Backup: func(ctx context.Context, app string) (string, error) { return copies.BeforeUpdate(ctx, app) },
 		Restore:   func(ctx context.Context, id, app, user string) error { return copies.AfterUpdate(ctx, id, app, user) },
 		WebClosed: security.WebClosed, Confirm: auth.RequireConfirm(), Person: auth.RequirePerson(), Company: people.Provider,
@@ -362,7 +366,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	}
 	warn := alerts.New(alerts.Options{Store: st, Metrics: usage, Visits: visits.Recent, Notify: notes, Audit: st, Servers: machines.Machines})
 	checks := security.New(security.Options{Store: st, Drivers: drivers, Access: tun.Mode, TunnelHost: tun.TunnelHost, Doors: tun.Doors, Audit: st, DataDir: cfg.DataDir, MailReady: mailer.Configured, KeysKept: shields.KeepsKeys, Servers: machines.Far})
-	code := scan.New(scan.Options{Store: st, Source: git, Code: git, Drivers: drivers, Bus: bus, Notify: notes, Audit: st, DataDir: cfg.DataDir})
+	code = scan.New(scan.Options{Store: st, Source: git, Code: git, Drivers: drivers, Bus: bus, Notify: notes, Audit: st, DataDir: cfg.DataDir})
 	sites = uptime.New(uptime.Options{
 		Store: st, Notify: notes, Audit: st, Pass: front.OwnPass, Refuses: apps.Refuses, HookBase: hookBase, Well: front.Listening,
 		Free: apps.FreeName, Leads: apps.NameLeads, Where: func(host string) (string, core.Text) {

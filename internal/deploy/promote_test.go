@@ -129,7 +129,7 @@ func TestATestedVersionWaits(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 	made := builds(here) + builds(there)
-	_, err = b.Approve(bg, n.ID, "user_2", false)
+	_, err = b.Approve(bg, n.ID, "user_2", false, false)
 	b.must(err)
 	d := b.wait(n.ID)
 	// Clearing up after the move may already have forgotten it. Then it is refused, and never replaced by a new build.

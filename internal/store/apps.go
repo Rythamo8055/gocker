@@ -555,14 +555,14 @@ func (s *Store) DeleteDomain(ctx context.Context, appID, id string) error {
 	return nil
 }
 
-const deployCols = `id, app_id, number, status, trigger, branch, commit_sha, commit_message, commit_author, artifact, instance_id, instance_addr, error, created_by, created_at, started_at, finished_at, server_id, trial, waits_for, approved_by, in_freeze, made_for`
+const deployCols = `id, app_id, number, status, trigger, branch, commit_sha, commit_message, commit_author, artifact, instance_id, instance_addr, error, created_by, created_at, started_at, finished_at, server_id, trial, waits_for, approved_by, in_freeze, made_for, holes, holes_ok`
 
 func scanDeployment(r scanner) (d core.Deployment, err error) {
-	var errText string
-	if err = r.Scan(&d.ID, &d.AppID, &d.Number, &d.Status, &d.Trigger, &d.Branch, &d.CommitSHA, &d.CommitMessage, &d.CommitAuthor, &d.Artifact, &d.InstanceID, &d.InstanceAddr, &errText, &d.CreatedBy, &d.CreatedAt, &d.StartedAt, &d.FinishedAt, &d.ServerID, &d.Trial, &d.WaitsFor, &d.ApprovedBy, &d.InFreeze, &d.MadeFor); err != nil {
+	var errText, holes string
+	if err = r.Scan(&d.ID, &d.AppID, &d.Number, &d.Status, &d.Trigger, &d.Branch, &d.CommitSHA, &d.CommitMessage, &d.CommitAuthor, &d.Artifact, &d.InstanceID, &d.InstanceAddr, &errText, &d.CreatedBy, &d.CreatedAt, &d.StartedAt, &d.FinishedAt, &d.ServerID, &d.Trial, &d.WaitsFor, &d.ApprovedBy, &d.InFreeze, &d.MadeFor, &holes, &d.HolesOK); err != nil {
 		return d, err
 	}
-	return d, json.Unmarshal([]byte(errText), &d.Error)
+	return d, errors.Join(json.Unmarshal([]byte(errText), &d.Error), json.Unmarshal([]byte(holes), &d.Holes))
 }
 
 // CreateDeployment inserts d and gives it the app's next number.
@@ -586,8 +586,12 @@ func (s *Store) SaveDeployment(ctx context.Context, d core.Deployment) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE deployments SET status=?, branch=?, commit_sha=?, commit_message=?, commit_author=?, artifact=?, instance_id=?, instance_addr=?, error=?, started_at=?, finished_at=?, server_id=?, waits_for=?, approved_by=?, in_freeze=?, made_for=? WHERE id=?`,
-		d.Status, d.Branch, d.CommitSHA, d.CommitMessage, d.CommitAuthor, d.Artifact, d.InstanceID, d.InstanceAddr, string(raw), d.StartedAt, d.FinishedAt, d.ServerID, d.WaitsFor, d.ApprovedBy, d.InFreeze, d.MadeFor, d.ID)
+	holes, err := json.Marshal(d.Holes)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE deployments SET status=?, branch=?, commit_sha=?, commit_message=?, commit_author=?, artifact=?, instance_id=?, instance_addr=?, error=?, started_at=?, finished_at=?, server_id=?, waits_for=?, approved_by=?, in_freeze=?, made_for=?, holes=?, holes_ok=? WHERE id=?`,
+		d.Status, d.Branch, d.CommitSHA, d.CommitMessage, d.CommitAuthor, d.Artifact, d.InstanceID, d.InstanceAddr, string(raw), d.StartedAt, d.FinishedAt, d.ServerID, d.WaitsFor, d.ApprovedBy, d.InFreeze, d.MadeFor, string(holes), d.HolesOK, d.ID)
 	return err
 }
 

@@ -164,7 +164,7 @@ var tools = []tool{
 			return "(nothing)", nil
 		})},
 	{name: "list_deployments", title: "List versions", looks: true, about: "The versions of an app that were published or tried, the newest first.", args: []arg{appArg}, call: onApp(http.MethodGet, "/deployments", nil)},
-	{name: "get_deployment", title: "Show a version", looks: true, about: "State of one version, with the end of its publishing log. Statuses: queued, building, starting, waiting (ready, but a person has to approve it or no version goes live at this time; do not approve it yourself, tell the user), live, trial (runs beside the live one for a part of the visitors), failed, canceled, replaced.",
+	{name: "get_deployment", title: "Show a version", looks: true, about: "State of one version, with the end of its publishing log. Statuses: queued, building, starting, waiting (ready, but a person has to approve it, no version goes live at this time, or waitsFor is \"holes\": the security check found something urgent, listed in holes; repair that if you can, but do not approve it yourself, tell the user), live, trial (runs beside the live one for a part of the visitors), failed, canceled, replaced.",
 		args: []arg{{"deployment", "string", "its id, from deploy_app or list_deployments", true, nil}},
 		call: with(func(ctx context.Context, k *caller, in input) (any, error) {
 			raw, err := k.ask(ctx, http.MethodGet, "/deployments/"+url.PathEscape(in.Deployment), nil)

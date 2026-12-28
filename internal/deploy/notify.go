@@ -26,6 +26,15 @@ func (s *Service) notifyDeployment(ctx context.Context, app core.App, d core.Dep
 				"#%d numaralı sürüm yayındakinin yanında çalışıyor. Kimlerin göreceğine panelde siz karar verirsiniz.", d.Number),
 		})
 	case core.DeployWaiting:
+		if d.WaitsFor == core.WaitsForHoles {
+			s.o.Notify.Notify(ctx, core.Event{
+				Kind: core.EventDeployWaiting, Severity: core.SeverityWarning, AppID: app.ID, Link: link,
+				Title: core.Tf("%s: version #%d was stopped before it went live", "%s: #%d numaralı sürüm yayına girmeden durduruldu", app.Name, d.Number),
+				Body: join(d.Holes, core.T("Repair it and publish again, or decide in the panel that it goes live all the same.",
+					"Düzeltip yeniden yayınlayın ya da panelde yine de yayına girmesine karar verin.")),
+			})
+			return
+		}
 		if d.WaitsFor != core.WaitsForApproval {
 			return // it goes live by itself
 		}

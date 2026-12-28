@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/boracomet/gocker/internal/core"
@@ -239,19 +238,7 @@ func (d *Docker) Sandbox(ctx context.Context, s core.InstanceSpec) (string, func
 	if err != nil {
 		return "", nil, d.startError(err)
 	}
-	d.mu.Lock()
-	d.helpers[id] = true // so that nobody takes it for one that was left behind
-	d.mu.Unlock()
-	drop := sync.OnceFunc(func() {
-		d.mu.Lock()
-		delete(d.helpers, id)
-		d.mu.Unlock()
-		bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
-		defer cancel()
-		if err := e.removeWhole(bg, id); err != nil {
-			slog.Warn("docker: could not remove a container that was started for a trial", "err", err)
-		}
-	})
+	drop := d.keepHelper(ctx, e, id)
 	err = e.putConfigs(ctx, id, img.Config.WorkingDir, s.Files)
 	if err == nil {
 		err = e.call(ctx, http.MethodPost, "/containers/"+id+"/start", nil, nil, nil)

@@ -38,6 +38,7 @@ type rollout struct {
 	copies []core.Instance            // more of the new version, already running
 	sent   []string                   // other machines that have the new version
 	away   map[string][]core.Instance // and what already runs of it there
+	holes  *holes                     // what the check before the version found, nil when it is not wanted
 	lost   bool                       // the app moves away from a machine that does not answer
 	free   func()                     // gives the build slot back
 
@@ -324,6 +325,9 @@ func (r *rollout) artifact(ctx context.Context) error {
 			if err := r.fetch(ctx); err != nil {
 				return err
 			}
+			if err := r.checkImages(ctx); err != nil {
+				return err
+			}
 		}
 		text, err := r.s.st.VersionSettings(ctx, r.d.ID)
 		if err != nil {
@@ -350,6 +354,9 @@ func (r *rollout) artifact(ctx context.Context) error {
 			"Bu işlem %d dakikadan uzun sürdü, bu yüzden durdurduk. Günlüğün sonu nerede takıldığını gösterir.", int(r.s.tm.build.Minutes()))}
 	}
 	if err != nil {
+		return err
+	}
+	if err := r.checkImages(ctx); err != nil {
 		return err
 	}
 	return r.step(ctx, core.DeployBuilding) // the artifact is worth remembering even if Gocker stops now
@@ -425,6 +432,9 @@ func (r *rollout) make(ctx context.Context, dir string) (err error) {
 		if err := r.needed(ctx, dir); err != nil {
 			return err
 		}
+	}
+	if err := r.checkCode(ctx, dir); err != nil {
+		return err
 	}
 	r.say(core.T("Building", "Hazırlanıyor"))
 	r.d.MadeFor = ""

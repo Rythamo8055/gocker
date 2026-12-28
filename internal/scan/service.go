@@ -37,6 +37,7 @@ type timing struct {
 	every   time.Duration // between two of these looks
 	again   time.Duration // how old an answer of osv.dev may get
 	longest time.Duration // for one scan
+	before  time.Duration // for one before a version goes live: somebody waits
 	write   time.Duration // for saving how it ended
 }
 
@@ -79,7 +80,7 @@ var _ httpx.Module = (*Service)(nil)
 func New(o Options) *Service {
 	return &Service{
 		o: o, st: o.Store, osv: newOSV(osvAddress), lim: defaultLimits,
-		tm:   timing{settle: 3 * time.Second, first: time.Minute, every: time.Hour, again: 24 * time.Hour, longest: 15 * time.Minute, write: 10 * time.Second},
+		tm:   timing{settle: 3 * time.Second, first: time.Minute, every: time.Hour, again: 24 * time.Hour, longest: 15 * time.Minute, before: 5 * time.Minute, write: 10 * time.Second},
 		wake: make(chan struct{}, 1), changed: make(chan struct{}, 1), jobs: map[string]job{},
 	}
 }
