@@ -63,3 +63,17 @@ type NeighborService struct {
 	Replicas int
 	Global   bool // one on every machine; it cannot be scaled down
 }
+
+// Bystander is what people see of a container that this panel did not make. Nothing of what it runs with is in it,
+// because that often holds passwords.
+type Bystander struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Image       string   `json:"image"`
+	Group       string   `json:"group"` // the compose project or the service of Docker Swarm it belongs to
+	State       string   `json:"state"` // running, exited, paused, restarting, created, dead
+	Status      string   `json:"status"`
+	Ports       []string `json:"ports"` // that are open on the machine, e.g. "8080/tcp" or "127.0.0.1:5432/tcp"
+	CPU         float64  `json:"cpu"`   // percent of one core, -1 = not measured
+	MemoryBytes uint64   `json:"memoryBytes"`
+}

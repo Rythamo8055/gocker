@@ -5,6 +5,7 @@ import { logo } from '../logos.js';
 import { h, fill, btn, card, head, note, meter, form, field, check, choices, dialog, confirm, command, status, chart, tabs, toast, keepFocus, empty } from '../ui.js';
 import { can, go } from '../main.js';
 import { screen } from './terminal.js';
+import { others } from './others.js';
 
 const look = (s) => status(...({
   new: ['busy', t('Looking', 'Bakılıyor')], ready: ['ok', t('Ready', 'Hazır')], away: ['bad', t('Not reachable', 'Ulaşılamıyor')], unready: ['warn', t('Docker is missing', 'Docker eksik')],
@@ -176,5 +177,5 @@ async function one({ id, tab }, signal, refresh) {
   draw();
   const late = h('div', { hidden: true });
   again(signal, async () => { const x = await find({ quiet: true }); if (x) { s = x; draw(); } }, late);
-  return [...top, rent?.r.problem && note('warn', rent.r.problem), late, body];
+  return [...top, rent?.r.problem && note('warn', rent.r.problem), late, body, can('*') && s.state === 'ready' && others(id, signal)];
 }

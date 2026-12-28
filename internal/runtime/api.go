@@ -20,6 +20,26 @@ func NewAPI(drivers *core.Drivers) httpx.Module { return api{drivers} }
 func (a api) Routes(_, api *gin.RouterGroup) {
 	api.GET("/drivers", a.list)
 	api.POST("/drivers/clean", httpx.Need(core.CapAll), a.clean)
+	api.GET("/drivers/others", httpx.Need(core.CapAll), a.others)
+}
+
+// others lists the containers this panel did not make, on this machine or on a server.
+func (a api) others(c *gin.Context) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 30*time.Second)
+	defer cancel()
+	d, ok := a.drivers.Get(core.Place(core.DriverDocker, c.Query("server"))).(interface {
+		Bystanders(ctx context.Context) ([]core.Bystander, error)
+	})
+	if !ok {
+		httpx.Fail(c, core.ErrNotFound)
+		return
+	}
+	items, err := d.Bystanders(ctx)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"items": items})
 }
 
 // clean deletes what builds left behind, on this machine or on a server.
