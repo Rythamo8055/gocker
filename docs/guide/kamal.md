@@ -36,7 +36,9 @@ Apps still reach an accessory by its name, such as `shop-db`. Variables that led
 ## What does not come along
 
 - **Other servers.** Only what runs on this machine is taken. Gocker cannot see from here whether an app also runs elsewhere, so look into your `deploy.yml`.
+- **Accessories on another server.** They stay there and go on running. Your apps keep using them by the address in their variables, so convert only the server with the apps.
 - **Storage that several roles share.** Each app gets a copy of its own, and none sees what another one writes from then on. When your web and job roles use one SQLite file or one upload folder together, leave the server as it is. Gocker names such storage in the list.
+- **An accessory that backs up the storage of another one**, for example with restic. From then on it would only save its own old copy. Leave it out and use [Gocker's backups](backups.md). One that asks the database over the network goes on working.
 - What a container keeps outside its storage. Kamal lost that with every new version, too.
 - Folders of the machine itself, such as `/etc`, and the socket of Docker.
 - Variables that Kamal itself sets, such as `KAMAL_VERSION`.
