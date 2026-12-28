@@ -101,11 +101,11 @@ func (s *Service) read(ctx context.Context, r *record) (*manifest, error) {
 	if r.SHA256, r.Size, err = sumOf(ctx, f); err != nil {
 		return nil, err
 	}
-	m, err := unpackAgain(ctx, f, r.Kind, nil, func(_ manifestFile, in io.Reader) error {
+	m, err := unpackAgain(ctx, f, r.Kind, nil, func(v manifestFile, in io.Reader) error {
 		if r.Kind == kindPanel {
 			return nil // reading it to the end is all there is to check
 		}
-		return checkVolume(in)
+		return checkData(v, in)
 	})
 	if err == nil && r.Kind == kindApp && m.App == nil {
 		return nil, errDamaged

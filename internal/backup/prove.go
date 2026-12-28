@@ -95,12 +95,7 @@ func (s *Service) prove(ctx context.Context, r record, app core.App) (core.Text,
 	if r.Kind == kindPanel {
 		return s.provePanel(ctx, f, r)
 	}
-	m, err := unpackAgain(ctx, f, kindApp, nil, func(v manifestFile, in io.Reader) error {
-		if v.Dump != "" {
-			return nil // unpack compares the checksum
-		}
-		return checkVolume(in)
-	})
+	m, err := unpackAgain(ctx, f, kindApp, nil, checkData)
 	switch {
 	case err != nil:
 		return core.Text{}, err

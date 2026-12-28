@@ -164,6 +164,15 @@ func (c *checkedReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// checkData reads one file of an app's backup to its end. A dump has no form that could be checked here; whoever unpacks
+// it compares its checksum.
+func checkData(v manifestFile, in io.Reader) error {
+	if v.Dump != "" {
+		return nil
+	}
+	return checkVolume(in)
+}
+
 // checkVolume reads one volume's tar to its end. Links are part of an app's data and stay allowed: the
 // drivers create them inside the volume only. Everything else that could reach outside or grow without
 // limit is refused before a running app is touched.

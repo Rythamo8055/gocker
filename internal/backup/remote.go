@@ -621,10 +621,10 @@ func (s *Service) openNow(ctx context.Context, to remote, c sent) {
 func (s *Service) openCopy(ctx context.Context, to remote, c sent) {
 	err := s.withCopy(ctx, to, c, func(plain io.Reader) error {
 		_, err := unpack(ctx, plain, c.Kind, nil, func(v manifestFile, in io.Reader) error {
-			if c.Kind == kindPanel || v.Dump != "" {
+			if c.Kind == kindPanel {
 				return nil // unpack compares the checksum
 			}
-			return checkVolume(in)
+			return checkData(v, in)
 		})
 		if err == nil {
 			_, err = io.Copy(io.Discard, plain) // the last piece proves that nothing is missing

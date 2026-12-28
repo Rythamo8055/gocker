@@ -81,7 +81,7 @@ func (s *Service) saveUpload(ctx context.Context, r *record, app core.App, body 
 				return err
 			}
 			return s.volumesExist(ctx, app, m)
-		}, func(_ manifestFile, in io.Reader) error { return checkVolume(in) })
+		}, checkData)
 		return err
 	})
 	if err != nil {

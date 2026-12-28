@@ -209,3 +209,28 @@ func TestDatabaseRestoreCutOff(t *testing.T) {
 		t.Errorf("%q, %d left", v.Error, left)
 	}
 }
+
+// TestDumpComesBack: the backup of a database can be brought back from a storage, sent from another computer, and found
+// in the folder by a panel that does not know it.
+func TestDumpComesBack(t *testing.T) {
+	w := newWorld(t)
+	w.database("postgresql", map[string]string{"roles": "R", "shop": "rows"})
+	storage(t, w, "")
+	made := w.make(`{"kind":"app","appId":"app_a"}`)
+	w.copies(allSent(1))
+	_, _, raw, _ := w.call("owner", "GET", "/backups/"+made.ID+"/download", "", true)
+
+	w.ok("DELETE", "/backups/"+made.ID, "", nil)
+	w.ok("POST", "/backups/remote/copies/"+made.ID+"/fetch", "", nil)
+	if back := w.fetched(made.ID); back.Status != statusDone || back.AppID != "app_a" {
+		t.Fatalf("from the storage: %+v", back)
+	}
+	w.exec(`DELETE FROM backups`)
+	w.s.recoverJobs(t.Context())
+	if found := w.idle().Items; len(found) != 1 || found[0].Status != statusDone || found[0].AppID != "app_a" {
+		t.Fatalf("in the folder: %+v", found)
+	}
+	if status, code, _, _ := w.call("owner", "POST", "/backups/upload?appId=app_a", string(raw), true); status >= 300 {
+		t.Fatalf("sent: %d %s, %d bytes", status, code, len(raw))
+	}
+}
