@@ -83,6 +83,7 @@ For every account you choose whether everybody who manages an app may use its do
 If your domains are at Cloudflare, Gocker can also
 
 - open a permanent tunnel, so apps at home are online without an open port,
+- [open the panel itself through that tunnel](private-access.md#through-a-cloudflare-tunnel),
 - get a certificate for a panel nobody can reach from the internet.
 
 ## A certificate of your own

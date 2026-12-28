@@ -60,7 +60,26 @@ The page then shows a second address, for example `ssh root@10.77.5.194`.
 ### Other ways in
 
 - **Only this machine:** the safest. From elsewhere you connect over SSH.
-- **The whole internet:** with a domain, https and two-step sign-in. A tunnel is safer and just as easy to use.
+- **The whole internet:** with a domain, https and two-step sign-in. A tunnel to your own devices is safer and just as easy to use.
+- **Tailscale or SSH:** the steps are under **Private access → Other ways**.
+
+### Through a Cloudflare tunnel
+
+Is your domain at Cloudflare? Then the panel can have a name such as `panel.example.com` with https, and no port has to be open.
+
+1. Connect the account under **Settings → Domains**.
+2. Turn on two-step sign-in under **Settings → My account**.
+3. Open **Private access → Who can open it** and choose **The whole internet**. Type the name, tick **Through my Cloudflare tunnel** and save.
+
+Gocker makes the DNS record and keeps the tunnel open. The name has to be directly under your domain, because the free certificate of Cloudflare covers no deeper ones.
+
+**Do you run `cloudflared` yourself?** That works too. Lead a published application to `http://127.0.0.1:7878`. Then add its name under **Private access → Who can open it → Names the panel answers to**. Without that the panel says that it does not answer to this address. Turn on two-step sign-in before you do it: Gocker sees all visitors of your `cloudflared` as this machine and cannot insist on it. **Private access → Other ways** shows every step.
+
+Good to know:
+
+- Everybody on the internet can see the sign-in page. To let only certain people get that far, add a self-hosted application for the same name at Cloudflare, under **Zero Trust → Access controls**. GitHub can then no longer tell Gocker about new commits; Gocker looks for them by itself.
+- Cloudflare can read what passes through, as with every site behind it.
+- If the tunnel does not open, you still get in on the machine itself or over SSH.
 
 ## Two-step sign-in
 

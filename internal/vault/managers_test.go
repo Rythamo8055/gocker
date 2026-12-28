@@ -3,16 +3,25 @@ package vault
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
+	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +70,13 @@ type fakeBitwarden struct {
 }
 
 func newBitwarden(t *testing.T) *fakeBitwarden {
+	f := makeBitwarden(t)
+	f.Start()
+	t.Cleanup(f.Close)
+	return f
+}
+
+func makeBitwarden(t *testing.T) *fakeBitwarden {
 	seed, org := make([]byte, 16), make([]byte, 64)
 	_, _ = rand.Read(seed)
 	_, _ = rand.Read(org)
@@ -84,7 +100,7 @@ func newBitwarden(t *testing.T) *fakeBitwarden {
 		bwTwinA: secret(bwTwinA, "TWIN", keys.seal("a")), bwTwinB: secret(bwTwinB, "TWIN", keys.seal("b")),
 		bwEmpty: secret(bwEmpty, "EMPTY", ""), bwSpoilt: secret(bwSpoilt, "SPOILT", outer.seal("sealed with another key")),
 	}
-	f.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	f.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/identity/connect/token" {
 			f.logins++
 			_ = r.ParseForm()
@@ -126,8 +142,35 @@ func newBitwarden(t *testing.T) *fakeBitwarden {
 		}
 		answerJSON(w, 404, m{"message": "Resource not found.", "object": "error"})
 	}))
-	t.Cleanup(f.Close)
 	return f
+}
+
+// ownAuthority gives a stand-in a certificate for this machine and returns the file with the authority behind it.
+func ownAuthority(t *testing.T) (*tls.Config, string) {
+	make := func(c, parent *x509.Certificate, signer *ecdsa.PrivateKey) ([]byte, *ecdsa.PrivateKey) {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if signer == nil {
+			signer = key
+		}
+		c.NotBefore, c.NotAfter = time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour)
+		der, err := x509.CreateCertificate(rand.Reader, c, parent, &key.PublicKey, signer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return der, key
+	}
+	ca := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Gocker test"}, IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+	root, rootKey := make(ca, ca, nil)
+	leaf, leafKey := make(&x509.Certificate{SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "localhost"}, DNSNames: []string{"localhost"}, IPAddresses: []net.IP{net.IPv4(127, 0, 0, 1)},
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}, ca, rootKey)
+	file := filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(file, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: root}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leaf}, PrivateKey: leafKey}}}, file
 }
 
 const (
@@ -177,11 +220,14 @@ func newConnect(t *testing.T) *httptest.Server {
 		}
 		out := []m{}
 		for _, x := range all {
-			if strings.EqualFold(x[attribute].(string), want) {
+			if is, _ := x[attribute].(string); is == want {
 				out = append(out, x)
 			}
 		}
 		return out
+	}
+	for _, v := range vaults {
+		v["title"] = v["name"] // op asks for the title, the documentation says name
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		refuse := func(status int, text string) { answerJSON(w, status, m{"status": status, "message": text + hidden}) }
@@ -196,7 +242,7 @@ func newConnect(t *testing.T) *httptest.Server {
 		case r.Header.Get("Authorization") != "Bearer "+goodKey:
 			refuse(401, "Invalid token signature")
 		case path == "":
-			answerJSON(w, 200, matching(vaults, "name", filter))
+			answerJSON(w, 200, matching(vaults, "title", filter))
 		case path == "/"+oneVault:
 			answerJSON(w, 200, vaults[0])
 		case path == "/"+oneVault+"/items":
@@ -433,9 +479,13 @@ func TestRealManagers(t *testing.T) {
 		return string(out)
 	}
 	if bws != "" {
-		f := newBitwarden(t)
+		f := makeBitwarden(t)
+		var authority string
+		f.TLS, authority = ownAuthority(t) // bws speaks only https
+		f.StartTLS()
+		defer f.Close()
 		var one struct{ Key, Value string }
-		out := run(bws, []string{"BWS_ACCESS_TOKEN=" + f.token}, "secret", "get", bwMail, "--server-url", f.URL, "--output", "json")
+		out := run(bws, []string{"BWS_ACCESS_TOKEN=" + f.token, "SSL_CERT_FILE=" + authority}, "secret", "get", bwMail, "--server-url", f.URL, "--output", "json")
 		if _ = json.Unmarshal([]byte(out), &one); one.Key != "SMTP_PASSWORD" || one.Value != "pä$$ w" {
 			t.Errorf("bws read %s", out)
 		}

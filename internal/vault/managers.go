@@ -58,39 +58,44 @@ type oneThing struct {
 }
 
 // findOne returns the ID of the vault or item with this name. Two items may share a name; then only the ID will do.
-func (c *Client) findOne(ctx context.Context, at, attribute, name string) (string, error) {
+//
+// The whole list is read when the filter finds nothing: whether it minds capital letters is written nowhere.
+func (c *Client) findOne(ctx context.Context, at, filter, name string) (string, error) {
 	if oneID.MatchString(name) {
 		return name, nil
 	}
-	quoted, err := json.Marshal(name) // a filter of SCIM writes its values as JSON does
-	if err != nil {
-		return "", err
+	lists := []string{at}
+	if filter != "" && !strings.ContainsAny(name, `"\\`) {
+		lists = []string{at + "?filter=" + url.QueryEscape(filter+` eq "`+name+`"`), at}
 	}
-	var all []oneThing
-	if err := c.get(ctx, at+"?filter="+url.QueryEscape(attribute+" eq "+string(quoted)), c.Token, &all); err != nil {
-		return "", err
-	}
-	var exact, close []string
-	for _, x := range all {
-		switch is := x.Name + x.Title; {
-		case is == name:
-			exact = append(exact, x.ID)
-		case strings.EqualFold(is, name):
-			close = append(close, x.ID)
+	for _, list := range lists {
+		var all []oneThing
+		if err := c.get(ctx, list, c.Token, &all); err != nil {
+			return "", err
+		}
+		var exact, close []string
+		for _, x := range all {
+			switch is := x.Name + x.Title; {
+			case is == name:
+				exact = append(exact, x.ID)
+			case strings.EqualFold(is, name):
+				close = append(close, x.ID)
+			}
+		}
+		if len(exact) == 0 {
+			exact = close
+		}
+		switch {
+		case len(exact) == 0:
+		case len(exact) > 1:
+			return "", ErrTwice
+		case !oneID.MatchString(exact[0]):
+			return "", ErrAddress
+		default:
+			return exact[0], nil
 		}
 	}
-	if len(exact) == 0 {
-		exact = close
-	}
-	switch {
-	case len(exact) == 0:
-		return "", ErrMissing
-	case len(exact) > 1:
-		return "", ErrTwice
-	case !oneID.MatchString(exact[0]):
-		return "", ErrAddress
-	}
-	return exact[0], nil
+	return "", ErrMissing
 }
 
 // readOne returns the fields of an item under their names and IDs, those in a section also as section/field.
@@ -98,7 +103,7 @@ func (c *Client) findOne(ctx context.Context, at, attribute, name string) (strin
 func (c *Client) readOne(ctx context.Context, path string) (map[string]string, error) {
 	vault, item, _ := strings.Cut(path, "/")
 	at := c.Address + "/v1/vaults"
-	id, err := c.findOne(ctx, at, "name", vault)
+	id, err := c.findOne(ctx, at, "", vault) // few, and their filter is described in two ways
 	if err != nil {
 		return nil, err
 	}

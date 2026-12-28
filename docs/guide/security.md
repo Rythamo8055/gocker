@@ -83,10 +83,13 @@ The exit code is 1 when something serious was found.
 ## Secrets
 
 - Write passwords and keys under **Variables** and mark them as secret. They are stored encrypted and never shown again.
-- A company can leave its secrets where they are: in HashiCorp Vault, OpenBao, AWS Secrets Manager, Azure Key Vault, Doppler, Google Secret Manager or Infisical. Connect the store under **Settings → Shared variables**. The form names the steps to a key that may only read, and **Try it** says what is wrong with it. Then give a shared variable the name of a secret there instead of a value.
+- A company can leave its secrets where they are: in HashiCorp Vault, OpenBao, AWS Secrets Manager, Azure Key Vault, Doppler, Google Secret Manager, Infisical, 1Password or Bitwarden Secrets Manager. Connect the store under **Settings → Shared variables**. The form names the steps to a key that may only read, and **Try it** says what is wrong with it. Then give a shared variable the name of a secret there instead of a value.
 - Gocker reads these secrets again for every new version. When the store does not answer, the last value counts and the panel says so.
 - One store can be connected at a time. Key vaults of Azure must have an address that ends in `vault.azure.net`, and the regions of Amazon in China are not supported. An Infisical of your own must be new enough to know version 4 of its secrets API.
-- The five stores besides HashiCorp Vault and OpenBao were built from the public documentation of these companies and tested against stand-ins. Nobody has tried them with a real account yet. Please tell us if something does not fit.
+- **1Password** lets programs in through a small server of your own, [1Password Connect](https://developer.1password.com/docs/connect/get-started/). Start it on the same machine or in your own network and never open its port to the internet. A secret is named as 1Password copies it, for example `op://Apps/Mail/password`. If a name stands there twice, use the ID.
+- **Bitwarden** means its Secrets Manager, with the access token of a machine account. A secret is named by its name or its ID.
+- The normal vault of Bitwarden and that of LastPass cannot be connected. They open only with somebody's master password, and that belongs on no server: whoever took it would have all passwords of that person.
+- The stores besides HashiCorp Vault and OpenBao were built from what is publicly known about them and tested against stand-ins. For 1Password and Bitwarden the programs of these two companies read from the same stand-ins. Nobody has tried them with a real account yet. Please tell us if something does not fit.
 
 ## Report a security hole
 

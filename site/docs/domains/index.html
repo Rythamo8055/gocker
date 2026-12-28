@@ -90,7 +90,7 @@
 <aside class="note"><p>Some companies show a new record only after many minutes. A certificate for a name with a star waits for that, up to 20 minutes, and is tried again later by itself.</p></aside>
 <h3 id="more-with-cloudflare">More with Cloudflare</h3>
 <p>If your domains are at Cloudflare, Gocker can also</p>
-<ul><li>open a permanent tunnel, so apps at home are online without an open port,</li><li>get a certificate for a panel nobody can reach from the internet.</li></ul>
+<ul><li>open a permanent tunnel, so apps at home are online without an open port,</li><li><a href="/docs/private-access/#through-a-cloudflare-tunnel">open the panel itself through that tunnel</a>,</li><li>get a certificate for a panel nobody can reach from the internet.</li></ul>
 <h2 id="a-certificate-of-your-own">A certificate of your own</h2>
 <p>Normally you do nothing: Gocker gets free certificates from Let's Encrypt and renews them. If your company gives you its own certificate, or a name cannot be checked from the internet, add it under <b>Settings → Panel → Your own certificates</b>. Paste the certificate, with its whole chain, and the private key.</p>
 <ul><li>It is used at once for every name in it, also for names with a star such as <code>*.example.com</code>.</li><li>The key is kept encrypted and is never shown again. A server that receives its visitors itself gets a copy, because it cannot answer without it.</li><li>Gocker cannot renew it. It warns you a month before the end, in the last week, and when it has ended. After that it tries to get one by itself.</li><li>To renew it, add the new one. It takes the place of the old one when it has the same names.</li></ul>
