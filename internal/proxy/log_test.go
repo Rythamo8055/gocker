@@ -43,7 +43,7 @@ func TestLog(t *testing.T) {
 	if len(n.list) != 2 {
 		t.Fatalf("%+v", n.list)
 	}
-	if e := n.list[0]; e.Path != "/shop/cart" || e.AppID != "app_cart" || e.Method != "POST" || e.Host != "x.example.com" || e.Status != 200 || e.Bytes != 5 || e.Addr.String() != "203.0.113.9" || e.Took <= 0 {
+	if e := n.list[0]; e.Path != "/shop/cart" || e.AppID != "app_cart" || e.Method != "POST" || e.Host != "x.example.com" || e.Status != 200 || e.Bytes != 5 || e.Addr.String() != "203.0.113.9" || e.Took < 0 { // the clock of Windows stands still for such a short time
 		t.Errorf("%+v", e)
 	}
 	if e := n.list[1]; e.AppID != "" || e.Status != 404 {
