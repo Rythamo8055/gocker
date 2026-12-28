@@ -33,6 +33,9 @@ type Options struct {
 	Confirm  gin.HandlerFunc // the *confirm* rule; without it nothing can be downloaded, restored or deleted
 	Person   gin.HandlerFunc // the same, but no key passes: before everything that is about the whole panel; nil = Confirm
 
+	// Spec describes the live version of an app, secrets included. Without it no app can be packed.
+	Spec func(ctx context.Context, appID string) (core.InstanceSpec, error)
+
 	// Again ends the panel and starts it anew, for a move to or from another computer. Without it there is none.
 	Again func()
 	// Newcomer lets somebody with the setup code go on while nobody has an account, or answers the request itself.
@@ -78,6 +81,8 @@ type Service struct {
 	planning sync.Mutex // held while the schedule or the storage is changed
 
 	histories map[string]*history // by app, see moments.go
+
+	packing *parcel // the newest one, see takeout.go
 	nudge     chan struct{}       // the chosen databases changed
 	copies    chan struct{}       // held while the files of a database are copied
 

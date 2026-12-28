@@ -4,18 +4,20 @@ import { t } from '../i18n.js';
 import { h, btn, card, note, form, field, dialog } from '../ui.js';
 import { go } from '../main.js';
 import { environmentField } from './projects.js';
+import { lifetimes } from './ends.js';
 
 export function copyCard(a, projects) {
   const make = () => {
     const other = projects.flatMap((p) => p.environments).find((e) => e.projectId === a.projectId && e.id !== a.environmentId && e.level === 'manage');
     return dialog(t('Make a copy of {0}', '{0} için bir kopya', a.name), (close) => form({ label: t('Make the copy', 'Kopyayı oluştur'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => {
-    const r = await post(`/apps/${a.id}/copy`, { name: v.name, environmentId: v.environmentId || '', branch: v.branch || '' });
+    const r = await post(`/apps/${a.id}/copy`, { name: v.name, environmentId: v.environmentId || '', branch: v.branch || '', days: Number(v.days) });
     close();
     go(`/apps/${r.item.id}/variables`);
   } },
   field('name', t('Name', 'Ad'), { value: `${a.name} ${other?.name || t('test', 'test')}`.slice(0, 60), maxlength: 60 }),
   environmentField(projects, other?.id || ''),
   a.source === 'git' && field('branch', t('Branch', 'Dal'), { value: a.branch, mono: true, help: t('Another branch if you want to try newer code.', 'Daha yeni bir kodu denemek istiyorsanız başka bir dal yazın.') }),
+  field('days', t('Delete it by itself', 'Kendiliğinden silinsin'), { value: 0, options: lifetimes() }),
   h('p', { class: 'small muted' }, t('It gets the settings, variables, files and password of this app, but no domains, no scheduled tasks and none of its data. Search engines are asked to leave it out. It does not start by itself.', 'Bu uygulamanın ayarlarını, değişkenlerini, dosyalarını ve parolasını alır; alan adlarını, zamanlanmış görevlerini ve verilerini almaz. Arama motorlarından onu listelememeleri istenir. Kendiliğinden başlamaz.'))));
   };
   return card(t('A copy for tests', 'Denemek için bir kopya'), h('div', { class: 'between' }, h('p', { class: 'muted' }, t('A second app with the same settings. Change whatever you like there; this one stays as it is.', 'Aynı ayarlarla ikinci bir uygulama. Orada istediğinizi değiştirin, bu uygulama olduğu gibi kalır.')), btn(t('Make a copy', 'Kopya oluştur'), make, { kind: 's' })));

@@ -69,6 +69,8 @@ type App struct {
 	Desired       string  `json:"desired"`       // running or stopped
 	SleepAfter    int     `json:"sleepAfter"`    // minutes without a visitor after which it is stopped until the next one, 0 = never
 	AsleepAt      int64   `json:"asleepAt"`      // since when it sleeps, 0 = it does not; see Asleep
+	EndsAt        int64   `json:"endsAt"`        // when it is stopped, and a day later deleted with its data; 0 = never
+	EndsTold      int64   `json:"endsTold"`      // since when it is stopped for that, 0 = it is not
 	CurrentID     string  `json:"currentDeploymentId"`
 	CreatedBy     string  `json:"createdBy"`
 	CreatedAt     int64   `json:"createdAt"`

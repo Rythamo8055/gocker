@@ -166,6 +166,7 @@ func (s *Service) reconcile(ctx context.Context) {
 	}
 	s.weigh(ctx, apps, trials)
 	s.rest(apps)
+	s.endApps(apps)
 }
 
 func (s *Service) generations() map[string]int {

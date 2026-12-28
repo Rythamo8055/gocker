@@ -367,6 +367,7 @@ const (
 	EventServerOrder    = "server.order"    // a server opened at a company is ready, or needs a person
 	EventAttack         = "security.attack" // an app gets far more requests than usual, or no longer
 	EventNewerImage     = "app.image"       // the registry has something newer than what an app runs
+	EventAppEnds        = "app.ends"        // an app that was made for a time was stopped or deleted
 	EventUpdate         = "panel.update"    // a new version of Gocker is out, was installed, or did not come up
 )
 

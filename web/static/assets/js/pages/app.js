@@ -26,6 +26,9 @@ import { portsCard } from './ports.js';
 import { hurried, releaseCard, waitingNote } from './release.js';
 import { hookCard } from './hook.js';
 import { sizeCard } from './size.js';
+import { takeoutCard } from './takeout.js';
+import { endsCard, endsNote } from './ends.js';
+import { askNote } from './ask.js';
 import { previewNote, previewsCard } from './previews.js';
 import { sender, codeNotes } from '../send.js';
 
@@ -83,6 +86,7 @@ export default async function app({ params, signal, refresh }) {
       use && data.canTry && !a.trial && btn(t('Try first', 'Önce dene'), async () => { const d = await tryFirst(a); if (d) go(`/apps/${id}/versions/${d.id}`); }, { icon: 'flow' }),
       use && btn(a.trial ? t('Try the newest', 'En yenisini dene') : !a.latest ? t('Publish', 'Yayınla') : a.source === 'git' ? t('Publish newest code', 'En yeni kodu yayınla') : t('Publish again', 'Yeniden yayınla'), publish, { kind: a.trial || (a.source === 'upload' && manage && !locked) ? '' : 'primary', icon: 'rocket' }),
     ].filter(Boolean), ['#/apps', t('Apps', 'Uygulamalar')]),
+    endsNote(a),
     bar,
   ];
   const needsPublish = (m) => { fill(m, note('info', CHANGE(), h('div', { style: 'margin-top:.5rem' }, btn(t('Publish now', 'Şimdi yayınla'), publish, { kind: 's primary' })))); m.scrollIntoView({ block: 'center' }); };
@@ -207,7 +211,7 @@ export default async function app({ params, signal, refresh }) {
 
   async function version(depId) {
     let { item: d } = await get('/deployments/' + depId, { signal });
-    const log = logView(t('Publishing log', 'Yayın günlüğü')), info = h('div', { class: 'stack' });
+    const log = logView(t('Publishing log', 'Yayın günlüğü')), info = h('div', { class: 'stack' }), lines = [];
     const stages = [['queued', t('Waiting', 'Sırada')], ['building', t('Building', 'Hazırlanıyor')], ['starting', t('Starting', 'Başlatılıyor')], d.trial ? ['trial', t('On trial', 'Deneniyor')] : ['live', t('Live', 'Yayında')]];
     const draw = () => fill(info,
       h('div', { class: 'between' }, h('div', null, h('h2', { class: 'break' }, deployTitle(d)), h('p', { class: 'small muted' }, `#${d.number} · ` + deployMeta(d), d.commitAuthor && ` · ${d.commitAuthor}`)), h('div', { class: 'row' }, deployState(d), use && isBusy(d) && btn(t('Cancel', 'İptal et'), async () => { await post(`/deployments/${depId}/cancel`); }, { kind: 's' }))),
@@ -218,10 +222,10 @@ export default async function app({ params, signal, refresh }) {
       d.status === 'waiting' && a.waiting?.deployment.id === d.id && waitingNote(a, refresh),
       d.status === 'canceled' && publishError(d) && note('info', publishError(d)),
       d.status === 'skipped' && note('info', t('No new version was needed. What is live stays. The log below says why.', 'Yeni bir sürüm gerekmedi. Yayındaki sürüm kalıyor. Nedeni aşağıdaki günlükte yazıyor.')),
-      d.status === 'failed' && note('bad', h('strong', null, publishError(d) || t('This version could not go live.', 'Bu sürüm yayına alınamadı.')), a.state === 'running' && d.id === a.latest?.id && a.current?.number < d.number && h('p', null, t('The version before it keeps running.', 'Bir önceki sürüm çalışmaya devam ediyor.'))));
+      d.status === 'failed' && note('bad', h('strong', null, publishError(d) || t('This version could not go live.', 'Bu sürüm yayına alınamadı.')), a.state === 'running' && d.id === a.latest?.id && a.current?.number < d.number && h('p', null, t('The version before it keeps running.', 'Bir önceki sürüm çalışmaya devam ediyor.')), askNote(a, d, lines)));
     draw();
     // Reconnects start over with the lines so far, so the view is emptied each time the stream opens.
-    live(`/deployments/${depId}/stream`, { open: log.clear, log: (m) => log.add(m.line), status: async (s) => { d = { ...d, ...s }; draw(); if (!isBusy(d)) { Object.assign(a, (await get('/apps/' + id, { signal })).item); draw(); } } }, signal);
+    live(`/deployments/${depId}/stream`, { open: () => { lines.length = 0; log.clear(); }, log: (m) => { lines.push(m.line); log.add(m.line); }, status: async (s) => { d = { ...d, ...s }; draw(); if (!isBusy(d)) { Object.assign(a, (await get('/apps/' + id, { signal })).item); draw(); } } }, signal);
     return h('section', { class: 'card stack' }, info, log.el);
   }
 
@@ -471,7 +475,7 @@ export default async function app({ params, signal, refresh }) {
       !multi && card(t('Storage that stays', 'Kalıcı depolama'), h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, proc ? t('One name per line. Gocker makes the folder, and the app reads its place from the variable shown below.', 'Her satıra bir ad. Klasörü Gocker oluşturur, uygulama yerini aşağıda gösterilen değişkenden okur.') : t('Everything else an app writes is gone with the next version. One folder per line, such as data:/app/data.', 'Uygulamanın başka yere yazdığı her şey bir sonraki sürümde silinir. Her satıra bir klasör, örneğin data:/app/data.')), fixed ? h('div', { class: 'stack' }, h('div', null, vols, where), locked ? lockedNote() : fromFile()) : form({ onsubmit: async () => { const r = await put(`/apps/${id}/volumes`, { items: folders() }); toast(t('Saved', 'Kaydedildi')); if (r.needsDeploy) needsPublish(msg); } }, h('div', null, vols, where)),
         !database && data.bring.length > 0 && running && h('details', { style: 'margin-top:1rem' }, h('summary', null, t('Put existing files into them', 'Var olan dosyaları içlerine koyun')), bringing())),
       manage && foldersCard(a, data.folders, (need) => need && needsPublish(msg)),
-      manage && code && !multi && appFileCard(a), configs, rules, hook, previews, manage && !locked && !kin && !a.preview.of && can('apps.create') && copyCard(a, projects), manage && !kin && !a.preview.of && can('settings.manage') && ['image', 'template', 'compose'].includes(a.source) && saveCard(a), machines, moving, old,
+      manage && code && !multi && appFileCard(a), configs, rules, hook, previews, manage && !locked && !kin && !a.preview.of && can('apps.create') && copyCard(a, projects), manage && a.driver === 'docker' && a.currentDeploymentId && can('backups.manage') && takeoutCard(a), manage && !kin && !a.preview.of && can('settings.manage') && ['image', 'template', 'compose'].includes(a.source) && saveCard(a), machines, moving, old, manage && !kin && !a.preview.of && endsCard(a, refresh),
       card(t('Delete this app', 'Bu uygulamayı sil'), h('div', { class: 'between' }, h('p', { class: 'muted' }, kin ? t('Gocker forgets it. Its containers and data stay as they are.', 'Gocker onu unutur. Konteynerleri ve verileri olduğu gibi kalır.') : t('Stops it and removes its versions and addresses.', 'Durdurur, sürümlerini ve adreslerini kaldırır.')), btn(t('Delete', 'Sil'), remove, { kind: 'danger', icon: 'trash' }))));
   }
 

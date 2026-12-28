@@ -418,7 +418,9 @@ CREATE TABLE signs ( -- jobs elsewhere that call an address when they are done
   status TEXT NOT NULL DEFAULT 'new', since INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
   last_at INTEGER NOT NULL DEFAULT 0, due_at INTEGER NOT NULL DEFAULT 0, -- 0 = nobody has called yet
   created_at INTEGER NOT NULL
-) STRICT;`
+) STRICT;
+ALTER TABLE apps ADD COLUMN ends_at INTEGER NOT NULL DEFAULT 0; -- when it is stopped and then deleted by itself, 0 = never
+ALTER TABLE apps ADD COLUMN ends_told INTEGER NOT NULL DEFAULT 0; -- when it was stopped for that`
 
 var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09}
 

@@ -142,6 +142,9 @@ type Service struct {
 	strays   map[stay]stayed            // apps that are not in the network where they belong
 	unlaid   map[string]bool            // compose apps whose containers may be from a version that never went live
 
+	ending  bool      // apps whose time is over are being stopped or deleted
+	endNext time.Time // not before this
+
 	looks    map[string]look // what the last look at the change requests of an app found
 	lookSoon chan struct{}   // look at them now
 	newVault chan struct{}   // somebody connected one
@@ -292,6 +295,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.GET("/apps/:id", s.getApp)
 	api.PATCH("/apps/:id", s.patchApp)
 	api.DELETE("/apps/:id", s.o.Confirm, s.deleteApp)
+	api.PUT("/apps/:id/end", s.o.Confirm, s.putEnd)
 	api.GET("/apps/:id/env", s.getEnv)
 	api.PUT("/apps/:id/env", s.putEnv)
 	api.PUT("/apps/:id/volumes", s.putVolumes)

@@ -23,6 +23,7 @@ type copyBody struct {
 	Name        string `json:"name"`
 	Environment string `json:"environmentId"`
 	Branch      string `json:"branch"` // "" = the same one
+	Days        int    `json:"days"`   // after which it ends by itself, 0 = never
 }
 
 // reaches names a variable that leads to another app.
@@ -59,6 +60,9 @@ func (s *Service) duplicateApp(c *gin.Context) {
 func (s *Service) duplicate(ctx context.Context, p *core.Principal, from core.App, b copyBody) (made core.App, err error) {
 	if from.Compose.Project != "" {
 		return made, errAdopted
+	}
+	if b.Days < 0 || b.Days > mostDays {
+		return made, errEndTime
 	}
 	if from.Preview.Of != "" {
 		return made, errIsPreview
@@ -99,7 +103,11 @@ func (s *Service) duplicate(ctx context.Context, p *core.Principal, from core.Ap
 	if made, err = s.insert(ctx, d); err != nil {
 		return made, err
 	}
-	if err := s.copyRest(ctx, p, from, made); err != nil {
+	err = s.copyRest(ctx, p, from, made)
+	if err == nil && b.Days > 0 {
+		err = s.st.SetEnd(ctx, made.ID, s.now().AddDate(0, 0, b.Days).UnixMilli(), 0)
+	}
+	if err != nil {
 		return made, errors.Join(err, s.st.DeleteApp(context.WithoutCancel(ctx), made.ID))
 	}
 	return s.st.App(ctx, made.ID)

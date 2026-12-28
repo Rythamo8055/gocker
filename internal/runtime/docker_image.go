@@ -67,6 +67,9 @@ type image struct {
 	ID          string `json:"Id"`
 	RepoDigests []string
 	RepoTags    []string
+
+	Os, Architecture string
+
 	Config      struct {
 		Labels     labels
 		Volumes    map[string]struct{}

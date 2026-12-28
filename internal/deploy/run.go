@@ -190,6 +190,12 @@ type preparer interface {
 	core.Preparer
 }
 
+// LiveSpec describes the live version of an app with everything it has, secrets included.
+func (s *Service) LiveSpec(ctx context.Context, appID string) (core.InstanceSpec, error) {
+	_, spec, err := s.liveSpec(ctx, appID)
+	return spec, err
+}
+
 // liveSpec describes the live version with everything it has: variables, files and storage.
 func (s *Service) liveSpec(ctx context.Context, appID string) (preparer, core.InstanceSpec, error) {
 	none := core.InstanceSpec{}
