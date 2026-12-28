@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"sync"
@@ -118,22 +117,27 @@ func (in *instance) launch() (*child, error) {
 		}
 		env["PORT"], env["HOST"] = strconv.Itoa(port), "127.0.0.1"
 	}
-	var cmd *exec.Cmd
-	if in.run != "" {
-		cmd = shellCommand(in.run)
-	} else {
-		cmd = exec.Command(in.p.exe, staticCommand, filepath.Join(in.dir, filepath.FromSlash(in.static)))
-	}
-	cmd.Dir, cmd.Env = in.dir, envList(env)
-	c, err := startChild(cmd, stamper{in.log}, in.home)
+	c, err := in.launchWith(env, port)
 	if err != nil {
 		return nil, err
 	}
-	writeNote(in.file(".json"), c.leader, in.dir)
 	in.mu.Lock()
 	in.child, in.port, in.startedAt, in.last = c, port, c.started.UnixMilli(), usage{}
 	in.mu.Unlock()
 	return c, nil
+}
+
+func (in *instance) launchWith(env map[string]string, port int) (*child, error) {
+	if in.run == "" {
+		return startPages(filepath.Join(in.dir, filepath.FromSlash(in.static)), port, stamper{in.log})
+	}
+	cmd := shellCommand(in.run)
+	cmd.Dir, cmd.Env = in.dir, envList(env)
+	c, err := startChild(cmd, stamper{in.log}, in.home)
+	if err == nil {
+		writeNote(in.file(".json"), c.leader, in.dir)
+	}
+	return c, err
 }
 
 // watch starts the program again whenever it ends, waiting longer each time it fails quickly.
@@ -228,7 +232,7 @@ func (p *Process) Stats(ctx context.Context, id string) (core.InstanceStats, err
 	in.mu.Lock()
 	c, last := in.child, in.last
 	in.mu.Unlock()
-	if c == nil {
+	if c == nil || c.pages != nil { // pages need nothing of their own
 		return core.InstanceStats{NoTraffic: true}, nil
 	}
 	if last.at.IsZero() || time.Since(last.at) > maxSample {

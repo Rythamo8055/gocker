@@ -34,7 +34,6 @@ import (
 //	                              <instance>.<app>.<deployment>.log
 type Process struct {
 	dir string
-	exe string // this program, which also serves folders of web pages
 
 	minDelay, maxDelay time.Duration // before a crashed app is started again
 	leftoverGrace      time.Duration
@@ -57,9 +56,6 @@ func NewProcess(dir string) (*Process, error) {
 	p := &Process{minDelay: time.Second, maxDelay: time.Minute, leftoverGrace: 3 * time.Second, sampleGap: 300 * time.Millisecond, logSize: maxLogFile, hold: make(chan struct{}), items: map[string]*instance{}}
 	var err error
 	if p.dir, err = filepath.Abs(dir); err != nil {
-		return nil, err
-	}
-	if p.exe, err = os.Executable(); err != nil {
 		return nil, err
 	}
 	for _, d := range []string{"releases", "volumes", "instances"} {

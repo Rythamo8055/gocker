@@ -3,6 +3,7 @@ package runtime
 import (
 	"context"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"slices"
@@ -18,6 +19,7 @@ const (
 
 // child is a running program together with everything it started.
 type child struct {
+	pages   *http.Server // a folder that the panel serves itself: then there is no program, and no group
 	cmd     *exec.Cmd
 	group   *group
 	exited  chan struct{} // closed when the program has ended and its children were killed
@@ -113,6 +115,10 @@ func (c *child) endRest() {
 
 // end asks everything to stop and kills it after grace.
 func (c *child) end(grace time.Duration) {
+	if c.pages != nil {
+		c.endPages(grace)
+		return
+	}
 	home := ""
 	if c.home != nil {
 		home = c.home()

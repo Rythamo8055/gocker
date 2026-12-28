@@ -160,7 +160,7 @@ func TestPagesOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"location / { try_files $uri $uri.html $uri/index.html =404; }", `if (-f $request_filename/index.html) { rewrite ^(.*[^/])$ $1/ redirect; }`} {
+	for _, want := range []string{"worker_processes 1;", "location / { try_files $uri $uri.html $uri/index.html =404; }", `if (-f $request_filename/index.html) { rewrite ^(.*[^/])$ $1/ redirect; }`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in\n%s", want, text)
 		}

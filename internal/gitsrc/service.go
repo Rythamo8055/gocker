@@ -38,6 +38,7 @@ type Detected struct {
 	Port       int         `json:"port"`
 	BuildCmd   string      `json:"buildCmd"`
 	RunCmd     string      `json:"runCmd"`
+	Pages      bool        `json:"pages"` // nothing has to be started: it is only web pages
 	Notes      []core.Text `json:"notes"`
 
 	Compose *compose.Outline `json:"compose"` // nil when there is no compose file

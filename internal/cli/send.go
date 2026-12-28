@@ -102,7 +102,7 @@ func (s *session) create(ctx context.Context, in input) error {
 		body["rootDir"] = dir
 	}
 	switch f := got.Found; {
-	case bare && f != nil && f.RunCmd == "":
+	case bare && f != nil && f.RunCmd == "" && !f.Pages:
 		return problem("needs_container", "We do not know how to start this code without a container. Leave out --no-container, or create the app in the panel, where you can type the command.", "Bu kodun konteyner olmadan nasıl başlatılacağını bilmiyoruz. --no-container yazmayın ya da uygulamayı komutu yazabileceğiniz panelde oluşturun.")
 	case !bare && f != nil && f.Compose != nil && (len(f.Compose.Services) > 1 || (f.Language == "" && !f.Dockerfile)):
 		if in.has("memory") || in.has("cpu") || in.has("storage") {
@@ -127,7 +127,11 @@ func (s *session) create(ctx context.Context, in input) error {
 		body["driver"], body["port"], body["web"], body["buildMethod"] = core.DriverDocker, port, port > 0, "auto"
 		if bare {
 			body["driver"], body["buildMethod"], body["runCmd"] = core.DriverProcess, "command", f.RunCmd
-			s.say(core.Tf("It will be started with: %s", "Şu komutla başlatılacak: %s", word(f.RunCmd)))
+			if f.RunCmd == "" {
+				s.say(core.T("These are only pages, so Gocker serves them itself.", "Bunlar yalnızca sayfa, bu yüzden Gocker onları kendisi sunar."))
+			} else {
+				s.say(core.Tf("It will be started with: %s", "Şu komutla başlatılacak: %s", word(f.RunCmd)))
+			}
 		} else if f.Dockerfile {
 			body["buildMethod"], body["dockerfile"] = "dockerfile", "Dockerfile"
 			s.say(core.T("Found a Dockerfile, we will use it.", "Bir Dockerfile bulundu, onu kullanacağız."))

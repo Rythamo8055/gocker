@@ -22,7 +22,7 @@ import (
 	"github.com/boracomet/gocker/internal/core"
 )
 
-// The test program runs itself again as a small app, as "docker build" or as the static web server,
+// The test program runs itself again as a small app, as "docker build" and so on,
 // so the tests need no other programs and work on every system.
 func TestMain(m *testing.M) {
 	if RunHelper() {

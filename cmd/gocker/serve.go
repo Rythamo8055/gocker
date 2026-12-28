@@ -592,7 +592,7 @@ func detect(dir, sub string) (gitsrc.Detected, error) {
 		}
 		return gitsrc.Detected{}, err
 	}
-	return gitsrc.Detected{Compose: several, Language: p.Lang, Label: p.Label, Dockerfile: p.HasDockerfile, Port: p.Port, BuildCmd: p.BuildCmd, RunCmd: p.RunCmd, Notes: p.Notes}, nil
+	return gitsrc.Detected{Compose: several, Language: p.Lang, Label: p.Label, Dockerfile: p.HasDockerfile, Port: p.Port, BuildCmd: p.BuildCmd, RunCmd: p.RunCmd, Pages: p.StaticDir != "", Notes: p.Notes}, nil
 }
 
 // composeIn looks for a compose file in the folder sub of the code in dir. One that cannot be read counts as none.

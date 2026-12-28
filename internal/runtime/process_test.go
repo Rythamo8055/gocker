@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -458,6 +459,43 @@ func TestProcessServesPages(t *testing.T) {
 		if _, got := get(t, "http://"+in.Addr+path); got != want {
 			t.Errorf("%s gave %q", path, got)
 		}
+	}
+	if st, err := p.Stats(ctx, in.ID); err != nil || st.MemoryBytes != 0 {
+		t.Errorf("no program runs for them, so none is measured: %+v %v", st, err)
+	}
+	if err := p.Stop(ctx, in.ID, time.Second); err != nil || reachable(in.Addr) {
+		t.Errorf("stopped pages still answer: %v", err)
+	}
+	again, err := p.StartExisting(ctx, in.ID)
+	if err != nil || !again.Running {
+		t.Fatalf("%+v %v", again, err)
+	}
+	if _, got := get(t, "http://"+again.Addr+"/"); got != "home" {
+		t.Errorf("after a new start: %q", got)
+	}
+}
+
+// Somebody may be in the middle of a large file when a new version takes over.
+func TestPagesFinishTheirAnswers(t *testing.T) {
+	big := strings.Repeat("x", 32<<20)
+	c, err := startPages(writeFiles(t, t.TempDir(), map[string]string{"big.txt": big}), 18931, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.Get("http://127.0.0.1:18931/big.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	done := make(chan struct{})
+	go func() { defer close(done); c.end(10 * time.Second) }()
+	time.Sleep(50 * time.Millisecond)
+	if got, err := io.ReadAll(res.Body); err != nil || len(got) != len(big) {
+		t.Errorf("%d of %d bytes, %v", len(got), len(big), err)
+	}
+	<-done
+	if reachable("127.0.0.1:18931") {
+		t.Error("it still listens")
 	}
 }
 

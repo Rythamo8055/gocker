@@ -162,6 +162,10 @@ Whoever may change the settings of the panel can give a project limits under **A
 
 > Docker Hub and other registries limit how much you may download without an account. When that happens, Gocker says so. A sign-in under **Settings → Private images** helps.
 
+## Only pages, without a program
+
+A site of finished pages, such as plain HTML or what Vite and Astro build, needs no program of its own. When you choose **Directly on this machine** for it, or `--no-container` on the command line, Gocker serves the files itself. In our measurement ten such sites took no noticeable memory; before, each had a program of 11 MB. In a container each site has its own small nginx, which can also run on your other servers.
+
 ## Look into an app
 
 Open an app, and its tabs show what happens inside:

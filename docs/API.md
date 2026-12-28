@@ -171,7 +171,7 @@ What a company refuses comes as 409, and when it does not answer as 503 `company
 | `PATCH /repos/:id` *(manage)* | `{pollSeconds}`: 0, 30, 60, 300, 900; `{mayRead: [repoId]}`: private repositories that this one may read as its Git submodules, which takes *manage* on each one that is added (400 `repo_not_yours`); `{marks: bool}`: every version sets a commit status, `gocker/<app>` or, for previews, `gocker/<app>/preview` (409 `no_commit_marks`, `github_status_right`) → `{item}` |
 | `DELETE /repos/:id` *(manage)* | 409 `repo_in_use` |
 | `GET /repos/:id/branches` *(view)* | → `{items: [{name, sha}], defaultBranch}`, the main branch first |
-| `GET /repos/:id/inspect?branch=&dir=` *(use)* | → `{detected: "go"\|"node"\|…\|"", label, dockerfile: bool, port, buildCmd, runCmd, notes: [Text], compose: Outline\|null}`; `Outline`: `{file, services: [{name, image, ports}], service, port, variables: [string]}`, `service` and `port` are a guess at the part that answers visitors |
+| `GET /repos/:id/inspect?branch=&dir=` *(use)* | → `{detected: "go"\|"node"\|…\|"", label, dockerfile: bool, port, buildCmd, runCmd, pages, notes: [Text], compose: Outline\|null}`; `Outline`: `{file, services: [{name, image, ports}], service, port, variables: [string]}`, `service` and `port` are a guess at the part that answers visitors |
 | `POST /repos/:id/webhook`, `DELETE` *(manage)* | create or remove the webhook on the Git server → `{}`. `{byHand: true}` → `{url, secret}` for servers where the person adds it; the secret is shown once |
 | `POST /repos/:id/check` *(use)* | check the branches now → `{moved: [{branch, sha}], deployed: n}` |
 

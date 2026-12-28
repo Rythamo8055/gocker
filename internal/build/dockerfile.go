@@ -266,7 +266,8 @@ func (p Plan) pagesStage(w *writer, port int, run string) {
 	w.line("FROM %s", nginxImage)
 	w.line("ENV PORT=%d", port)
 	w.line("USER root")
-	w.line(`RUN rm -rf /usr/share/nginx/html/* && printf '%%s\n' '%s' > /etc/nginx/conf.d/default.conf`, strings.Join(conf, `' '`))
+	// One worker instead of one for each core: files need no more, and each of them costs memory all the time.
+	w.line(`RUN rm -rf /usr/share/nginx/html/* && sed -i 's/^worker_processes .*/worker_processes 1;/' /etc/nginx/nginx.conf && printf '%%s\n' '%s' > /etc/nginx/conf.d/default.conf`, strings.Join(conf, `' '`))
 	if p.recipe.base != "" {
 		dir := path.Join("/app", p.dir, p.StaticDir)
 		w.line("COPY %s", "--from=build "+jsonList(dir+"/", "/usr/share/nginx/html/"))

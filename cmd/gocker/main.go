@@ -83,7 +83,7 @@ Buradaki ya da bir sunucudaki panelle (ayrıntı için: gocker help <komut>):
 func say(en, tr string) string { return core.T(en, tr).In(cli.Locale()) }
 
 func main() {
-	if gruntime.RunHelper() { // started by ourselves to serve a folder of web pages
+	if gruntime.RunHelper() { // started by ourselves to stop a Windows program
 		return
 	}
 	if code, called := gitsrc.SSHHelper(); called { // git called us in place of ssh

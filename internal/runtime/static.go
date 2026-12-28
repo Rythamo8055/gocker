@@ -7,6 +7,8 @@ import (
 	"hash/fnv"
 	"io"
 	"io/fs"
+	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -19,23 +21,18 @@ import (
 	"github.com/boracomet/gocker/internal/lazyre"
 )
 
-// Hidden first arguments that turn this program into a helper of the process driver.
-const (
-	staticCommand = "serve-static"  // a small web server for one folder
-	breakCommand  = "console-break" // asks a Windows program to stop
-)
+// breakCommand is a hidden first argument that turns this program into a helper of the process driver, which asks a
+// Windows program to stop.
+const breakCommand = "console-break"
 
-// RunHelper must be the first thing main does. When this program was started by the process driver as a helper,
-// for example to serve a folder of web pages, it does that and returns true once it is finished; otherwise it
-// returns false at once.
+// RunHelper must be the first thing main does. When this program was started by the process driver as a helper, it
+// does that and returns true once it is finished; otherwise it returns false at once.
 func RunHelper() bool {
 	if len(os.Args) != 3 {
 		return false
 	}
 	var err error
 	switch os.Args[1] {
-	case staticCommand:
-		err = serveStatic(context.Background(), os.Args[2], "127.0.0.1:"+os.Getenv("PORT"))
 	case breakCommand:
 		err = sendBreak(os.Args[2])
 	default:
@@ -48,19 +45,39 @@ func RunHelper() bool {
 	return true
 }
 
-func serveStatic(ctx context.Context, dir, addr string) error {
+// startPages serves a folder of web pages from the panel itself. A program of its own for each site would need more
+// memory than all of its pages.
+func startPages(dir string, port int, out io.Writer) (*child, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer root.Close()
-	s := &http.Server{Addr: addr, Handler: newPages(root.FS(), dir), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 32 << 10}
-	stop := context.AfterFunc(ctx, func() { s.Close() })
-	defer stop()
-	if err := s.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
-		return err
+	l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+	if err != nil {
+		root.Close()
+		return nil, err
 	}
-	return nil
+	s := &http.Server{Handler: newPages(root.FS(), dir), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: time.Minute, MaxHeaderBytes: 32 << 10, ErrorLog: log.New(out, "", 0)}
+	c := &child{pages: s, exited: make(chan struct{}), started: time.Now()}
+	go func() {
+		defer close(c.exited)
+		defer root.Close()
+		if err := s.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+			c.err, c.code = err, 1
+			fmt.Fprintln(out, err)
+		}
+	}()
+	return c, nil
+}
+
+// endPages lets the answers that are on their way finish.
+func (c *child) endPages(grace time.Duration) {
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
+	defer cancel()
+	if c.pages.Shutdown(ctx) != nil {
+		_ = c.pages.Close()
+	}
+	<-c.exited
 }
 
 // pages serves files, index.html for folders and page.html for /page. Files whose name starts with a dot stay
