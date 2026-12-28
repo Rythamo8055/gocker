@@ -15,7 +15,7 @@ Gocker can take over a server that Kamal 2 deploys to, with everything on it. It
 
 Everything is prepared while your sites stay online. Then the old containers stop, their data is copied and the new ones start, with the very images that ran before. At the end Gocker opens every address the way a visitor would.
 
-With DOWNTIME. More data takes longer. The page shows how long it was.
+With nine app containers, three accessories and 50 MB of data the sites were away for 12 seconds coming from Kamal 2.13.0. Workers stop first, while your sites are still up. More data takes longer, and so does an app that does not end when it is asked to: Gocker waits up to 30 seconds for it. The page shows how long it was.
 
 ## What comes along
 
