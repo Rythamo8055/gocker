@@ -93,10 +93,14 @@ gocker rollback blog 12</code></pre></div>
 <ul><li>only people with a link see it,</li><li>certain IP addresses always see it, for example your office,</li><li>or a share of all visitors gets it.</li></ul>
 <p>The panel compares requests, errors and answer times of both. Then open it for everybody or take it back. This is for web apps on the panel's own machine that keep no data in their own folders.</p>
 <h2 id="ask-somebody-first">Ask somebody first</h2>
-<p>Under <b>Settings → Approval and quiet times</b> you decide what has to happen before a version goes live:</p>
+<p>Under <b>Settings → Approval, urgent holes and quiet times</b> you decide what has to happen before a version goes live:</p>
 <ul><li><b>Nobody</b> has to agree. This is the default.</li><li><b>Somebody who manages the app</b> agrees to new code.</li><li><b>Always a second person:</b> nobody approves a version they asked for themselves. Everybody who manages the app can switch this on. Only an owner or an administrator can switch it off, with their password.</li></ul>
 <p>When code comes from a push, Gocker does not know who sent it. It shows the author of the newest commit beside the button, but it does not stop that person from approving. If nobody may do both, protect the branch on your Git server, so that code only gets there after somebody else looked at it.</p>
 <p>You can also keep evenings, weekends or holidays quiet. New code is built during that time and goes live at the end. Going back is always possible.</p>
+<h3 id="stop-a-version-with-an-urgent-hole">Stop a version with an urgent hole</h3>
+<p>In the same place you choose what happens <b>when the security check finds something urgent</b>:</p>
+<ul><li><b>Go on.</b> The version goes live, and you are told what was found. This is the default.</li><li><b>Stop the version.</b> Gocker looks before it goes live. With an urgent finding it waits, and what is live stays. When the check cannot be done, the version goes live.</li><li><b>Stop it, also without an answer.</b> The same, and a version that could not be checked waits too.</li></ul>
+<p>Urgent are, for example, a key left in the code or a package with a dangerous hole that has a fix. Repair it and publish again, or let the version through with <b>Publish anyway</b> or <code>gocker approve blog --anyway</code>. Packages are only compared when that is <a href="/docs/security/#security-scan">switched on</a>.</p>
 <h2 id="a-preview-for-every-pull-request">A preview for every pull request</h2>
 <p>Gocker can give every open pull request its own app with its own address. It follows the branch, and when the request is closed, the preview is deleted with its data. This works with GitHub, GitLab and Gitea.</p>
 <p>Turn it on in the app under <b>Settings → Previews</b>. Secrets and the way to your live database stay out unless you allow them, and pull requests from forks get no preview.</p>
