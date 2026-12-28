@@ -584,6 +584,19 @@ All *(`*`)*, because the panel's own backup goes there with every secret in it. 
 | `POST /setup/standby` *open* | another panel makes this Gocker its standby, with the setup code of this one; only while the panel has no owner |
 | `POST /standby/news`, `POST /standby/end` *open* | between a panel and its standby, with the secret of the two: the sign of life, and letting it go. A standby answers also `POST /standby/copy` and `PUT /standby/file/:sum`, and 503 with a page for people to everything else. A panel that was replaced hears 409 `replaced` |
 
+## Extensions — `internal/extend`
+
+Needs all rights (`*`).
+
+| Route | Does |
+|---|---|
+| `GET /extensions` | → `{items: [{id: "repos", on}]}` |
+| `GET /extensions/repos` | copies of repositories → `{on, all, hours, folder, usual, problem: Text, doing, waiting, items: [Copy], repos: [{id, name}]}`. `folder` is `""` for the usual one, whose path is `usual`. `doing` is the id of the copy being made now, `waiting` how many were asked for and have not begun. `Copy`: `{id, repoId, name, active, triedAt, okAt, error: Text, size, branches, tags, kept, large, place}`; `repoId` is `""` when the repository is not connected any more, `kept` counts earlier states of deleted or rewritten branches and tags, `large` says that files kept with Git LFS are missing |
+| `PUT /extensions/repos` | `{on, all, hours: 1\|6\|24\|168, folder, repoIds: [string]}` → the same as `GET`. `repoIds` counts when `all` is false. Another folder asks for the password again |
+| `POST /extensions/repos/run` | makes all copies now → the same as `GET`; 409 `extension_off`, `repo_folder_missing`, `disk_full` |
+| `GET /extensions/repos/copies/:id/download` *(confirm)* | the whole repository as a Git bundle; 409 `copy_missing`, `copy_busy` |
+| `DELETE /extensions/repos/copies/:id` *(confirm)* | deletes a copy that is not wanted any more → the same as `GET`; 409 `copy_wanted` |
+
 ## Security scan — `internal/scan`
 
 Looks through an app's source code for secrets that were committed, packages with known vulnerabilities and risky Dockerfile lines, and into the images the live version runs from for packages of their system with known vulnerabilities. An app that has neither code nor an image (`driver: "process"` with a ready-made artifact) answers `status: "unsupported"`.

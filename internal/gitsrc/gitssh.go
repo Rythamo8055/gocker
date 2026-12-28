@@ -299,7 +299,7 @@ func (h helper) run(command string) error {
 	if !strings.HasPrefix(command, sshUploadPack) {
 		return errors.New("only reading is allowed")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), gitTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), mirrorTimeout) // the caller ends it sooner
 	defer cancel()
 	c, err := access{key: h.Key, hostKey: h.HostKey}.dialSSH(ctx, sshPlace{h.User, h.Host, h.Port, ""}, h.Private)
 	if err != nil {

@@ -396,7 +396,21 @@ CREATE TABLE app_hooks ( -- addresses that publish an app when somebody calls th
   created_by TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL DEFAULT 0
 ) STRICT;`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07}
+// version08 came with 0.7.3.
+const version08 = `
+CREATE TABLE repo_copies ( -- whole repositories that are kept on this machine as a backup
+  id TEXT PRIMARY KEY,
+  repo_id TEXT UNIQUE REFERENCES repos(id) ON DELETE SET NULL, -- NULL = not connected any more; its copy stays
+  name TEXT NOT NULL, url TEXT NOT NULL,
+  folder TEXT NOT NULL, path TEXT NOT NULL, -- folder '' = the usual one in the data folder; path lies in it, with slashes
+  active INTEGER NOT NULL, -- 0 = nobody wants it to be renewed any more
+  tried_at INTEGER NOT NULL DEFAULT 0, ok_at INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '', fails INTEGER NOT NULL DEFAULT 0,
+  size INTEGER NOT NULL DEFAULT 0, branches INTEGER NOT NULL DEFAULT 0, tags INTEGER NOT NULL DEFAULT 0, kept INTEGER NOT NULL DEFAULT 0,
+  large INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL,
+  UNIQUE (folder, path)
+) STRICT;`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

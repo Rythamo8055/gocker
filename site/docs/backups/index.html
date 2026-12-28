@@ -90,10 +90,16 @@ sudo gocker service start</code></pre></div>
 <h2 id="back-to-any-moment">Back to any moment</h2>
 <p>Somebody deleted the wrong rows at 14:33? Take a PostgreSQL database back to 14:32 instead of last night. Turn it on under <b>Back to any moment</b> and choose how many days to keep, up to 30.</p>
 <ul><li>It works with PostgreSQL 13 or newer from the ready-made apps.</li><li>The moment is set up in a copy first, away from the database in use.</li><li>These moments stay on the panel's machine, and the last minute may be missing. Keep the daily backups as well.</li></ul>
+<h2 id="copies-of-your-repositories">Copies of your repositories</h2>
+<p>Your code usually lies on GitHub only. Gocker can keep a second copy of it on this machine, for the day an account is locked or somebody deletes the wrong thing. This is an extension: it is off at first, and while it is off nothing of it runs.</p>
+<p>Open <b>Extensions → Copies of your repositories</b> and turn it on. Choose all connected repositories or only some, how often, and the folder. A folder on another disk also helps when the disk of the panel breaks. Gocker needs the program <code>git</code> for this.</p>
+<ul><li>Each copy holds every branch and tag with the whole history. Only what is new is downloaded, one repository after the other.</li><li>When a branch is deleted or its history rewritten on the Git server, the copy follows, and the state before stays in it.</li><li>When a repository is deleted there or disconnected here, its copy stays until you delete it yourself.</li><li><b>Get it back</b> shows the commands for this machine, and <b>Download</b> gives you everything as one file. On any computer, <code>git clone</code> works with that file as with an address.</li></ul>
+<p>Issues, pull requests and settings of GitHub are not part of a repository, and neither are large files kept with Git LFS. So they are not in the copy. The copies are also not in the backup of the panel, and they do not move along to another computer: Gocker makes them again there.</p>
+<p>When Gocker stops because less than 1 GB is free, or the disk with the folder is not connected, the page says so. After three failures in a row you get <a href="/docs/messages/">a message</a>.</p>
     <p class="edit"><a href="https://github.com/boracomet/gocker/blob/main/docs/guide/backups.md">See this page on GitHub</a></p>
     <nav class="near" aria-label="More pages"><a rel="prev" href="/docs/domains/"><span>Before</span>Domains and visitors</a><a rel="next" href="/docs/messages/"><span>Next</span>Messages when something breaks</a></nav>
   </article>
-  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#what-is-in-a-backup">What is in a backup</a></li><li><a href="#every-day">Every day</a></li><li><a href="#a-copy-somewhere-else">A copy somewhere else</a></li><li><a href="#test-them">Test them</a></li><li><a href="#bring-data-back">Bring data back</a></li><li><a href="#back-to-any-moment">Back to any moment</a></li></ul></nav>
+  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#what-is-in-a-backup">What is in a backup</a></li><li><a href="#every-day">Every day</a></li><li><a href="#a-copy-somewhere-else">A copy somewhere else</a></li><li><a href="#test-them">Test them</a></li><li><a href="#bring-data-back">Bring data back</a></li><li><a href="#back-to-any-moment">Back to any moment</a></li><li><a href="#copies-of-your-repositories">Copies of your repositories</a></li></ul></nav>
 </main>
 <footer>
   <div class="wrap">

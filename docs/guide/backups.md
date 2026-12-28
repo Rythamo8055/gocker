@@ -71,3 +71,18 @@ Somebody deleted the wrong rows at 14:33? Take a PostgreSQL database back to 14:
 - It works with PostgreSQL 13 or newer from the ready-made apps.
 - The moment is set up in a copy first, away from the database in use.
 - These moments stay on the panel's machine, and the last minute may be missing. Keep the daily backups as well.
+
+## Copies of your repositories
+
+Your code usually lies on GitHub only. Gocker can keep a second copy of it on this machine, for the day an account is locked or somebody deletes the wrong thing. This is an extension: it is off at first, and while it is off nothing of it runs.
+
+Open **Extensions → Copies of your repositories** and turn it on. Choose all connected repositories or only some, how often, and the folder. A folder on another disk also helps when the disk of the panel breaks. Gocker needs the program `git` for this.
+
+- Each copy holds every branch and tag with the whole history. Only what is new is downloaded, one repository after the other.
+- When a branch is deleted or its history rewritten on the Git server, the copy follows, and the state before stays in it.
+- When a repository is deleted there or disconnected here, its copy stays until you delete it yourself.
+- **Get it back** shows the commands for this machine, and **Download** gives you everything as one file. On any computer, `git clone` works with that file as with an address.
+
+Issues, pull requests and settings of GitHub are not part of a repository, and neither are large files kept with Git LFS. So they are not in the copy. The copies are also not in the backup of the panel, and they do not move along to another computer: Gocker makes them again there.
+
+When Gocker stops because less than 1 GB is free, or the disk with the folder is not connected, the page says so. After three failures in a row you get [a message](messages.md).

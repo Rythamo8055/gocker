@@ -191,7 +191,25 @@ func (g *gitHost) cloneAt(ctx context.Context, repoURL, sha, dir string, o treeO
 // prepare makes the folder dir ready for downloads from one address, which must be the final one.
 func (g *gitHost) prepare(ctx context.Context, bin, repoURL, dir string, longIDs bool) (run gitRun, err error) {
 	meta := filepath.Join(dir, ".git")
-	run = gitRun{bin: bin, dir: dir, env: g.gitEnv(meta)}
+	if run, err = g.runner(ctx, bin, repoURL, dir, g.gitEnv(meta)); err != nil {
+		return run, err
+	}
+	setup := []string{"init", "--quiet", "--template="}
+	if longIDs { // the repository uses SHA-256; both sides must agree
+		setup = append(setup, "--object-format=sha256")
+	}
+	if _, err := run.output(ctx, setup...); err != nil {
+		return run, failed(ctx, err)
+	}
+	if err := keepSizes(meta); err != nil {
+		return run, errDiskWrite.With(err)
+	}
+	return run, nil
+}
+
+// runner knows how to reach one address, which must be the final one, and runs git in dir.
+func (g *gitHost) runner(ctx context.Context, bin, repoURL, dir string, env []string) (run gitRun, err error) {
+	run = gitRun{bin: bin, dir: dir, env: env}
 	place, overSSH := splitSSH(repoURL)
 	if overSSH {
 		more, err := g.sshEnv(place)
@@ -216,16 +234,6 @@ func (g *gitHost) prepare(ctx context.Context, bin, repoURL, dir string, longIDs
 			return run, errOldGit.With(errors.Join(errors.New(oneLine(v, 80)), err))
 		}
 	}
-	setup := []string{"init", "--quiet", "--template="}
-	if longIDs { // the repository uses SHA-256; both sides must agree
-		setup = append(setup, "--object-format=sha256")
-	}
-	if _, err := run.output(ctx, setup...); err != nil {
-		return run, failed(ctx, err)
-	}
-	if err := keepSizes(meta); err != nil {
-		return run, errDiskWrite.With(err)
-	}
 	return run, nil
 }
 
@@ -245,11 +253,14 @@ func (r gitRun) put(ctx context.Context, sha string, o treeOptions) (treeNotes, 
 	return note, nil
 }
 
-// gitKnowsResolve reads the answer of "git version", e.g. "git version 2.39.5 (Apple Git-154)".
-func gitKnowsResolve(answer string) bool {
-	var major, minor int
-	_, err := fmt.Sscanf(answer, "git version %d.%d", &major, &minor)
-	return err == nil && (major > 2 || (major == 2 && minor >= 37))
+// gitKnowsResolve tells whether this git listens to http.curloptResolve.
+func gitKnowsResolve(answer string) bool { return gitAtLeast(answer, 2, 37) }
+
+// gitAtLeast reads the answer of "git version", e.g. "git version 2.39.5 (Apple Git-154)".
+func gitAtLeast(answer string, major, minor int) bool {
+	var a, b int
+	_, err := fmt.Sscanf(answer, "git version %d.%d", &a, &b)
+	return err == nil && (a > major || a == major && b >= minor)
 }
 
 // keepSizes switches off the attributes with which a repository could make its files many times larger
@@ -356,6 +367,16 @@ func (r gitRun) output(ctx context.Context, args ...string) (string, error) {
 
 // fetch runs a download and stops it when it grows beyond what a project may be.
 func (r gitRun) fetch(ctx context.Context, args ...string) error {
+	return r.watched(ctx, func() error {
+		if packSize(filepath.Join(r.dir, ".git", "objects", "pack")) > maxTreeBytes {
+			return errTreeTooBig
+		}
+		return nil
+	}, args...)
+}
+
+// watched runs a command and stops it as soon as look, which is asked every second, returns an error.
+func (r gitRun) watched(ctx context.Context, look func() error, args ...string) error {
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
 	done := make(chan struct{})
@@ -368,18 +389,19 @@ func (r gitRun) fetch(ctx context.Context, args ...string) error {
 			case <-ctx.Done():
 				return
 			case <-t.C:
-				if packSize(filepath.Join(r.dir, ".git", "objects", "pack")) > maxTreeBytes {
-					cancel(errTreeTooBig)
+				if err := look(); err != nil {
+					cancel(err)
+					return
 				}
 			}
 		}
 	}()
 	_, err := r.output(ctx, args...)
-	if cause := context.Cause(ctx); errors.Is(cause, errTreeTooBig) {
-		err = cause
-	}
 	cancel(nil)
 	<-done
+	if cause := context.Cause(ctx); err != nil && !errors.Is(cause, context.Canceled) && !errors.Is(cause, context.DeadlineExceeded) {
+		err = cause
+	}
 	return err
 }
 

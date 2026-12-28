@@ -42,6 +42,7 @@ One small Go program for Linux, macOS, Windows and FreeBSD. No Docker knowledge 
 - **Everything an app does can be looked into**: the files inside it, commands at fixed times, and logs and the activity list sent on to Loki, syslog or another service. Prometheus and Grafana can read what Gocker measures.
 - **Security scan** after every new version: passwords left in the code and risky Dockerfile lines. One switch also compares the packages in your code and in the images your apps run from with the public list of known holes (osv.dev), and shows the ones you can close today.
 - **Mail**: your SMTP account, a queue with retries, and a check of the DNS records mail needs.
+- **Copies of your repositories**, if you like: Gocker keeps your GitHub code on your machine too, with its whole history, and holds on to what somebody deletes there. An extension, off until you turn it on.
 - **Backups** of the panel, of app data and of databases while they run, every day if you like. Encrypted copies go to any S3 storage or, over SFTP, to another computer such as a NAS. Gocker can open the newest one once a week, and tells you when it does not work. A PostgreSQL from the catalogue can also go back to any second of the last days, up to 30.
 - **Small or shared database.** Everything sits in one SQLite file; one setting puts it into PostgreSQL instead.
 - **New versions of Gocker** come from the releases on GitHub and install themselves. If one does not start, the one from before comes back.
