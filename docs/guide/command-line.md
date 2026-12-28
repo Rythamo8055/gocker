@@ -155,7 +155,7 @@ In a pipeline add `--yes`. Without it nothing is changed, and the step fails whe
 |---|---|
 | `status` | JSON object with machines, apps, warnings and security score |
 | `apps` | JSON list of apps |
-| `domain` | Read-only list mode (JSON object of domains for the app) |
+| `domain` | Read-only list mode; fails with exit `2` when adding a domain or passing `--remove` |
 | `logs` | JSON Lines (one JSON object per line) |
 | `versions` | JSON list of deployments |
 | `env` | Read-only list mode; fails with exit `2` on `set` or `unset` |
