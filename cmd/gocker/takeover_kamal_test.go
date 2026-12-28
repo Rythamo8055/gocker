@@ -74,7 +74,7 @@ func TestRealTakeoverOfKamal(t *testing.T) {
 	if err := os.WriteFile(folder+"/le.example.test", append(key, chain...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	o.sh("chown", "-R", "--reference="+filepath.Dir(filepath.Clean(kamalCerts)), folder) // as if the web server had written it
+	o.sh("chown", "-R", "--reference="+filepath.Dir(filepath.Clean(kamalCerts)), kamalCerts) // as if the web server had written it
 	mine, err := os.ReadFile("/tmp/cert.pem")
 	if err != nil {
 		t.Fatal(err)
