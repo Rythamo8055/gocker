@@ -50,6 +50,7 @@ type input struct {
 	Deployment string    `json:"deployment"`
 	Task       string    `json:"task"`
 	Lines      int       `json:"lines"`
+	Seconds    int       `json:"seconds"`
 	Key        string    `json:"key"`
 	Value      string    `json:"value"`
 	Secret     bool      `json:"secret"`
@@ -157,19 +158,10 @@ var tools = []tool{
 			if err != nil {
 				return nil, err
 			}
-			var b strings.Builder
-			for _, raw := range found {
-				var l struct {
-					Line string `json:"line"`
-				}
-				if json.Unmarshal(raw, &l) == nil {
-					b.WriteString(l.Line + "\n")
-				}
+			if text := plainLines(found); text != "" {
+				return newest(text), nil
 			}
-			if b.Len() == 0 {
-				return "(nothing)", nil
-			}
-			return newest(b.String()), nil
+			return "(nothing)", nil
 		})},
 	{name: "list_deployments", title: "List versions", looks: true, about: "The versions of an app that were published or tried, the newest first.", args: []arg{appArg}, call: onApp(http.MethodGet, "/deployments", nil)},
 	{name: "get_deployment", title: "Show a version", looks: true, about: "State of one version, with the end of its publishing log. Statuses: queued, building, starting, waiting (ready, but a person has to approve it or no version goes live at this time; do not approve it yourself, tell the user), live, trial (runs beside the live one for a part of the visitors), failed, canceled, replaced.",
@@ -186,7 +178,7 @@ var tools = []tool{
 			head, err := json.Marshal(d.Item)
 			return string(head) + "\n\nLog:\n" + newest(d.Log), err
 		})},
-	{name: "deploy_app", title: "Publish an app", about: "Publishes the newest code or image of an app. Answers at once with the new version; ask get_deployment how it goes. While a version of the app is on trial, the new one takes its place instead of going live.",
+	{name: "deploy_app", title: "Publish an app", about: "Publishes the newest code or image of an app. Answers at once with the new version; wait_for_deployment then tells how it went. While a version of the app is on trial, the new one takes its place instead of going live.",
 		args: []arg{appArg, {"trial", "boolean", "true starts it beside the live version instead: only people with its secret link get it, until share_trial or open_trial. Possible when get_app says canTry", false, nil}},
 		call: onApp(http.MethodPost, "/deploy", func(in input) any { return map[string]any{"trial": in.Trial} })},
 	{name: "share_trial", title: "Choose who gets the version on trial", breaks: true, about: "Sends a part of the visitors to the version on trial; everybody keeps the version he got. get_app shows the trial and its secret link key, app_visits how both versions do.",

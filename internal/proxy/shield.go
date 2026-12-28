@@ -52,9 +52,10 @@ func (p *Proxy) caller(r *http.Request, app string) Caller {
 }
 
 // held shows a page instead of the app when the visitor may not get through.
-func (p *Proxy) held(w http.ResponseWriter, c Caller) bool {
+func (p *Proxy) held(w *answer, c Caller) bool {
 	var page page
-	switch p.o.Shield.Admit(c) {
+	w.stopped = p.o.Shield.Admit(c)
+	switch w.stopped {
 	case Pass:
 		return false
 	case Banned:

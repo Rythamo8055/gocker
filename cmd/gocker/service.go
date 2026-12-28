@@ -13,6 +13,7 @@ import (
 
 	"github.com/boracomet/gocker/internal/cli"
 	"github.com/boracomet/gocker/internal/config"
+	"github.com/boracomet/gocker/internal/recent"
 	gservice "github.com/boracomet/gocker/internal/service"
 )
 
@@ -128,7 +129,7 @@ func serveWithLog(ctx context.Context, cfg config.Config) error {
 		return serve(ctx, cfg)
 	}
 	defer l.Close()
-	slog.SetDefault(slog.New(slog.NewTextHandler(l, nil)))
+	slog.SetDefault(slog.New(recent.Keep(slog.NewTextHandler(l, nil))))
 	if err := serve(ctx, cfg); err != nil {
 		slog.Error("Gocker stopped", "err", err)
 		return &cli.ExitError{Code: 1}

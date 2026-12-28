@@ -35,6 +35,7 @@ func (keys) Authenticate(r *http.Request, _ string) (*core.Principal, error) {
 type panel struct {
 	did   []string
 	asked string // for which log
+	looks int    // at the slow version
 }
 
 func (p *panel) Routes(_, api *gin.RouterGroup) {
@@ -57,6 +58,19 @@ func (p *panel) Routes(_, api *gin.RouterGroup) {
 	api.PUT("/apps/:id/env", say(`{"needsDeploy":true}`))
 	api.POST("/apps", say(`{"item":{"id":"app_9"}}`))
 	api.GET("/repos", say(`{"items":[{"id":"r1","defaultBranch":"trunk"}]}`))
+	api.GET("/deployments/dep_slow", func(c *gin.Context) {
+		if p.looks++; p.looks < 3 {
+			c.Data(200, "application/json", []byte(`{"item":{"id":"dep_slow","status":"building"},"log":"one"}`))
+			return
+		}
+		c.Data(200, "application/json", []byte(`{"item":{"id":"dep_slow","number":7,"status":"live","error":{},"createdAt":1000,"finishedAt":43000},"log":"one"}`))
+	})
+	api.GET("/deployments/dep_stuck", say(`{"item":{"id":"dep_stuck","status":"queued"},"log":""}`))
+	api.GET("/apps/app_2", say(`{"item":{"id":"app_2","name":"Same","slug":"b2","state":"crashed","web":true,"health":{"en":"It keeps ending"},"current":{"id":"dep_0","number":4,"status":"live"},"latest":{"id":"dep_1","number":5,"status":"failed","error":{"en":"The build failed","tr":"x"}},
+		"domains":[{"host":"ok.example.com","status":"active"},{"host":"bad.example.com","path":"/x","status":"error","lastError":"No DNS record"}]},"connection":[{"value":"hunter2","secret":true}]}`))
+	api.GET("/apps/:id/traffic", say(`{"total":{"requests":9,"failed":3,"p95":120}}`))
+	api.GET("/alerts", say(`{"rules":[{"metric":"errors","appId":"app_2","threshold":5,"value":33,"firing":true},{"metric":"slow","appId":"app_9","firing":true},{"metric":"disk","value":null,"firing":false}]}`))
+	api.GET("/metrics/apps", say(`{"items":[{"appId":"app_2","cpuPercent":1.5,"memoryBytes":104857600,"memoryLimit":134217728}]}`))
 	api.GET("/deployments/:id", say(`{"item":{"id":"dep_1","status":"failed"},"log":"one\ntwo"}`))
 	api.GET("/places", say(`{"items":[{"id":"srv_1","name":"Berlin"},{"id":"srv_2","name":"Twin"},{"id":"srv_3","name":"twin"}]}`))
 	api.GET("/servers", say(`{"items":[{"name":"Berlin","state":"away"}]}`))
@@ -88,7 +102,7 @@ func (p *panel) run(c *gin.Context) {
 func setup(t *testing.T) (*httptest.Server, *panel) {
 	var h http.Handler
 	s := New("1.2.3", func() http.Handler { return h })
-	s.quiet = 50 * time.Millisecond
+	s.quiet, s.look = 50*time.Millisecond, 10*time.Millisecond
 	p := &panel{}
 	h = httpx.New(httpx.Options{Auth: keys{}, Modules: []httpx.Module{p, s}})
 	srv := httptest.NewServer(h)
@@ -332,5 +346,55 @@ func TestAnything(t *testing.T) {
 	}
 	if text, _ = use(t, srv, "look", "panel_guide", `{"about":"rollback"}`); !strings.Contains(text, "rollback") || len(text) > 5000 {
 		t.Errorf("%d %s", len(text), text)
+	}
+}
+
+func TestWait(t *testing.T) {
+	srv, p := setup(t)
+	text, bad := use(t, srv, "look", "wait_for_deployment", `{"deployment":"dep_slow"}`)
+	if bad || p.looks != 3 || !strings.Contains(text, `"done":true`) || !strings.Contains(text, `"seconds":42`) || strings.Contains(text, `"log"`) || strings.Contains(text, `"error"`) {
+		t.Errorf("%v after %d looks: %s", bad, p.looks, text)
+	}
+	if text, bad := use(t, srv, "look", "wait_for_deployment", `{"deployment":"dep_1"}`); bad || !strings.Contains(text, `"status":"failed"`) || !strings.Contains(text, `one\ntwo`) {
+		t.Errorf("%v %s", bad, text)
+	}
+	begin := time.Now()
+	if text, bad := use(t, srv, "look", "wait_for_deployment", `{"deployment":"dep_stuck","seconds":1}`); bad || !strings.Contains(text, `"done":false`) || time.Since(begin) > 5*time.Second {
+		t.Errorf("%v %s after %s", bad, text, time.Since(begin))
+	}
+}
+
+func TestDiagnose(t *testing.T) {
+	srv, _ := setup(t)
+	text, bad := use(t, srv, "look", "diagnose_app", `{"app":"b2"}`)
+	var out struct {
+		App          struct{ State, Health string }
+		Live, Newest struct {
+			Number             int
+			Status, Error, Log string
+		}
+		Addresses []struct{ Address, Error string } `json:"addressesWithAProblem"`
+		Warnings  []struct{ Metric string }
+		Usage     struct{ MemoryMb, MemoryLimitMb int }
+		LastHour  struct{ Failed int }
+		Output    string
+		NotSeen   []string
+	}
+	if err := json.Unmarshal([]byte(text), &out); bad || err != nil {
+		t.Fatalf("%v %v %s", bad, err, text)
+	}
+	if out.App.State != "crashed" || out.App.Health != "It keeps ending" || out.Live.Number != 4 || out.Newest.Error != "The build failed" || out.Newest.Log != "one\ntwo" ||
+		len(out.Addresses) != 1 || out.Addresses[0].Address != "bad.example.com/x" || len(out.Warnings) != 1 || out.Warnings[0].Metric != "errors" ||
+		out.Usage.MemoryMb != 100 || out.Usage.MemoryLimitMb != 128 || out.LastHour.Failed != 3 || out.Output != "first 40\nsecond\n" || len(out.NotSeen) != 0 || strings.Contains(text, "hunter2") {
+		t.Errorf("%s", text)
+	}
+}
+
+func TestTail(t *testing.T) {
+	if s := tail("short"); s != "short" {
+		t.Error(s)
+	}
+	if s := tail(strings.Repeat("0123456789\n", 2000)); len(s) > tailMost+8 || !strings.HasPrefix(s, "…\n0123") {
+		t.Error(len(s), s[:20])
 	}
 }

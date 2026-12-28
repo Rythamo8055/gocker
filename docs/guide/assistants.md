@@ -33,4 +33,18 @@ Is your panel only reachable from your own computer? Then the command line can p
 claude mcp add gocker -- gocker mcp
 ```
 
+## Two shortcuts for assistants
+
+- **Wait for a version.** After publishing, the assistant waits in one step until the version is online or failed, and gets the reason with it.
+- **What is wrong with this app?** One answer holds the state, why the newest version failed, addresses with a problem, warnings, memory and the last output.
+
+## One page about Gocker
+
+```sh
+mkdir -p ~/.claude/skills/gocker
+gocker guide > ~/.claude/skills/gocker/SKILL.md
+```
+
+`gocker guide` prints one page for assistants: how to publish and go back, how `gocker.yaml` looks, what usually goes wrong, and what they must not do. The lines above give it to Claude Code. For other assistants, add it to the `AGENTS.md` of your project. It [lies in the repository](https://github.com/boracomet/gocker/blob/main/docs/assistant/SKILL.md) too.
+
 > An assistant can make mistakes. Give it only the apps it needs, and look at **People and roles → Activity** to see what was done.

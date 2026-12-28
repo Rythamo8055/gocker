@@ -43,6 +43,7 @@ import (
 	"github.com/boracomet/gocker/internal/notify"
 	"github.com/boracomet/gocker/internal/proxy"
 	"github.com/boracomet/gocker/internal/reach"
+	"github.com/boracomet/gocker/internal/recent"
 	"github.com/boracomet/gocker/internal/registry"
 	"github.com/boracomet/gocker/internal/rent"
 	gruntime "github.com/boracomet/gocker/internal/runtime"
@@ -299,8 +300,12 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		}
 		return tun.PanelNames()
 	}
+	lately, err := recent.New(st, st)
+	if err != nil {
+		return nil, err
+	}
 	front = proxy.New(proxy.Options{
-		Seen: visits.Seen, Shield: shields, Company: people,
+		Seen: visits.Seen, Shield: shields, Log: lately, Company: people,
 		HTTPAddr: cfg.HTTPAddr, HTTPSAddr: cfg.HTTPSAddr, CertDir: cfg.Path("certs"), HTTPSPort: cfg.HTTPSPort, Front: cfg.Front,
 		Email:     func() string { return setting(st, deploy.SettingProxyEmail) },
 		PanelHost: hookHost, HookHost: hookHost, TunnelHost: tun.TunnelHost, PrivateHost: names.PrivateName, DNS: keepers, Own: ownNames,
@@ -432,7 +437,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	assistants := mcp.New(version, func() http.Handler { return handler })
 	engine := httpx.New(httpx.Options{
 		Auth: people, Net: tun, Static: web.Handler(cfg.Dev), Hooks: hooks, Dev: cfg.Dev,
-		Modules: []httpx.Module{people, gruntime.NewAPI(drivers), git, apps, shelf, usage, warn, checks, code, mailer, notes, tun, copies, signIns, visits, sites, shells, roads, machines, rented, names, keep, forward, jobs, inside, disks, assistants, fresh, shields, desk, start, extras},
+		Modules: []httpx.Module{people, gruntime.NewAPI(drivers), git, apps, shelf, usage, warn, checks, code, mailer, notes, tun, copies, signIns, visits, sites, shells, roads, machines, rented, names, keep, forward, jobs, inside, disks, assistants, fresh, shields, desk, start, extras, lately},
 	})
 	var me running // set below, before the first request
 	engine.GET("/healthz", func(c *gin.Context) {

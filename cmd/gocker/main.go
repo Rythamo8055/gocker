@@ -17,6 +17,7 @@ import (
 	"github.com/boracomet/gocker/internal/config"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/gitsrc"
+	"github.com/boracomet/gocker/internal/recent"
 	gruntime "github.com/boracomet/gocker/internal/runtime"
 	"github.com/boracomet/gocker/internal/store"
 	"github.com/boracomet/gocker/internal/update"
@@ -88,7 +89,7 @@ func main() {
 	if code, called := gitsrc.SSHHelper(); called { // git called us in place of ssh
 		os.Exit(code)
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	slog.SetDefault(slog.New(recent.Keep(slog.NewTextHandler(os.Stderr, nil))))
 	slog.SetLogLoggerLevel(slog.LevelDebug) // package log is only used by Go's HTTP client, when a broken app talks out of turn
 	if err := run(os.Args[1:]); err != nil {
 		var exit *cli.ExitError // the client already said what went wrong

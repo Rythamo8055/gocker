@@ -70,11 +70,17 @@
 <p>For Cursor, VS Code and others, the same page shows the lines for their MCP settings.</p>
 <p>Is your panel only reachable from your own computer? Then the command line can pass the questions on. <a href="/docs/command-line/">Sign in</a> first, then add it:</p>
 <div class="code copyable"><pre tabindex="0"><code>claude mcp add gocker -- gocker mcp</code></pre></div>
+<h2 id="two-shortcuts-for-assistants">Two shortcuts for assistants</h2>
+<ul><li><b>Wait for a version.</b> After publishing, the assistant waits in one step until the version is online or failed, and gets the reason with it.</li><li><b>What is wrong with this app?</b> One answer holds the state, why the newest version failed, addresses with a problem, warnings, memory and the last output.</li></ul>
+<h2 id="one-page-about-gocker">One page about Gocker</h2>
+<div class="code copyable"><pre tabindex="0"><code>mkdir -p ~/.claude/skills/gocker
+gocker guide &gt; ~/.claude/skills/gocker/SKILL.md</code></pre></div>
+<p><code>gocker guide</code> prints one page for assistants: how to publish and go back, how <code>gocker.yaml</code> looks, what usually goes wrong, and what they must not do. The lines above give it to Claude Code. For other assistants, add it to the <code>AGENTS.md</code> of your project. It <a href="https://github.com/boracomet/gocker/blob/main/docs/assistant/SKILL.md">lies in the repository</a> too.</p>
 <aside class="note"><p>An assistant can make mistakes. Give it only the apps it needs, and look at <b>People and roles → Activity</b> to see what was done.</p></aside>
     <p class="edit"><a href="https://github.com/boracomet/gocker/blob/main/docs/guide/assistants.md">See this page on GitHub</a></p>
     <nav class="near" aria-label="More pages"><a rel="prev" href="/docs/gocker-yaml/"><span>Before</span>Settings in the code: gocker.yaml</a><a rel="next" href="/docs/configuration/"><span>Next</span>Configuration</a></nav>
   </article>
-  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#connect-claude-code">Connect Claude Code</a></li><li><a href="#what-it-may-do">What it may do</a></li><li><a href="#other-assistants">Other assistants</a></li></ul></nav>
+  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#connect-claude-code">Connect Claude Code</a></li><li><a href="#what-it-may-do">What it may do</a></li><li><a href="#other-assistants">Other assistants</a></li><li><a href="#two-shortcuts-for-assistants">Two shortcuts for assistants</a></li><li><a href="#one-page-about-gocker">One page about Gocker</a></li></ul></nav>
 </main>
 <footer>
   <div class="wrap">

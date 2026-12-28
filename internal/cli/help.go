@@ -271,6 +271,14 @@ func commands() []command {
 			example: "gocker mcp",
 		},
 		{
+			name: "guide", usage: core.T("guide", "guide"), run: (*session).guide,
+			about: core.T("one page about Gocker for an AI assistant", "yapay zekâ asistanları için tek sayfada Gocker"),
+			more: core.T(
+				"How to publish, go back and find out what is wrong, what gocker.yaml looks like, and what an assistant must not do. It works without a panel. Save it where your assistant looks for such pages, or put it into the AGENTS.md of your project.",
+				"Nasıl yayınlanır, nasıl geri dönülür, sorun nasıl bulunur, gocker.yaml nasıl yazılır ve asistan neleri yapmamalı. Panel olmadan da çalışır. Asistanınızın bu tür sayfaları aradığı yere kaydedin ya da projenizin AGENTS.md dosyasına ekleyin."),
+			example: "gocker guide",
+		},
+		{
 			name: "security", usage: core.T("security [--json]", "security [--json]"), options: []option{asJSON}, run: (*session).security,
 			about:   core.T("check the machine and show the commands that fix it", "makineyi kontrol eder, düzelten komutları gösterir"),
 			example: "gocker security",

@@ -479,6 +479,19 @@ Nothing is deleted for good: what is deleted or replaced goes to `.gocker-trash`
 
 `POST /mcp` speaks the Model Context Protocol (JSON-RPC 2.0, one message per request, no sessions) and needs an API token: `Authorization: Bearer gkr_…`. Every tool is a request to the routes in this document with that token, so a read-only token can only look. The passwords of databases and the values of secret variables are never returned, and no tool of its own deletes an app. `panel_request` sends any other request of this document and `panel_guide` returns parts of this document; what needs *confirm* works only with a token with full rights. Assistants that start a program instead use `gocker mcp`, which passes the messages on with the sign-in of `gocker login`.
 
+## Newest lines — `internal/recent`
+
+Needs all rights (`*`). Everything here is only in memory and is gone after a restart. `after` is the number of the last line you have and `since` the one from the same answer; with both you get only what is newer.
+
+| Route | Does |
+|---|---|
+| `GET /logs/stopped?after=&since=` | the last 500 requests that the firewall did not let through → `{items: [Request], last, since}` |
+| `GET /logs/requests?after=&since=` | the last 2,000 requests to apps → `{on, items: [Request], last, since}`; nothing is kept while `on` is false |
+| `PUT /logs/requests` | `{on}` → `{on}`. Turning it off empties the list |
+| `GET /logs/panel?after=&since=` | the last 1,000 lines Gocker itself wrote → `{items: [{at, level: "info"\|"warn"\|"error", text}], last, since}` |
+
+`Request`: `{at, address, appId, method, host, path, status, ms, bytes, stopped: "banned"\|"country"\|"fast"\|"check"\|""}`. `path` comes without what follows the `?`. `status` is 0 when the visitor left before an answer, `appId` is `""` when no app has this name. Requests to the panel are not in the list, and neither are those of servers that receive their visitors themselves.
+
 ## Private access — `internal/tunnel`
 
 | Route | Body → answer |

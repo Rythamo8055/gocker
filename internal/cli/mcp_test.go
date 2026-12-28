@@ -25,3 +25,10 @@ func TestMCP(t *testing.T) {
 		t.Errorf("more than one line: %q", r.out)
 	}
 }
+
+func TestGuide(t *testing.T) {
+	r := runWith(t, stdin(""), "guide")
+	if !strings.HasPrefix(r.out, "---\nname: gocker\n") || !strings.Contains(r.out, "diagnose_app") {
+		t.Errorf("%+v", r)
+	}
+}

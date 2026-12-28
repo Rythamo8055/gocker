@@ -43,6 +43,15 @@ A port that somebody [opened for an app](domains.md#open-a-port-for-programs-tha
 
 > An attack so large that it fills the line of your server has to be stopped before it, by Cloudflare or your provider.
 
+### See what was stopped
+
+**Logs** in the menu shows the newest 500 requests that the firewall did not let through, with address, site and reason. Beside them are two more lists:
+
+- **Requests:** the newest 2,000 requests to your sites. This list is off until you turn it on, because it shows the addresses of your visitors.
+- **Gocker itself:** the last 1,000 lines the panel wrote.
+
+All three are only in memory. They begin anew when Gocker restarts, and nothing is written to the disk. What follows the `?` in an address is left out, because it can hold keys. Only owners and administrators see this page. Visitors of a server that receives them itself are not in the lists, and neither are packets that the rules for ports turned away.
+
 ### Apps on other servers
 
 Visitors who come through the panel's machine are protected like all others, wherever the app runs, and so are those who come through a Cloudflare tunnel or a temporary address. A server that [receives its visitors itself](servers.md) has a small web server of its own there. This is what it can do:

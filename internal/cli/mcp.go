@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/boracomet/gocker/docs"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -82,4 +83,10 @@ func (p *panel) pass(ctx context.Context, line []byte) ([]byte, error) {
 		return nil, errNotGocker
 	}
 	return raw, nil
+}
+
+// guide prints the page for assistants. It comes with the program, so it fits this version.
+func (s *session) guide(context.Context, input) error {
+	s.write(s.out, docs.Skill)
+	return nil // an output that is full is noticed at the end, as with every command
 }

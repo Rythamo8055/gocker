@@ -7,3 +7,8 @@ import _ "embed"
 //
 //go:embed API.md
 var API string
+
+// Skill is one page for an assistant that works with Gocker.
+//
+//go:embed assistant/SKILL.md
+var Skill string

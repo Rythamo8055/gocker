@@ -32,6 +32,10 @@ type answer struct {
 	door    bool         // the app itself was not asked, see Caller
 	wrong   bool
 
+	app     string // for the log: which one was asked
+	stopped Stop
+	silent  bool // the log does not hear about it
+
 	status int   // that was sent
 	sent   int64 // bytes of the body
 }

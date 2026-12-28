@@ -22,6 +22,7 @@ const routes = [
   ['terminal', 'terminal', '*', 'terminal'], ['files', 'disks', '*', 'files'],
   ['security', 'security', 'security.view', 'security'],
   ['firewall', 'firewall', 'network.manage', 'firewall'], ['firewall/:tab', 'firewall', 'network.manage', 'firewall'],
+  ['logs', 'logs', '*', 'logs'], ['logs/:tab', 'logs', '*', 'logs'],
   ['access', 'access', 'network.manage', 'access'], ['access/:tab', 'access', 'network.manage', 'access'],
   ['people', 'people', null, 'people'], ['people/:tab', 'people', null, 'people'],
   ['notifications', 'notifications', null, 'notifications'], ['notifications/:tab', 'notifications', null, 'notifications'],
@@ -33,7 +34,7 @@ const routes = [
 const menu = () => [
   ['home', 'home', t('Overview', 'Genel bakış'), true], ['apps', 'apps', t('Apps', 'Uygulamalar'), true], ['repos', 'github', t('Code', 'Kodlar'), true],
   t('Machine', 'Makine'),
-  ['monitoring', 'pulse', t('Resources', 'Kaynaklar'), can('monitoring.view')], ['servers', 'laptop', t('Servers', 'Sunucular'), can('servers.manage')], ['sites', 'globe', t('Sites', 'Siteler'), can('alerts.manage') || can('settings.manage')], ['security', 'shield', t('Security check', 'Güvenlik kontrolü'), can('security.view')], ['firewall', 'wall', t('Firewall', 'Güvenlik duvarı'), can('network.manage')], ['backups', 'archive', t('Backups', 'Yedekler'), can('backups.manage')], ['terminal', 'code', t('Terminal', 'Terminal'), can('*')], ['files', 'folder', t('Files', 'Dosyalar'), can('*')],
+  ['monitoring', 'pulse', t('Resources', 'Kaynaklar'), can('monitoring.view')], ['servers', 'laptop', t('Servers', 'Sunucular'), can('servers.manage')], ['sites', 'globe', t('Sites', 'Siteler'), can('alerts.manage') || can('settings.manage')], ['security', 'shield', t('Security check', 'Güvenlik kontrolü'), can('security.view')], ['firewall', 'wall', t('Firewall', 'Güvenlik duvarı'), can('network.manage')], ['backups', 'archive', t('Backups', 'Yedekler'), can('backups.manage')], ['logs', 'lines', t('Logs', 'Günlükler'), can('*')], ['terminal', 'code', t('Terminal', 'Terminal'), can('*')], ['files', 'folder', t('Files', 'Dosyalar'), can('*')],
   t('Panel', 'Panel'),
   ['access', 'tunnel', t('Private access', 'Özel erişim'), can('network.manage')], ['people', 'people', t('People and roles', 'Kişiler ve roller'), can('users.manage') || can('audit.view')], ['notifications', 'mail', t('Mail and alerts', 'E-posta ve bildirimler'), can('mail.manage') || can('alerts.manage')], ['extensions', 'puzzle', t('Extensions', 'Eklentiler'), can('*')], ['settings', 'gear', t('Settings', 'Ayarlar'), true],
 ];

@@ -56,6 +56,7 @@ type Options struct {
 
 	Seen   func(Visit) // called after every request that went to an app; must be quick
 	Shield Shield      // may be nil
+	Log    Log         // may be nil
 
 	Company core.Company // signs visitors in where an app asks for that; nil = no app opens that way
 
@@ -213,6 +214,9 @@ func (p *Proxy) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v := p.visitor(r)
+	if p.o.Log != nil {
+		defer p.noted(w, r, v.addr, time.Now())
+	}
 	from := p.home(v.addr)
 	if !p.requests.enter(from) {
 		showPage(w, r, pageBusy())
@@ -223,6 +227,7 @@ func (p *Proxy) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	host := cleanHost(r.Host)
 	if p.https.on() && p.wantsCert(host) {
 		if p.http.on() && strings.HasPrefix(r.URL.Path, challengePath) {
+			w.silent = true
 			p.certs.issuer.answerHTTP(w, r)
 			return
 		}
@@ -244,6 +249,7 @@ func (p *Proxy) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		to = nil // Cloudflare may ask its visitors who they are; nobody gets around that by coming here directly
 	}
 	panel := p.isPanel(host)
+	w.silent = panel || host != "" && host == p.hookHost()
 	switch {
 	case p.o.Hooks != nil && host != "" && host == p.hookHost() && strings.HasPrefix(r.URL.Path, hooksPath):
 		p.o.Hooks.ServeHTTP(w, r)
@@ -284,6 +290,7 @@ func (p *Proxy) status(w *answer, r *http.Request) {
 // lead brings a visitor to an app, past everything that may keep him out. The shield comes first: it also has to see who
 // tries passwords at the door of the app.
 func (p *Proxy) lead(w *answer, r *http.Request, to *app) {
+	w.app = to.id
 	if p.o.Shield != nil && !p.ownCheck(r, to.id) {
 		c := p.caller(r, to.id)
 		if p.held(w, c) {

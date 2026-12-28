@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"time"
 )
 
 type tunneled struct{} // marks a request that came through a tunnel
@@ -80,7 +81,11 @@ func (p *Proxy) behindTunnel(find func(*table, *http.Request) *place) http.Handl
 			return
 		}
 		r = r.WithContext(context.WithValue(r.Context(), tunneled{}, true))
-		from := p.home(p.visitor(r).addr)
+		addr := p.visitor(r).addr
+		if p.o.Log != nil {
+			defer p.noted(w, r, addr, time.Now())
+		}
+		from := p.home(addr)
 		if !p.requests.enter(from) {
 			showPage(w, r, pageBusy())
 			return
