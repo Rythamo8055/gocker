@@ -76,11 +76,12 @@ func readRestart(s string) (restartPolicy, error) {
 
 // neighbor is the part of an inspect answer that tells how a container of somebody else runs.
 type neighbor struct {
-	ID     string `json:"Id"`
-	Name   string
-	Image  string // its ID
-	State  struct{ Running, Restarting bool }
-	Config struct {
+	ID      string `json:"Id"`
+	Name    string
+	Image   string // its ID
+	Created time.Time
+	State   struct{ Running, Restarting bool }
+	Config  struct {
 		Image, User, WorkingDir string
 		Entrypoint, Cmd, Env    []string
 		Labels                  labels
@@ -88,8 +89,9 @@ type neighbor struct {
 		StopTimeout             *int // seconds, -1 = without end
 	}
 	HostConfig struct {
-		AutoRemove    bool
-		RestartPolicy restartPolicy
+		AutoRemove       bool
+		RestartPolicy    restartPolicy
+		Memory, NanoCpus int64
 	}
 	NetworkSettings struct {
 		Ports    map[string][]portBinding
@@ -231,6 +233,7 @@ func (n neighbor) describe(img theirImage) core.Neighbor {
 		ID: n.ID, Name: n.name(), Image: n.Config.Image, ImageID: n.Image, Labels: n.Config.Labels, Service: n.Config.Labels[labelSwarmService],
 		Running: n.State.Running || n.State.Restarting, Restart: n.HostConfig.RestartPolicy.String(),
 		Env: envMap(n.Config.Env), OwnEnv: map[string]string{}, Networks: map[string]string{},
+		Line: slices.Concat(n.Config.Entrypoint, n.Config.Cmd), Created: n.Created, MemoryMB: int(n.HostConfig.Memory >> 20), CPUMilli: int(n.HostConfig.NanoCpus / 1e6),
 	}
 	if out.Labels == nil {
 		out.Labels = labels{}

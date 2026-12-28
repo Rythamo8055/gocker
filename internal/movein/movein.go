@@ -26,6 +26,7 @@ import (
 const (
 	Coolify = "coolify"
 	Dokploy = "dokploy"
+	Kamal   = "kamal" // it has no panel, so only a whole machine can be converted
 )
 
 // What an item becomes here.
@@ -60,6 +61,12 @@ type Item struct {
 
 	Notes   []core.Text // what is different here or still to do
 	Blocked core.Text   // why it cannot come along
+
+	First   bool // others look for it when they start, as they do for a database
+	Unnamed bool // no other app reaches it by Host
+
+	lead string                   // ID of the container that counts most, when that is known
+	mine func(core.Neighbor) bool // tells which containers belong to an app of Kamal
 
 	folder, root string // where the old panel keeps the files of a compose project, and what its relative paths begin at
 }

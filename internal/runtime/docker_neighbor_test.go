@@ -165,8 +165,8 @@ func picture(digests, entrypoint, cmd, env []string, l labels) theirImage {
 func TestNeighbors(t *testing.T) {
 	s, d := newStreet(t)
 	s.pictures["sha256:pg"] = picture(nil, []string{"entry.sh"}, []string{"postgres"}, []string{"PATH=/bin", "PGDATA=/data", "LANG=C"}, nil)
-	db := s.moveIn("db", true, `{"Image":"sha256:pg","Config":{"Image":"postgres:17","Entrypoint":["entry.sh"],"Cmd":["postgres","-c","x=1"],"Env":["PATH=/bin","PGDATA=/other","LANG=C","POSTGRES_PASSWORD=a=b"],"Labels":{"coolify.managed":"true"},"ExposedPorts":{"5432/tcp":{},"8008/tcp":{}}},
-		"HostConfig":{"RestartPolicy":{"Name":"on-failure","MaximumRetryCount":3}},
+	db := s.moveIn("db", true, `{"Image":"sha256:pg","Created":"2026-01-02T03:04:05.678Z","Config":{"Image":"postgres:17","Entrypoint":["entry.sh"],"Cmd":["postgres","-c","x=1"],"Env":["PATH=/bin","PGDATA=/other","LANG=C","POSTGRES_PASSWORD=a=b"],"Labels":{"coolify.managed":"true"},"ExposedPorts":{"5432/tcp":{},"8008/tcp":{}}},
+		"HostConfig":{"RestartPolicy":{"Name":"on-failure","MaximumRetryCount":3},"Memory":209715200,"NanoCpus":1500000000},
 		"NetworkSettings":{"Ports":{"5432/tcp":[{"HostIp":"0.0.0.0","HostPort":"5433"},{"HostIp":"::","HostPort":"5433"}],"9/udp":null},"Networks":{"coolify":{"IPAddress":"10.0.1.2"},"six":{"GlobalIPv6Address":"fd00::2"}}},
 		"Mounts":[{"Type":"volume","Name":"pg","Source":"/var/lib/docker/volumes/pg/_data","Destination":"/data","RW":true},{"Type":"tmpfs","Destination":"/tmp"},{"Type":"bind","Source":"/srv/conf","Destination":"/conf","RW":false}]}`)
 	s.moveIn("app", false, `{"Image":"sha256:pg","Config":{"Image":"app:latest@sha256:`+strings.Repeat("a", 64)+`","Entrypoint":["sh"],"Cmd":["-c","run"],"Labels":{"com.docker.swarm.service.name":"app-svc"}}}`)
@@ -198,6 +198,9 @@ func TestNeighbors(t *testing.T) {
 	}
 	if !maps.Equal(n.OwnEnv, map[string]string{"PGDATA": "/other", "POSTGRES_PASSWORD": "a=b"}) || len(n.Env) != 4 || !slices.Equal(n.Command, []string{"postgres", "-c", "x=1"}) {
 		t.Errorf("own %v, all %v, command %q", n.OwnEnv, n.Env, n.Command)
+	}
+	if !slices.Equal(n.Line, []string{"entry.sh", "postgres", "-c", "x=1"}) || n.Created.Unix() != 1767323045 || n.MemoryMB != 200 || n.CPUMilli != 1500 || !same.Created.IsZero() || same.MemoryMB != 0 {
+		t.Errorf("line %q, made %v, limits %d and %d", n.Line, n.Created, n.MemoryMB, n.CPUMilli)
 	}
 	if want := []core.NeighborMount{{Kind: core.MountBind, Source: "/srv/conf", Path: "/conf", ReadOnly: true}, {Kind: core.MountVolume, Name: "pg", Source: "/var/lib/docker/volumes/pg/_data", Path: "/data"}}; !slices.Equal(n.Mounts, want) {
 		t.Errorf("mounts %+v", n.Mounts)

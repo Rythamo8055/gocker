@@ -12,7 +12,7 @@ const OVER = { preparing: ['ready', 'live', 'failed', 'left'], switching: ['live
 
 export default async function takeover({ signal, refresh }) {
   const { found, state } = await get('/takeover', { signal });
-  const top = head(t('Convert this server', 'Bu sunucuyu dönüştür'), t('Everything another panel runs on this machine moves into Gocker in one go.', 'Bu makinede başka bir panelin çalıştırdığı her şey tek seferde Gocker’a geçer.'), null, ['#/apps', t('Apps', 'Uygulamalar')]);
+  const top = head(t('Convert this server', 'Bu sunucuyu dönüştür'), t('Everything another tool runs on this machine moves into Gocker in one go.', 'Bu makinede başka bir aracın çalıştırdığı her şey tek seferde Gocker’a geçer.'), null, ['#/apps', t('Apps', 'Uygulamalar')]);
   const body = h('div', { class: 'stack-l' }), said = h('div', { class: 'sr', role: 'status', 'aria-live': 'polite' }); // stays in place: only a change inside it is read out
   let from = { panel: '' }; // the address and key stay in this page and are gone with it
 
@@ -20,24 +20,24 @@ export default async function takeover({ signal, refresh }) {
   const turn = (...c) => { fill(body, c); scrollTo(0, 0); top.querySelector('h1').focus({ preventScroll: true }); };
 
   function begin() {
-    if (!found.length) return fill(body, card(null, empty(t('No other panel was found here', 'Burada başka bir panel bulunamadı'), t('This works when Coolify or Dokploy runs on the same machine as Gocker. Apps on another machine can be brought over one by one.', 'Bu, Coolify ya da Dokploy Gocker ile aynı makinede çalışıyorsa olur. Başka bir makinedeki uygulamaları tek tek getirebilirsiniz.'), btn(t('Move in from another panel', 'Başka bir panelden taşın'), null, { href: '#/apps/movein' }))));
+    if (!found.length) return fill(body, card(null, empty(t('Nothing to convert was found here', 'Burada dönüştürülecek bir şey bulunamadı'), t('This works when Coolify, Dokploy or apps deployed with Kamal run on the same machine as Gocker. Apps of Coolify and Dokploy on another machine can be brought over one by one.', 'Bu, Coolify, Dokploy ya da Kamal ile yayınlanan uygulamalar Gocker ile aynı makinede çalışıyorsa olur. Başka bir makinedeki Coolify ve Dokploy uygulamalarını tek tek getirebilirsiniz.'), btn(t('Move in from another panel', 'Başka bir panelden taşın'), null, { href: '#/apps/movein' }))));
     const what = h('div', { class: 'stack' });
     const about = (panel) => {
       const f = found.find((x) => x.panel === panel), name = panelName(panel);
       from = { panel };
       fill(what, h('h2', null, t('{0} runs on this machine', 'Bu makinede {0} çalışıyor', [name, f.version].filter(Boolean).join(' '))), f.problem && note('warn', tx(f.problem)),
         h('ul', { class: 'list' }, [
-          ['key', t('Gocker makes itself a key in {0}, reads your apps there and sets them up here.', 'Gocker {0} içinde kendine bir anahtar oluşturur, oradaki uygulamalarınızı okur ve burada kurar.', name)],
+          panel === 'kamal' ? ['search', t('Gocker reads the apps from the containers on this machine and sets them up here. It needs neither your deploy.yml nor a key.', 'Gocker uygulamaları bu makinedeki konteynerlerden okur ve burada kurar. deploy.yml dosyanız da bir anahtar da gerekmez.')] : ['key', t('Gocker makes itself a key in {0}, reads your apps there and sets them up here.', 'Gocker {0} içinde kendine bir anahtar oluşturur, oradaki uygulamalarınızı okur ve burada kurar.', name)],
           ['copy', t('Then your sites are away for a few minutes while their data is copied.', 'Sonra verileri kopyalanırken siteleriniz birkaç dakika kapalı kalır.')],
           ['database', t('Databases come with their data. What a container keeps outside its storage does not come along.', 'Veritabanları verileriyle gelir. Bir konteynerin depolama alanı dışında tuttukları gelmez.')],
           ['globe', t('After that they run here, with the same addresses and passwords.', 'Ardından aynı adresler ve parolalarla burada çalışırlar.')],
-          ['shield', t('Nothing old is deleted: {0} and its apps are only switched off.', 'Eski hiçbir şey silinmez: {0} ve uygulamaları yalnızca kapatılır.', name)],
+          ['shield', panel === 'kamal' ? t('Nothing old is deleted: the old containers are only switched off.', 'Eski hiçbir şey silinmez: eski konteynerler yalnızca kapatılır.') : t('Nothing old is deleted: {0} and its apps are only switched off.', 'Eski hiçbir şey silinmez: {0} ve uygulamaları yalnızca kapatılır.', name)],
           ['undo', t('One click brings everything back.', 'Tek tıkla her şey geri gelir.')],
         ].map(([i, text]) => h('li', { style: 'padding-inline:0' }, icon(i), h('span', { class: 'grow' }, text)))));
       ask.hidden = !!f.problem;
     };
     const first = (found.find((f) => !f.problem) || found[0]).panel;
-    const box = form({ label: t('Show my apps', 'Uygulamalarımı göster'), onsubmit: look }, found.length > 1 && choices('panel', t('Which panel?', 'Hangi panel?'), found.map((f) => ({ value: f.panel, icon: f.panel === 'coolify' ? 'cloud' : 'box', title: panelName(f.panel), text: f.version })), first, about), what), ask = box.lastChild; // the row with the button
+    const box = form({ label: t('Show my apps', 'Uygulamalarımı göster'), onsubmit: look }, found.length > 1 && choices('panel', t('Which one?', 'Hangisi?'), found.map((f) => ({ value: f.panel, icon: { coolify: 'cloud', kamal: 'rocket' }[f.panel] || 'box', title: panelName(f.panel), text: f.version })), first, about), what), ask = box.lastChild; // the row with the button
     box.append(wait);
     about(first);
     fill(body, card(null, box));
@@ -51,7 +51,10 @@ export default async function takeover({ signal, refresh }) {
     tell(wait.textContent);
     try { await work(); } catch (e) { tell(''); if (e.code !== 'needs_key' || from.key) throw e; key(e.message); } finally { wait.hidden = true; }
   }
-  const look = () => reading(async () => pick(await post('/takeover/look', from, { signal })));
+  const look = () => reading(async () => {
+    const r = await post('/takeover/look', from, { signal });
+    pick(r, r.items.some((i) => i.codeAway) ? (await get('/repos', { signal })).items.filter((x) => x.level !== 'view' && x.ready) : []);
+  });
 
   const toStart = () => h('div', null, btn(t('Back', 'Geri'), begin, { kind: 'quiet s', icon: 'back' }));
   function key(why) {
@@ -63,7 +66,7 @@ export default async function takeover({ signal, refresh }) {
     field('url', t('Address of that panel', 'O panelin adresi'), { value: from.url, mono: true, inputmode: 'url', placeholder: from.panel === 'coolify' ? 'http://127.0.0.1:8000' : 'http://127.0.0.1:3000', help: t('Only when Gocker does not find it by itself.', 'Yalnızca Gocker onu kendiliğinden bulamazsa.') }), wait)));
   }
 
-  function pick({ items, notes: about, space, problem }) {
+  function pick({ items, notes: about, space, problem }, repos) {
     const name = panelName(from.panel);
     if (!items.length) return turn(toStart(), card(null, empty(t('Nothing there', 'Orada bir şey yok'), t('There are no apps in {0}.', '{0} içinde hiç uygulama yok.', name))));
     const places = new Map(), rows = new Map();
@@ -84,6 +87,16 @@ export default async function takeover({ signal, refresh }) {
           i.blocked && h('p', { class: 'small', style: 'margin:.3rem 0 0' }, status('warn', t('Stays there', 'Orada kalır')), ' ', tx(i.blocked)), notes(i.notes)),
         r.trust && h('div', { class: 'stack-xs', style: 'margin-top:.4rem' }, h('label', { class: 'check' }, r.trust, h('span', null, t('{0} may use the machine itself', '{0} makinenin kendisini kullanabilir', i.name), h('span', { class: 'help' }, i.reaches.map(tx).join(' ')))), r.stays)));
     };
+    // The code of these apps is not known here, so somebody can say where their next versions are built from.
+    const code = new Map();
+    const codeOf = (place, list) => {
+      if (!list.some((i) => i.codeAway)) return null;
+      const box = (...c) => h('div', { class: 'stack-xs', style: 'padding:.9rem 1.25rem 1.25rem' }, c);
+      if (!repos.length) return box(h('p', { class: 'small muted' }, around(t('Shall Gocker build the next versions from your code? Connect the repository under {0} before you start, then you can choose it here.', 'Sonraki sürümleri Gocker kodunuzdan mı hazırlasın? Başlamadan önce depoyu {0} bölümünde bağlayın, sonra burada seçebilirsiniz.'), h('a', { href: '#/repos' }, t('Code', 'Kodlar')))));
+      const f = field('code' + code.size, t('New versions come from', 'Yeni sürümler nereden gelsin'), { options: [['', t('Images, as until now', 'Şimdiye kadar olduğu gibi imajlardan')], ...repos.map((r) => [r.id, r.fullName])], help: t('With a repository Gocker builds each next version from its Dockerfile. The version that runs now comes along as it is. This cannot be changed later.', 'Bir depo seçerseniz Gocker sonraki sürümleri oradaki Dockerfile ile hazırlar. Şu an çalışan sürüm olduğu gibi gelir. Bu sonradan değiştirilemez.') });
+      code.set(place, f.querySelector('select'));
+      return box(h('div', { style: 'max-width:420px' }, f));
+    };
     const label = h('span'), go = btn(label, () => start(), { kind: 'primary', icon: 'flow' }), room = h('div', { role: 'status' }), lost = h('div', { role: 'status' });
     const tight = (n) => space.free > 0 && n + 2 ** 30 > space.free; // free is 0 when nobody knows; the server keeps the same reserve
     const stop = !!problem && !tight(space.needed); // too little room is no reason to stop: leaving an app out helps
@@ -100,7 +113,8 @@ export default async function takeover({ signal, refresh }) {
       label.textContent = t(n === 1 ? 'Convert 1 app' : 'Convert {0} apps', '{0} uygulamayı dönüştür', n);
     }
     const start = () => reading(async () => {
-      const list = [...rows].filter(([, r]) => comes(r)).map(([i, r]) => ({ id: i.id, trust: !!r.trust, repoId: '' }));
+      const repoOf = (i) => (i.codeAway && code.get([i.project, i.environment].filter(Boolean).join(' / '))?.value) || '';
+      const list = [...rows].filter(([, r]) => comes(r)).map(([i, r]) => ({ id: i.id, trust: !!r.trust, repoId: repoOf(i) }));
       const s = await post('/takeover/start', { ...from, items: list }, { signal });
       from = { panel: from.panel };
       turn();
@@ -110,7 +124,7 @@ export default async function takeover({ signal, refresh }) {
     turn(toStart(), stop && note('bad', tx(problem)), about.map((n) => note('warn', tx(n))),
       h('div', { class: 'between' }, h('p', { class: 'muted' }, t('What has a tick comes along. Apps that are stopped there have none at first.', 'İşaretli olanlar gelir. Orada durmuş olan uygulamalar başta işaretsizdir.')),
         h('div', { class: 'row' }, btn(t('All', 'Hepsi'), () => all(true), { kind: 's quiet' }), btn(t('None', 'Hiçbiri'), () => all(false), { kind: 's quiet' }))),
-      [...places].map(([place, list]) => h('section', { class: 'card flush' }, place && h('h2', null, place), h('div', { class: 'list' }, list.map(row)))),
+      [...places].map(([place, list]) => h('section', { class: 'card flush' }, place && h('h2', null, place), h('div', { class: 'list' }, list.map(row)), codeOf(place, list))),
       h('div', { class: 'stack' }, room, lost, h('p', { class: 'muted' }, t('Gocker asks for your password and starts. Your sites stay up until everything is prepared.', 'Gocker parolanızı sorar ve başlar. Her şey hazırlanana kadar siteleriniz açık kalır.')), h('div', { class: 'row' }, go), wait));
     tell(t('{0} apps found', '{0} uygulama bulundu', items.length));
     count();
@@ -171,7 +185,7 @@ export default async function takeover({ signal, refresh }) {
     copying: ['busy', t('Copying its data', 'Verileri kopyalanıyor')], starting: ['busy', t('Starting', 'Başlatılıyor')], live: ['ok', t('Runs here', 'Burada çalışıyor')], failed: ['bad', t('Did not work', 'Olmadı')],
     left: ['', t('Stays in {0}', '{0} içinde kalıyor', name)], returned: ['', t('Back in {0}', 'Yeniden {0} içinde', name)],
   }[i.status] || ['', i.status]));
-  const address = (d, checked) => h('li', { class: 'row small', style: 'gap:.2rem .7rem' }, h('a', { class: 'break', href: d.host.startsWith('*') ? undefined : (d.https ? 'https://' : 'http://') + d.host, target: '_blank', rel: 'noopener' }, d.host),
+  const address = (d, checked) => h('li', { class: 'row small', style: 'gap:.2rem .7rem' }, h('a', { class: 'break', href: d.host.startsWith('*') ? undefined : (d.https ? 'https://' : 'http://') + d.host + (d.path || ''), target: '_blank', rel: 'noopener' }, d.host + (d.path || '')),
     checked && d.ok !== null && (d.ok ? status('ok', t('Works', 'Çalışıyor')) : status('bad', t('Does not answer', 'Yanıt vermiyor'))));
   const list = (s) => h('ul', { class: 'card flush list' }, s.items.map((i) => h('li', { style: 'align-items:flex-start' }, icon(kinds[i.kind]?.[0] || 'rocket'), h('div', { class: 'grow stack-xs' },
     h('div', { class: 'row', style: 'gap:.5rem' }, i.appId && i.status !== 'returned' ? h('a', { class: 'break', href: '#/apps/' + i.appId }, h('strong', null, i.name)) : h('strong', { class: 'break' }, i.name), i.project && h('span', { class: 'small muted break' }, i.project)),
@@ -185,6 +199,13 @@ export default async function takeover({ signal, refresh }) {
   }
   const bar = (n, of, label) => h('div', { class: 'meter ok', role: 'progressbar', 'aria-label': label, 'aria-valuenow': n, 'aria-valuemin': 0, 'aria-valuemax': of }, h('i', { style: `width:${of ? n / of * 100 : 0}%` }));
   const backButton = (s) => btn(t('Bring everything back', 'Her şeyi geri getir'), () => back(s), { icon: 'undo' });
+  // Kamal built the versions on the computer of a person, so here they learn how the next one comes.
+  const next = () => card(t('How new versions come', 'Yeni sürümler nasıl gelir'), h('div', { class: 'stack' },
+    note('warn', t('Do not run “kamal deploy” for this server any more. It would start the old web server and the old containers again.', 'Bu sunucu için artık “kamal deploy” çalıştırmayın. Eski web sunucusunu ve eski konteynerleri yeniden başlatır.')),
+    h('ul', { class: 'list' }, [
+      ['branch', t('From a repository: apps for which you chose one are built from it, and new code goes online by itself or with “gocker deploy”.', 'Bir depodan: depo seçtiğiniz uygulamalar oradan hazırlanır; yeni kod kendiliğinden ya da “gocker deploy” ile yayına girer.')],
+      ['box', t('From an image: push the new image, write its name into the settings of the app and publish. A private registry needs its sign-in under Settings first.', 'Bir imajdan: yeni imajı gönderin, adını uygulamanın ayarlarına yazın ve yayınlayın. Özel bir imaj deposu için önce Ayarlar bölümüne giriş bilgisini ekleyin.')],
+    ].map(([i, text]) => h('li', { style: 'padding-inline:0' }, icon(i), h('span', { class: 'grow' }, text))))));
   const toApps = (first) => btn(t('To the apps', 'Uygulamalara git'), null, { href: '#/apps', kind: first ? 'primary' : '' });
 
   function view(s) {
@@ -209,16 +230,17 @@ export default async function takeover({ signal, refresh }) {
       tell(ill ? `${title}. ${t('Please look at the marked ones.', 'Lütfen işaretli olanlara bakın.')}` : title);
       return [note(ill ? 'warn' : 'ok', h('strong', null, title), ill && h('p', null, t('Please look at the marked ones.', 'Lütfen işaretli olanlara bakın.')), since), problem, list(s),
         card(t('Is all well?', 'Her şey yolunda mı?'), h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Open your sites and look around. Until you say that all is well, one click brings everything back.', 'Sitelerinizi açıp bir göz atın. Her şey yolunda diyene kadar tek tıkla her şey geri gelir.')),
-          h('div', { class: 'row' }, btn(t('All is well', 'Her şey yolunda'), () => finish(s), { kind: 'primary', icon: 'check' }), backButton(s))))];
+          h('div', { class: 'row' }, btn(t('All is well', 'Her şey yolunda'), () => finish(s), { kind: 'primary', icon: 'check' }), backButton(s)))), s.panel === 'kamal' && next()];
     }
     if (s.phase === 'done') {
       const there = s.items.filter((i) => ['left', 'failed'].includes(i.status)).map((i) => i.name);
       tell(t('This server runs on Gocker now', 'Bu sunucu artık Gocker ile çalışıyor'));
       return [note('ok', h('strong', null, t('This server runs on Gocker now', 'Bu sunucu artık Gocker ile çalışıyor')), since),
-        s.commands.length > 0 && card(t('Remove what is left of {0}', '{0} panelinden kalanları kaldırın', name), h('div', { class: 'stack' },
-          note('warn', t('These commands delete {0} and all its data for good. Wait a few days, until you are sure that nothing is missing, and make a backup first.', 'Bu komutlar {0} panelini ve bütün verilerini kalıcı olarak siler. Hiçbir şeyin eksik olmadığından emin olana kadar birkaç gün bekleyin ve önce yedek alın.', name)),
+        s.panel === 'kamal' && next(),
+        s.commands.length > 0 && card(s.panel === 'kamal' ? t('Remove what is left of Kamal', 'Kamal’dan kalanları kaldırın') : t('Remove what is left of {0}', '{0} panelinden kalanları kaldırın', name), h('div', { class: 'stack' },
+          note('warn', s.panel === 'kamal' ? t('These commands delete the old containers and their data for good. Wait a few days, until you are sure that nothing is missing, and make a backup first. Folders in the home folder of the user Kamal signs in as stay: .kamal and those of the databases.', 'Bu komutlar eski konteynerleri ve verilerini kalıcı olarak siler. Hiçbir şeyin eksik olmadığından emin olana kadar birkaç gün bekleyin ve önce yedek alın. Kamal’ın bağlandığı kullanıcının ev klasöründeki klasörler kalır: .kamal ve veritabanlarınınkiler.') : t('These commands delete {0} and all its data for good. Wait a few days, until you are sure that nothing is missing, and make a backup first.', 'Bu komutlar {0} panelini ve bütün verilerini kalıcı olarak siler. Hiçbir şeyin eksik olmadığından emin olana kadar birkaç gün bekleyin ve önce yedek alın.', name)),
           there.length > 0 && note('warn', t('These apps did not come along and are lost with {0}: {1}.', 'Şu uygulamalar gelmedi ve {0} ile birlikte kaybolur: {1}.', name, there.join(', '))),
-          s.keep.length > 0 && note('warn', t('Leave the folder {0} where it is. Something here still uses this part of it, or it was not copied: {1}.', '{0} klasörünü yerinde bırakın. Şu bölümünü buradaki bir uygulama hâlâ kullanıyor ya da o kopyalanmadı: {1}.', s.panel === 'coolify' ? '/data/coolify' : '/etc/dokploy', s.keep.join(', '))),
+          s.keep.length > 0 && s.panel !== 'kamal' && note('warn', t('Leave the folder {0} where it is. Something here still uses this part of it, or it was not copied: {1}.', '{0} klasörünü yerinde bırakın. Şu bölümünü buradaki bir uygulama hâlâ kullanıyor ya da o kopyalanmadı: {1}.', s.panel === 'coolify' ? '/data/coolify' : '/etc/dokploy', s.keep.join(', '))),
           h('p', { class: 'muted' }, can('*') ? around(t('Run them one after another on this machine, for example in the {0}.', 'Bunları bu makinede sırayla çalıştırın, örneğin şurada: {0}.'), h('a', { href: '#/terminal' }, t('Terminal', 'Terminal'))) : t('Run them one after another on this machine.', 'Bunları bu makinede sırayla çalıştırın.')),
           s.commands.map((c) => command(c.command, tx(c.title))))),
         h('div', { class: 'row' }, toApps(true))];
@@ -231,7 +253,7 @@ export default async function takeover({ signal, refresh }) {
   }
 
   async function finish(s) {
-    if (!await confirm(t('Is all well?', 'Her şey yolunda mı?'), t('After this there is no button any more that brings everything back. Nothing of {0} is deleted yet.', 'Bundan sonra her şeyi geri getiren bir düğme kalmaz. {0} panelinden henüz hiçbir şey silinmez.', panelName(s.panel)), t('All is well', 'Her şey yolunda'))) return;
+    if (!await confirm(t('Is all well?', 'Her şey yolunda mı?'), s.panel === 'kamal' ? t('After this there is no button any more that brings everything back. Nothing old is deleted yet.', 'Bundan sonra her şeyi geri getiren bir düğme kalmaz. Eski hiçbir şey henüz silinmez.') : t('After this there is no button any more that brings everything back. Nothing of {0} is deleted yet.', 'Bundan sonra her şeyi geri getiren bir düğme kalmaz. {0} panelinden henüz hiçbir şey silinmez.', panelName(s.panel)), t('All is well', 'Her şey yolunda'))) return;
     show(await post('/takeover/done'));
   }
   async function forget(name) {

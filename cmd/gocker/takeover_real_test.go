@@ -364,7 +364,7 @@ func (o *oldPanel) asBefore(when string, before map[string]string) {
 
 // front is the web server of the old panel.
 func (o *oldPanel) front() string {
-	return map[string]string{"coolify": "coolify-proxy", "dokploy": "dokploy-traefik"}[o.which]
+	return map[string]string{"coolify": "coolify-proxy", "dokploy": "dokploy-traefik", "kamal": "kamal-proxy"}[o.which]
 }
 
 // atRest makes sure that nothing of the old apps and their web server runs or could start by itself.
@@ -435,13 +435,15 @@ func (o *oldPanel) prints(folders []string) map[string]string {
 }
 
 // makeCertificate stands in for the certificate that the web server of the old panel would have for a real name.
-func (o *oldPanel) makeCertificate() {
+func (o *oldPanel) makeCertificate() { o.Helper(); o.makeCertificateFor(safeName) }
+
+func (o *oldPanel) makeCertificateFor(name string) {
 	o.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		o.Fatal(err)
 	}
-	like := &x509.Certificate{SerialNumber: big.NewInt(7), Subject: pkix.Name{CommonName: safeName}, DNSNames: []string{safeName}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(60 * 24 * time.Hour)}
+	like := &x509.Certificate{SerialNumber: big.NewInt(7), Subject: pkix.Name{CommonName: name}, DNSNames: []string{name}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(60 * 24 * time.Hour)}
 	raw, err := x509.CreateCertificate(rand.Reader, like, like, &key.PublicKey, key)
 	if err != nil {
 		o.Fatal(err)
@@ -450,7 +452,7 @@ func (o *oldPanel) makeCertificate() {
 	if err != nil {
 		o.Fatal(err)
 	}
-	o.rawCert, o.cert = raw, m{"domain": m{"main": safeName}, "Store": "default",
+	o.rawCert, o.cert = raw, m{"domain": m{"main": name}, "Store": "default",
 		"certificate": pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: raw}), "key": pem.EncodeToMemory(&pem.Block{Type: "EC PRIVATE KEY", Bytes: der})}
 }
 
@@ -672,7 +674,7 @@ func watch(t *testing.T) (stop func()) {
 // Actions → Real apps → Run workflow, with "takeover".
 func TestRealTakeover(t *testing.T) {
 	which := os.Getenv("GOCKER_TAKEOVER_TEST")
-	if which == "" {
+	if which == "" || which == "kamal" { // that one is in takeover_kamal_test.go
 		t.Skip("set GOCKER_TAKEOVER_TEST to coolify or dokploy, and GOCKER_TAKEOVER_URL, GOCKER_TAKEOVER_KEY and GOCKER_TAKEOVER_PROGRAM, for a fresh panel on this machine")
 	}
 	o := &oldPanel{T: t, which: which, at: os.Getenv("GOCKER_TAKEOVER_URL"), hosts: map[string]string{}}

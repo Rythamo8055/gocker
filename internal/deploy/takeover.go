@@ -14,7 +14,7 @@ import (
 	"github.com/boracomet/gocker/internal/movein"
 )
 
-// A machine on which Coolify or Dokploy runs becomes one of ours in one go. First everything is made ready while the old
+// A machine on which Coolify, Dokploy or Kamal runs becomes one of ours in one go. First everything is made ready while the old
 // apps go on. Then comes the switch: the old apps stop, their data is copied, the new ones start, and visitors come to us.
 // Nothing of the old panel is changed or deleted, so all of it can be started again. What was done is written down before
 // it is done, because Gocker or the machine may stop in the middle.
@@ -156,13 +156,18 @@ type takeItem struct {
 	Main       string            `json:"main"`
 	Adopt      map[string]string `json:"adopt"`
 	Built      bool              `json:"built"`
+	First      bool              `json:"first"`
 	Copies     []movein.Copy     `json:"copies"`
 	Copied     bool              `json:"copied"`
 	Held       movein.Held       `json:"held"` // what of the old panel the app still needs
 }
 
+// early tells whether others need it when they start.
+func (i *takeItem) early() bool { return i.First || i.Kind == movein.KindDatabase }
+
 type takeDomain struct {
 	Host  string `json:"host"`
+	Path  string `json:"path"` // when only this part of the name leads here
 	HTTPS bool   `json:"https"`
 	OK    *bool  `json:"ok"`
 }

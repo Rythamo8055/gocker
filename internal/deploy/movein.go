@@ -213,11 +213,15 @@ func (s *Service) makeAll(ctx context.Context, p *core.Principal, panel string, 
 	// Now that every app has a name here, their variables can lead to each other again.
 	names := map[string]string{}
 	for _, a := range here {
-		if a.app.ID == "" || a.Host == "" {
+		if a.app.ID == "" || a.Host == "" || a.Unnamed {
 			continue
 		}
 		if a.app.Driver != core.DriverCompose {
 			names[a.Host] = a.app.Slug
+			if a.First && a.app.Slug != a.Host {
+				a.note(core.Tf("The name “%s” is not free here, so other apps reach it as “%s”. Variables are changed. Where the old name stands in the code of an app, change it there.",
+					"“%s” adı burada boş değil, bu yüzden diğer uygulamalar ona “%s” adıyla ulaşır. Değişkenler düzeltildi. Eski ad bir uygulamanın kodunda yazıyorsa onu orada değiştirin.", a.Host, a.app.Slug))
+			}
 		} else if o, err := compose.Peek([]byte(a.Compose.Text)); err == nil {
 			for _, part := range o.Services { // this is how Coolify calls them
 				names[part.Name+"-"+a.Host] = core.InsideName(a.app.ID, part.Name)
@@ -230,7 +234,7 @@ func (s *Service) makeAll(ctx context.Context, p *core.Principal, panel string, 
 		slog.Error("the apps that came earlier are not known", "err", err)
 	}
 	for _, i := range items {
-		if i.Host == "" || slices.ContainsFunc(here, func(a *arrival) bool { return a.ID == i.ID && a.app.ID != "" }) {
+		if i.Host == "" || i.Unnamed || slices.ContainsFunc(here, func(a *arrival) bool { return a.ID == i.ID && a.app.ID != "" }) {
 			continue
 		}
 		if app := earlier[folded(i.Project)+"/"+folded(i.Name)]; app.ID != "" && i.Kind != movein.KindCompose && app.Driver != core.DriverCompose {
@@ -239,6 +243,14 @@ func (s *Service) makeAll(ctx context.Context, p *core.Principal, panel string, 
 		}
 		left[i.Host] = i.Name
 	}
+	// A path hangs on a name, so all the names come before it.
+	defer func() {
+		for _, a := range here {
+			if a.app.ID != "" {
+				s.bringPaths(ctx, p, a)
+			}
+		}
+	}()
 	for _, a := range here {
 		if a.app.ID == "" {
 			continue
@@ -298,6 +310,9 @@ func (s *Service) moveOne(ctx context.Context, p *core.Principal, a *arrival, re
 	}
 	if a.take && a.Source == core.SourceTemplate { // the data only fits the version that wrote it
 		d.app.Image, d.app.RunCmd = cmp.Or(a.Image, d.app.Image), cmp.Or(a.App.RunCmd, d.app.RunCmd)
+	}
+	if a.take && a.Kind == movein.KindDatabase { // it has as much to hold as before
+		d.app.MemoryMB = b.MemoryMB
 	}
 	if a.take { // before it is there, so that no app can be left behind that nobody knows of
 		if err := s.note(func(st *takeState) {
@@ -406,7 +421,11 @@ func (s *Service) rewire(ctx context.Context, a *arrival, names, left map[string
 	changed := false
 	for n := range env {
 		for from, to := range names {
-			if v := swapHost(env[n].Value, from, to); v != env[n].Value {
+			v := swapHost(env[n].Value, from, to)
+			if v == from && strings.Contains(strings.ToUpper(env[n].Key), "HOST") { // short, but no doubt what it is
+				v = to
+			}
+			if v != env[n].Value {
 				env[n].Value, changed = v, true
 			}
 		}
@@ -499,6 +518,9 @@ func swapHost(value, from, to string) string {
 func (s *Service) bringNames(ctx context.Context, p *core.Principal, a *arrival) {
 	o, _ := compose.Peek([]byte(a.Compose.Text))
 	for _, d := range a.Domains {
+		if d.Path != "" {
+			continue // bringPaths does
+		}
 		want := core.Domain{Host: d.Host, HTTPS: d.HTTPS}
 		if a.app.Driver == core.DriverCompose {
 			if want.Service, want.Port = d.Service, cmp.Or(d.Port, portOf(o, d.Service)); want.Service == a.app.Compose.Service || want.Port == 0 {
@@ -514,6 +536,33 @@ func (s *Service) bringNames(ctx context.Context, p *core.Principal, a *arrival)
 			continue
 		}
 		a.out.Domains = append(a.out.Domains, d.Host)
+	}
+}
+
+// bringPaths gives the app the parts of names that led to it. When no app has the name itself, all of it leads here.
+func (s *Service) bringPaths(ctx context.Context, p *core.Principal, a *arrival) {
+	for _, d := range a.Domains {
+		if d.Path == "" {
+			continue
+		}
+		want := core.Domain{Host: d.Host, Path: d.Path, Strip: d.Strip}
+		_, err := s.addPath(ctx, p, a.app, want)
+		if e := (*core.Error)(nil); errors.As(err, &e) && e.Code == "path_without_name" {
+			if _, err = s.attach(ctx, p, a.app, core.Domain{Host: d.Host, HTTPS: d.HTTPS}, false); err == nil {
+				a.note(core.Tf("Only %s led here, and nothing else had the name %s. Now all of the name leads to this app.",
+					"Buraya yalnızca %s geliyordu ve %s adının geri kalanı kimsenin değildi. Artık adın tamamı bu uygulamaya geliyor.", d.Host+d.Path, d.Host))
+				_, err = s.addPath(ctx, p, a.app, want)
+			}
+		}
+		if err != nil {
+			t := core.Tf("The name %s could not be added.", "%s adı eklenemedi.", d.Host+d.Path)
+			if e := (*core.Error)(nil); errors.As(err, &e) {
+				t = core.Join(" ", t, e.Message)
+			}
+			a.note(t)
+			continue
+		}
+		a.out.Domains = append(a.out.Domains, d.Host+d.Path)
 	}
 }
 

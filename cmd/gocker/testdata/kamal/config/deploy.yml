@@ -1,0 +1,42 @@
+service: shop
+image: maker/shop
+servers:
+  web:
+    hosts: [127.0.0.1]
+  job:
+    hosts: [127.0.0.1]
+    cmd: python -u app.py worker
+  cron:
+    hosts: [127.0.0.1]
+    cmd: sh -c "(env && echo '* * * * * date > /app/storage/cron') | crontab - && crond -f"
+proxy:
+  hosts: [shop.example.test, www.shop.example.test]
+  app_port: 3000
+  healthcheck: {path: /up, interval: 2}
+registry: {server: "127.0.0.1:5000", username: x, password: [KAMAL_REGISTRY_PASSWORD]}
+builder: {arch: amd64, driver: docker}
+ssh: {user: root}
+asset_path: /app/public
+volumes: ["shop_storage:/app/storage"]
+env:
+  clear: {GREETING: "hello there", SITE: "the shop"}
+  secret: [DATABASE_URL, REDIS_URL]
+accessories:
+  db:
+    image: postgres:17-alpine
+    host: 127.0.0.1
+    port: "127.0.0.1:5432:5432"
+    env:
+      clear: {POSTGRES_USER: shop, POSTGRES_DB: goods}
+      secret: [POSTGRES_PASSWORD]
+    files: ["setup.sql:/docker-entrypoint-initdb.d/setup.sql"]
+    directories: ["data:/var/lib/postgresql/data"]
+  redis:
+    image: redis:7-alpine
+    host: 127.0.0.1
+    cmd: redis-server --requirepass only-for-this-test-7 --appendonly yes
+    volumes: ["shop_redis:/data"]
+  pages:
+    image: nginx:alpine
+    host: 127.0.0.1
+    volumes: ["shop_pages:/usr/share/nginx/html"]
