@@ -22,6 +22,8 @@ export default async function access({ params, signal, refresh }) {
     const a = await get('/access', { signal });
     const trouble = a.problem?.en && note('warn', tx(a.problem));
     const extra = h('div', { class: 'form' }), all = can('*'); // the server lets others change only the networks
+    let timer;
+    signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
     const lines = (s) => s.split(/[\s,]+/).filter(Boolean);
     // The name leads here with an A record, or through the permanent tunnel of the connected Cloudflare account.
     const way = () => {
@@ -32,7 +34,9 @@ export default async function access({ params, signal, refresh }) {
       input.disabled = !all;
       input.addEventListener('change', show);
       show();
-      const now = a.via && (tx(a.tunnel.problem) ? status('bad', tx(a.tunnel.problem)) : a.tunnel.open ? status('ok', t('Tunnel open', 'Tünel açık')) : status('busy', t('Tunnel connecting', 'Tünel bağlanıyor')));
+      const now = a.via && h('div', { role: 'status' }), tell = () => fill(now, tx(a.tunnel.problem) ? status('bad', tx(a.tunnel.problem)) : a.tunnel.open ? status('ok', t('Tunnel open', 'Tünel açık')) : status('busy', t('Tunnel connecting', 'Tünel bağlanıyor')));
+      const look = () => { clearTimeout(timer); if (!a.tunnel.open && !signal.aborted) timer = setTimeout(async () => { try { if (!document.hidden) { a.tunnel = (await get('/access', { signal, quiet: true })).tunnel; tell(); } } catch { /* the next look may work */ } look(); }, 2500); };
+      if (now) { tell(); look(); }
       return [box, now, record];
     };
     const draw = (mode) => fill(extra,

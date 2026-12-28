@@ -494,8 +494,9 @@ func TestRealManagers(t *testing.T) {
 		srv := newConnect(t)
 		env := []string{"OP_CONNECT_HOST=" + srv.URL, "OP_CONNECT_TOKEN=" + goodKey}
 		c := Client{Kind: OnePassword, Address: srv.URL, Token: goodKey}
-		// op refuses a name that fits several fields, also when one of them is outside of all sections.
-		for _, place := range []string{"op://My Apps/" + oneItem + "/username", "op://" + oneVault + "/" + oneItem + "/Server Two/Access Key", "op://My Apps/" + oneItem + "/server one/ACCESS KEY",
+		// op refuses a name that fits several fields, also when one of them is outside of all sections, and minds capital
+		// letters when it asks a Connect server.
+		for _, place := range []string{"op://My Apps/" + oneItem + "/username", "op://" + oneVault + "/" + oneItem + "/Server Two/Access Key",
 			"op://My Apps/" + oneItem + "/Server Two/password", "op://My Apps/" + oneItem + "/" + oneKey} {
 			ours, err := readAt(t, c, place)
 			if theirs := run(op, env, "read", "--no-newline", place); err != nil || theirs != ours || ours == "" {
