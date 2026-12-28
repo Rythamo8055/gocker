@@ -61,6 +61,7 @@ func (s *Service) moveRoutes(open, api *gin.RouterGroup) {
 	open.GET("/setup/move", s.getArrival)
 	open.POST("/setup/move", s.takeArrival)
 	open.POST("/setup/move/open", s.openArrival)
+	s.lostRoutes(open)
 }
 
 // stays tells that an app belongs to a project that was there before Gocker. Its files are not ours to take along.

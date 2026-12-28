@@ -63,7 +63,8 @@ type manifestMove struct {
 	From string     `json:"from"` // the name of the computer
 	Apps []movedApp `json:"apps"` // that ran on it, in the order in which they come up again
 
-	Standby bool `json:"standby,omitempty"` // made for a standby: the apps stay where they are
+	Standby bool       `json:"standby,omitempty"` // made for a standby: the apps stay where they are
+	Lost    *lostPanel `json:"lost,omitempty"`    // never in a file that was sent: the old machine is gone, and the apps are in a storage
 }
 
 type movedApp struct {

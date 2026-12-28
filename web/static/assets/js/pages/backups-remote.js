@@ -15,16 +15,17 @@ const providers = {
 
 const makeUp = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('').replace(/(.{5})(?=.)/g, '$1-');
 
-const settings = (r, done) => dialog(t('Copies in another place', 'Başka bir yerde kopyalar'), (close) => {
-  const old = r.settings || {}, isNew = !r.on, overSSH = (address) => address.trim().startsWith('sftp://');
+const input = (f) => f.querySelector('input,select');
+export const overSSH = (address) => address.trim().startsWith('sftp://');
+
+// place asks where the storage is and how to get in. old is what is known already.
+export function place(old = {}, isNew = true) {
   const pick = field('provider', t('Provider', 'Sağlayıcı'), { options: Object.entries(providers).map(([id, p]) => [id, p[0]]) });
   const region = field('region', t('Region', 'Bölge'), { value: old.region ?? providers.s3[2] });
   const bucket = field('bucket', t('Bucket', 'Kova'), { value: old.bucket, required: true });
   const user = field('accessKey', '', { value: old.accessKey, required: true, autocomplete: 'off' });
   const secret = field('secret', '', { type: 'password', required: isNew, autocomplete: 'off', placeholder: isNew ? '' : t('unchanged', 'değişmedi') });
   const endpoint = field('endpoint', t('Address', 'Adres'), { value: old.endpoint ?? providers.s3[1](providers.s3[2]), required: true });
-  const pass = field('passphrase', t('Passphrase', 'Parola'), { type: 'text', autocomplete: 'off', required: isNew, help: isNew ? t('The copies are encrypted with it before they leave this machine. Write it down in another place: without it nobody can open them, not even you.', 'Kopyalar bu makineden çıkmadan önce onunla şifrelenir. Başka bir yere not edin: o olmadan kimse açamaz, siz bile.') : t('Leave it empty to keep it. Older copies keep the old one.', 'Aynı kalsın diye boş bırakın. Eski kopyalar eski parolayla kalır.') });
-  const input = (f) => f.querySelector('input,select');
   const where = h('div', { class: 'cols' }, region, bucket);
   const words = () => {
     const box = overSSH(input(endpoint).value);
@@ -37,12 +38,23 @@ const settings = (r, done) => dialog(t('Copies in another place', 'Başka bir ye
   input(region).addEventListener('input', () => preset(false));
   input(endpoint).addEventListener('input', words);
   words();
+  return { pick, where, endpoint, user, secret };
+}
+
+// known asks whether a computer is the right one, before a password is sent there. look fetches its fingerprint.
+export async function known(endpoint, before, look) {
+  if (!overSSH(endpoint)) return '';
+  const { hostKey } = await look();
+  if (hostKey !== before && !await confirm(t('Is this the right computer?', 'Doğru bilgisayar bu mu?'), t('It identifies itself with the fingerprint {0}. Compare it with the one your provider or that computer shows. From now on Gocker sends nothing to another one.', 'Kendini {0} parmak iziyle tanıtıyor. Sağlayıcınızın ya da o bilgisayarın gösterdiğiyle karşılaştırın. Gocker bundan sonra başka birine hiçbir şey göndermez.', hostKey), t('Yes, connect', 'Evet, bağla'))) return null;
+  return hostKey;
+}
+
+const settings = (r, done) => dialog(t('Copies in another place', 'Başka bir yerde kopyalar'), (close) => {
+  const old = r.settings || {}, isNew = !r.on, { pick, where, endpoint, user, secret } = place(old, isNew);
+  const pass = field('passphrase', t('Passphrase', 'Parola'), { type: 'text', autocomplete: 'off', required: isNew, help: isNew ? t('The copies are encrypted with it before they leave this machine. Write it down in another place: without it nobody can open them, not even you.', 'Kopyalar bu makineden çıkmadan önce onunla şifrelenir. Başka bir yere not edin: o olmadan kimse açamaz, siz bile.') : t('Leave it empty to keep it. Older copies keep the old one.', 'Aynı kalsın diye boş bırakın. Eski kopyalar eski parolayla kalır.') });
   return form({ label: t('Connect', 'Bağla'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => {
-    let hostKey = '';
-    if (overSSH(v.endpoint)) {
-      ({ hostKey } = await post('/backups/remote/look', { endpoint: v.endpoint }));
-      if (hostKey !== old.hostKey && !await confirm(t('Is this the right computer?', 'Doğru bilgisayar bu mu?'), t('It identifies itself with the fingerprint {0}. Compare it with the one your provider or that computer shows. From now on Gocker sends nothing to another one.', 'Kendini {0} parmak iziyle tanıtıyor. Sağlayıcınızın ya da o bilgisayarın gösterdiğiyle karşılaştırın. Gocker bundan sonra başka birine hiçbir şey göndermez.', hostKey), t('Yes, connect', 'Evet, bağla'))) return;
-    }
+    const hostKey = await known(v.endpoint, old.hostKey, () => post('/backups/remote/look', { endpoint: v.endpoint }));
+    if (hostKey === null) return;
     await put('/backups/remote', { endpoint: v.endpoint, hostKey, region: v.region, bucket: v.bucket, folder: v.folder, accessKey: v.accessKey, secret: v.secret, passphrase: v.passphrase, apps: v.apps, keep: v.keep, try: v.try });
     close(); toast(t('Connected. New backups are sent there by themselves.', 'Bağlandı. Yeni yedekler oraya kendiliğinden gönderilir.')); done();
   } },

@@ -1,6 +1,6 @@
 // Everything before the panel: first setup, sign-in, forgotten password, invitations.
 import { get, post, upload } from '../api.js';
-import { t, tx, lang, setLang, LANGS, bytes, percent } from '../i18n.js';
+import { t, tx, lang, setLang, LANGS, bytes, percent, ago, dateTime } from '../i18n.js';
 import { h, fill, btn, form, field, note, status, themeToggle, run } from '../ui.js';
 import { possible, use } from '../passkey.js';
 import { askStartup } from './startup.js';
@@ -53,30 +53,86 @@ async function setup(box, { query, done, swap }) {
   if (token) hideToken('setup');
   const code = field('token', t('Setup code', 'Kurulum kodu'), { value: token, mono: true, autocomplete: 'off', help: [t('Gocker printed it in the terminal when it started. To see it again, run this on the machine itself: ', 'Gocker başlarken terminale yazdı. Tekrar görmek için makinenin kendisinde şunu çalıştırın: '), h('code', null, 'gocker setup-token'), '. ', asAdmin()] });
   code.hidden = !!token; // it came with the link; only when that turns out wrong the person needs the field
+  const start = () => setup(box, { query: new URLSearchParams(token ? { token } : {}), done, swap });
   const f = form({ label: t('Create my panel', 'Panelimi oluştur'), onsubmit: async (v) => {
     same(v);
     await post('/setup', { token: v.token, name: v.name, email: v.email, password: v.password, locale: lang() }).catch((e) => { if (e.field === 'token') code.hidden = false; throw e; });
     history.replaceState(null, '', '#/');
-    const start = await get('/startup', { quiet: true }).catch(() => null);
-    if (start?.ask) await askStartup(box, start, title);
+    const startup = await get('/startup', { quiet: true }).catch(() => null);
+    if (startup?.ask) await askStartup(box, startup, title);
     done();
   } },
   code, field('name', t('Your name', 'Adınız'), { autocomplete: 'name', maxlength: 80 }),
   field('email', t('E-mail', 'E-posta'), { type: 'email', autocomplete: 'username', help: t('You sign in with it. Nothing is sent anywhere.', 'Bununla giriş yaparsınız. Hiçbir yere gönderilmez.') }),
   passwordField('password', t('Password', 'Parola'), () => ({ email: f.elements.email.value, name: f.elements.name.value })), againField());
-  fill(box, title(t('Welcome aboard', 'Hoş geldiniz, kaptan'), t('Create the owner account of this panel. It takes a minute.', 'Bu panelin sahip hesabını oluşturun. Bir dakika sürer.')), h('p', null, link(() => arrival(box, token, () => setup(box, { query: new URLSearchParams(token ? { token } : {}), done, swap }), swap), t('I am moving from another computer', 'Başka bir bilgisayardan taşınıyorum'))), f);
+  fill(box, title(t('Welcome aboard', 'Hoş geldiniz, kaptan'), t('Create the owner account of this panel. It takes a minute.', 'Bu panelin sahip hesabını oluşturun. Bir dakika sürer.')), h('p', null, link(() => arrival(box, token, start, swap), t('I am moving from another computer', 'Başka bir bilgisayardan taşınıyorum')), h('br'), link(() => lost(box, token, start, swap), t('The old machine is gone, my backups are in a storage', 'Eski makine yok oldu, yedeklerim bir depolamada'))), f);
+}
+
+const setupCode = (token) => { const f = field('token', t('Setup code', 'Kurulum kodu'), { value: token, mono: true, autocomplete: 'off', help: [t('To see it, run this on the machine itself: ', 'Görmek için makinenin kendisinde şunu çalıştırın: '), h('code', null, 'gocker setup-token'), '. ', asAdmin()] }); f.hidden = !!token; return f; };
+
+// takeOver waits until the panel has begun again as the one that came. It returns the reason when it did not.
+async function takeOver(box, head, swap) {
+  fill(box, head, h('p', { class: 'row', role: 'status' }, status('busy', t('Gocker takes everything over and starts again…', 'Gocker her şeyi devralıp yeniden açılıyor…'))));
+  for (let i = 0; ; i++) {
+    await new Promise((r) => setTimeout(r, 700));
+    if (!box.isConnected) return null;
+    const s = await get('/setup', { quiet: true }).catch(() => null);
+    if (s && !s.needed) break;
+    if (s && i > 5) { // it is back, but still as it was
+      const now = await get('/setup/move', { quiet: true }).catch(() => null);
+      if (now?.problem) return now.problem;
+    }
+  }
+  fill(box, title(t('Welcome to the new place', 'Yeni yerinize hoş geldiniz'), t('The panel lives here now. Sign in with your old account.', 'Panel artık burada. Eski hesabınızla giriş yapın.')), h('div', { class: 'row' }, btn(t('Go to sign-in', 'Girişe git'), () => { swap('login'); }, { kind: 'primary' })));
+  return null;
+}
+
+// lost brings a panel and its apps back from the storage where their copies are.
+async function lost(box, token, back, swap) {
+  const { place, known } = await import('./backups-remote.js');
+  const head = title(t('Back from a storage', 'Depolamadan geri dönüş'), t('Gocker fetches the newest copy of your panel, then the data of every app, and puts the apps online again.', 'Gocker panelinizin en yeni kopyasını, sonra her uygulamanın verisini getirir ve uygulamaları yeniden yayına alır.'));
+  const foot = h('p', null, link(back, t('Start with an empty panel instead', 'Bunun yerine boş bir panelle başla')));
+  const ask = (old, problem) => {
+    const code = setupCode(token), at = place(old);
+    if (old) at.pick.hidden = true;
+    fill(box, head, problem && note('bad', h('strong', null, t('It did not work out.', 'Olmadı.')), h('p', null, tx(problem))),
+      form({ label: t('Look what is there', 'Orada ne var, bak'), onsubmit: async (v) => {
+        const wrongCode = (e) => { if (e.field === 'token') code.hidden = false; throw e; };
+        const hostKey = await known(v.endpoint, old?.hostKey, () => post('/setup/lost/host', { token: v.token, endpoint: v.endpoint }, { quiet: true }).catch(wrongCode));
+        if (hostKey === null) return;
+        const way = { token: v.token, endpoint: v.endpoint, hostKey, region: v.region, bucket: v.bucket, folder: v.folder, accessKey: v.accessKey, secret: v.secret, passphrase: v.passphrase };
+        const there = await post('/setup/lost/look', way, { quiet: true }).catch(wrongCode);
+        token = v.token;
+        choose(way, there);
+      } }, code, at.pick, at.where, at.endpoint,
+      field('folder', t('Folder in it', 'İçindeki klasör'), { value: old?.folder, help: t('Only when one was set on the old panel.', 'Yalnızca eski panelde bir klasör yazıldıysa.') }),
+      at.user, at.secret,
+      field('passphrase', t('Passphrase of the copies', 'Kopyaların parolası'), { type: 'password', required: true, autocomplete: 'off', help: t('The one that was set when the storage was connected. Without it nobody can open them.', 'Depolama bağlanırken belirlenen parola. O olmadan kopyaları kimse açamaz.') })), foot);
+  };
+  const choose = (way, there) => {
+    const newest = there.panels[0], label = (c) => `${dateTime(c.createdAt)} · ${bytes(c.size)}`;
+    fill(box, head, note('ok', t('Found. The newest copy of the panel: {0}.', 'Bulundu. Panelin en yeni kopyası: {0}.', ago(newest.createdAt))),
+      form({ label: t('Bring everything back', 'Her şeyi geri getir'), extra: link(() => ask(way), t('Another storage', 'Başka depolama')), onsubmit: async (v) => {
+        await post('/setup/lost', { ...way, copy: v.copy }, { quiet: true });
+        const problem = await takeOver(box, head, swap);
+        if (problem) ask(way, problem);
+      } },
+      there.panels.length > 1 ? field('copy', t('Copy of the panel', 'Panelin kopyası'), { options: there.panels.map((c) => [c.id, label(c)]) }) : h('input', { type: 'hidden', name: 'copy', value: newest.id }),
+      there.apps.length > 0 ? h('div', null, h('h3', null, t('Data of apps', 'Uygulamaların verileri')), h('ul', { class: 'small' }, there.apps.map((a) => h('li', { class: 'break' }, a.name, h('span', { class: 'muted' }, ' · ', label(a)))))) : note('warn', t('There is no data of any app here. The apps come back, but empty.', 'Burada hiçbir uygulamanın verisi yok. Uygulamalar geri gelir ama boş olur.')),
+      note('warn', t('Only go on when the old machine is really gone. Two panels must not look after the same servers. What changed after these copies is lost.', 'Yalnızca eski makine gerçekten yoksa devam edin. Aynı sunuculara iki panel birden bakmamalı. Bu kopyalardan sonra değişenler kaybolmuştur.'))), foot);
+  };
+  ask();
 }
 
 // arrival takes the file of a panel that moves here. It is sent first and stays, so a mistyped password costs nothing.
 async function arrival(box, token, back, swap) {
   const here = await get('/setup/move', { quiet: true });
   let waiting = here.waiting;
-  const code = () => field('token', t('Setup code', 'Kurulum kodu'), { value: token, mono: true, autocomplete: 'off', help: [t('To see it, run this on the machine itself: ', 'Görmek için makinenin kendisinde şunu çalıştırın: '), h('code', null, 'gocker setup-token'), '. ', asAdmin()] });
+  const code = () => setupCode(token);
   const head = title(t('Moving here', 'Buraya taşınma'), t('Everything from the other computer comes back here: people, settings, apps and their data.', 'Diğer bilgisayardaki her şey burada geri gelir: kişiler, ayarlar, uygulamalar ve verileri.'));
   const foot = h('p', null, link(back, t('Start with an empty panel instead', 'Bunun yerine boş bir panelle başla')));
   const file = () => {
     const bar = h('i'), text = h('span', { class: 'small muted num' }), progress = h('div', { class: 'stack-s', hidden: true }, h('div', { class: 'meter ok' }, bar), text), c = code();
-    c.hidden = !!token;
     fill(box, head, here.problem && note('bad', h('strong', null, t('It did not work out.', 'Olmadı.')), h('p', null, tx(here.problem))),
       form({ label: t('Send the file', 'Dosyayı gönder'), onsubmit: async (v, f) => {
         const chosen = f.elements.file.files[0];
@@ -92,7 +148,6 @@ async function arrival(box, token, back, swap) {
   };
   const password = () => {
     const c = code();
-    c.hidden = !!token;
     fill(box, head, note('ok', t('The file is here ({0}).', 'Dosya burada ({0}).', bytes(waiting))),
       form({ label: t('Take everything over', 'Her şeyi devral'), extra: link(file, t('Another file', 'Başka dosya')), onsubmit: async (v) => {
         await post('/setup/move/open', { token: v.token, passphrase: v.passphrase }, { quiet: true }).catch((e) => { if (e.field === 'token') c.hidden = false; throw e; });
@@ -101,18 +156,8 @@ async function arrival(box, token, back, swap) {
     box.querySelector('[name=passphrase]').focus();
   };
   const wait = async () => {
-    fill(box, head, h('p', { class: 'row', role: 'status' }, status('busy', t('Gocker takes everything over and starts again…', 'Gocker her şeyi devralıp yeniden açılıyor…'))));
-    for (let i = 0; ; i++) {
-      await new Promise((r) => setTimeout(r, 700));
-      if (!box.isConnected) return;
-      const s = await get('/setup', { quiet: true }).catch(() => null);
-      if (s && !s.needed) break;
-      if (s && i > 5) { // it is back, but still as it was
-        const now = await get('/setup/move', { quiet: true }).catch(() => null);
-        if (now?.problem) { here.problem = now.problem; return file(); }
-      }
-    }
-    fill(box, title(t('Welcome to the new place', 'Yeni yerinize hoş geldiniz'), t('The panel lives here now. Sign in with your old account.', 'Panel artık burada. Eski hesabınızla giriş yapın.')), h('div', { class: 'row' }, btn(t('Go to sign-in', 'Girişe git'), () => { swap('login'); }, { kind: 'primary' })));
+    const problem = await takeOver(box, head, swap);
+    if (problem) { here.problem = problem; file(); }
   };
   if (waiting > 0) password(); else file();
 }

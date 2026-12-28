@@ -177,17 +177,24 @@ func (s *Service) unpackArrival(ctx context.Context, file, passphrase string) (*
 		err = s.tryPanel(ctx, filepath.Join(to, panelName))
 	}
 	if err == nil {
-		var raw []byte
-		if raw, err = json.Marshal(m); err == nil {
-			_ = os.Remove(s.arrivalPath(arrivalProblem))
-			err = createFile(s.arrivalPath(arrivalReady), func(w io.Writer) error { _, err := w.Write(raw); return err })
-		}
+		m.Move.Lost = nil // nobody sends that
+		err = s.setReady(m)
 	}
 	if err != nil {
 		logIf("files not removed", os.RemoveAll(to))
 		return nil, err
 	}
 	return m, nil
+}
+
+// setReady makes the next start put in place what was unpacked and checked.
+func (s *Service) setReady(m *manifest) error {
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	_ = os.Remove(s.arrivalPath(arrivalProblem))
+	return createFile(s.arrivalPath(arrivalReady), func(w io.Writer) error { _, err := w.Write(raw); return err })
 }
 
 // tryPanel finds out whether the panel's own backup will work here, before anything ends because of it.
@@ -251,6 +258,9 @@ type arrival struct {
 	Standby bool   `json:"standby"` // nobody moved the panel: its machine failed, and this one stood by
 	Old     string `json:"old"`     // the server that the machine which failed is now
 	Told    bool   `json:"told"`    // people know, and names lead here
+
+	Lost   bool `json:"lost"`   // the old machine is gone, and the apps come from a storage
+	Listed bool `json:"listed"` // what lies there is known
 }
 
 // Land puts a panel in place that was unpacked and checked. The caller holds the lock of the folder, and nothing uses the
@@ -365,7 +375,7 @@ func settleIn(ctx context.Context, st *store.Store, m *manifest, keys []string) 
 	} else if there && was.At == timeOf(m) {
 		return nil // it was interrupted after this
 	}
-	a := arrival{From: m.Move.From, At: timeOf(m), Apps: []arrivedApp{}, Standby: m.Move.Standby}
+	a := arrival{From: m.Move.From, At: timeOf(m), Apps: []arrivedApp{}, Standby: m.Move.Standby, Lost: m.Move.Lost != nil}
 	backups, versions := map[string]bool{}, map[string]bool{}
 	for _, v := range m.Move.Apps {
 		a.Apps = append(a.Apps, arrivedApp{movedApp: v, State: "waiting"})
@@ -404,12 +414,22 @@ func settleIn(ctx context.Context, st *store.Store, m *manifest, keys []string) 
 		}
 		// The files of the other backups stayed on the old computer.
 		if err := each(`SELECT id, status FROM backups`, func(id, _ string) error {
-			if backups[id] {
+			if backups[id] && !a.Lost {
 				return nil
 			}
 			return do(`DELETE FROM backups WHERE id=?`, id)
 		}); err != nil {
 			return err
+		}
+		if a.Lost { // arrive looks into the storage and lists what is really there
+			raw, err := json.Marshal(m.Move.Lost.Storage)
+			if err != nil {
+				return err
+			}
+			if err := errors.Join(do(`DELETE FROM remote_copies`),
+				do(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value=excluded.value`, settingRemote, string(raw))); err != nil {
+				return err
+			}
 		}
 		// So did the projects that existed there before Gocker.
 		if err := each(`SELECT id, compose FROM apps WHERE server_id=''`, func(id, text string) error {
@@ -440,7 +460,11 @@ func settleIn(ctx context.Context, st *store.Store, m *manifest, keys []string) 
 			}
 		}
 		// Of projects on other servers only the version that runs came along.
-		if err := each(`SELECT id, artifact FROM deployments WHERE artifact LIKE 'compose/%'`, func(id, artifact string) error {
+		older := ``
+		if a.Lost { // what runs there goes on
+			older = ` AND id NOT IN (SELECT current_id FROM apps)`
+		}
+		if err := each(`SELECT id, artifact FROM deployments WHERE artifact LIKE 'compose/%'`+older, func(id, artifact string) error {
 			if versions[artifact] {
 				return nil
 			}

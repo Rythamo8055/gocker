@@ -150,7 +150,11 @@ func (s *Service) lookRemote(c *gin.Context) {
 	if !httpx.Bind(c, &in) {
 		return
 	}
-	addr, err := boxAddr(strings.TrimRight(strings.TrimSpace(in.Endpoint), "/"))
+	s.showHost(c, in.Endpoint)
+}
+
+func (s *Service) showHost(c *gin.Context, endpoint string) {
+	addr, err := boxAddr(strings.TrimRight(strings.TrimSpace(endpoint), "/"))
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -230,22 +234,11 @@ func (s *Service) fetchCopy(c *gin.Context) {
 	}
 	if !s.launch(func(ctx context.Context) {
 		defer done()
-		err := s.fetch(ctx, v, r)
-		bg := context.WithoutCancel(ctx)
-		if err == nil {
-			r.Status = statusDone
-			if err = s.settle(bg, r); err == nil {
-				_, err = s.st.DB.ExecContext(bg, `UPDATE backups SET app_id=? WHERE id=?`, r.AppID, r.ID)
-			}
-		}
 		v.Error = core.Text{}
-		if err != nil {
-			slog.Warn("backup: copy not brought back", "backup", v.ID, "err", err)
+		if err := s.bringBack(ctx, v, r); err != nil {
 			v.Error = messageOf(err)
-			logIf("file not removed", s.removeFile(*r), "backup", r.ID)
-			logIf("entry not removed", s.forget(bg, r.ID), "backup", r.ID)
 		}
-		logIf("result of the copy not saved", s.saveSent(bg, v))
+		logIf("result of the copy not saved", s.saveSent(context.WithoutCancel(ctx), v))
 	}) {
 		logIf("entry not removed", s.forget(ctx, r.ID))
 		done()

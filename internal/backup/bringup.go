@@ -28,7 +28,7 @@ func (s *Service) arrivalView(ctx context.Context, a arrival, locale string) gin
 		}
 		apps = append(apps, gin.H{"id": v.ID, "name": app.Name, "state": v.State, "run": v.Run, "error": v.Error.In(locale)})
 	}
-	return gin.H{"from": a.From, "at": a.At, "done": a.Done, "apps": apps, "standby": a.Standby, "server": a.Old, "wall": a.Wall}
+	return gin.H{"from": a.From, "at": a.At, "done": a.Done, "apps": apps, "standby": a.Standby, "server": a.Old, "wall": a.Wall, "lost": a.Lost}
 }
 
 // arrive gives the apps that came with a move their data and publishes them here, one after another.
@@ -55,6 +55,14 @@ func (s *Service) arrive(ctx context.Context) {
 	if a.Woken {
 		logIf("arrival not removed", s.drop(ctx, settingArrival))
 		return
+	}
+	if a.Lost && !a.Listed {
+		if _, err := s.scan(ctx); err != nil {
+			slog.Warn("the storage was not looked through", "err", err) // tried again for every app, which says so then
+		} else {
+			a.Listed = true
+			logIf("arrival not saved", s.keep(ctx, settingArrival, a))
+		}
 	}
 	failed := 0
 	for i := range a.Apps {
@@ -117,6 +125,11 @@ func (s *Service) bringUp(ctx context.Context, a *arrival, v *arrivedApp, deadli
 	dump := false
 	if v.Backup != "" && !v.Data {
 		step("data")
+		if a.Lost {
+			if err := s.bringLost(ctx, a, v.Backup, app); err != nil {
+				return err
+			}
+		}
 		if dump, err = s.fillNew(ctx, v, app, deadline); err != nil {
 			return err
 		}

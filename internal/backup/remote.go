@@ -363,6 +363,9 @@ func (p *pulse) Read(b []byte) (int, error) {
 
 // pruneRemote keeps the newest copies that the schedule made.
 func (s *Service) pruneRemote(ctx context.Context, to remote, kind, appID string) error {
+	if kind == kindApp && s.stillEmpty(ctx, appID) {
+		return nil
+	}
 	all, err := s.sent(ctx, `WHERE kind=? AND app_id=? AND auto=1 AND status=? ORDER BY created_at DESC, id DESC`, kind, appID, sentDone)
 	if err != nil {
 		return err
@@ -533,30 +536,19 @@ func (s *Service) scan(ctx context.Context) (found int, err error) {
 		return 0, err
 	}
 	for _, o := range all {
-		file, ok := strings.CutSuffix(strings.TrimPrefix(o.Key, prefix), sealSuffix)
-		if !ok || !filePattern.MatchString(file) {
+		c, slug, ok := copyIn(o, prefix)
+		if !ok || known[c.ID] {
 			continue
 		}
-		slug, mark, id := nameParts(file)
-		if id == "" || known[id] {
-			continue
-		}
-		c := sent{ID: id, Kind: kindPanel, File: file, Size: o.Size, Status: sentDone, CreatedAt: o.Modified.UnixMilli(), Auto: mark == markDaily}
-		if at, ok := fileTime(file); ok {
-			c.CreatedAt = at.UnixMilli()
-		}
-		if slug != "" {
-			c.Kind, c.AppName = kindApp, slug
-			for _, a := range apps {
-				if a.Slug == slug {
-					c.AppID, c.AppName = a.ID, a.Name
-				}
+		for _, a := range apps {
+			if slug != "" && a.Slug == slug {
+				c.AppID, c.AppName = a.ID, a.Name
 			}
 		}
 		if err := s.addSent(ctx, c); err != nil {
 			return found, err
 		}
-		known[id] = true
+		known[c.ID] = true
 		found++
 	}
 	return found, nil
