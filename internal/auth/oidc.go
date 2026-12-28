@@ -96,7 +96,7 @@ func (s *Service) providerClientOf(p providerSettings) (oidcClient, error) {
 // of the trip only exists there. The provider accepts only the addresses that were entered at its side.
 func callback(r *http.Request) string {
 	scheme := "http://"
-	if r.TLS != nil {
+	if httpx.Secure(r) {
 		scheme = "https://"
 	}
 	return scheme + r.Host + callbackPath

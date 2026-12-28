@@ -299,7 +299,7 @@ func (s *Service) notifySignIn(ctx context.Context, userID, device, ip string) {
 // They also send a cookie to every port of a name. Without the port in it, signing in to a server through SSH on
 // another port would sign people out of the panel at home.
 func cookieName(r *http.Request, name string) string {
-	if r.TLS != nil {
+	if httpx.Secure(r) {
 		return "__Host-" + name
 	}
 	if _, port, err := net.SplitHostPort(r.Host); err == nil && port != "7878" {
@@ -324,7 +324,7 @@ func readCookie(r *http.Request, name string) (*http.Cookie, error) {
 func putCookie(c *gin.Context, name, value string, life time.Duration) {
 	http.SetCookie(c.Writer, &http.Cookie{
 		Name: cookieName(c.Request, name), Value: value, Path: "/", MaxAge: int(life.Seconds()),
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: c.Request.TLS != nil,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: httpx.Secure(c.Request),
 	})
 }
 

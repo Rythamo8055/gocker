@@ -59,6 +59,7 @@ const (
 	vaultField   = "field"
 	vaultBusy    = "busy"
 	vaultClock   = "clock"
+	vaultTwice   = "twice"
 )
 
 var (
@@ -75,6 +76,10 @@ var (
 		"Anahtar kasasının adını yazın, örneğin my-company. Yalnızca adresi vault.azure.net ile biten kasalar bağlanabilir."))
 	errVaultFile = core.Bad("token", "bad_key", core.T("This is not the key file of a service account. Copy the whole text of the JSON file that Google Cloud gave you.",
 		"Bu, bir hizmet hesabının anahtar dosyası değil. Google Cloud'un verdiği JSON dosyasının bütün metnini kopyalayın."))
+	errVaultOne = core.Bad("source", "bad_place", core.T("Type the place as op://vault/item/field. In 1Password the menu of a field copies it with Copy Secret Reference.",
+		"Yeri op://kasa/öğe/alan biçiminde yazın. 1Password'de bir alanın menüsündeki Copy Secret Reference bunu kopyalar."))
+	errVaultBitwarden = core.Bad("token", "bad_key", core.T("This is not an access token of a machine account. It begins with 0. and has a colon in it. Copy the whole of it.",
+		"Bu, bir makine hesabının erişim anahtarı (access token) değil. Anahtar 0. ile başlar ve içinde iki nokta üst üste vardır. Tamamını kopyalayın."))
 	errVaultPlace = core.Bad("source", "bad_place", core.T("Type the place as path#field, for example secret/blog#password.",
 		"Yeri yol#alan biçiminde yazın, örneğin secret/blog#password."))
 	errVaultToken = core.Bad("token", "missing_token", core.T("Please type the token.", "Lütfen anahtarı yazın."))
@@ -100,6 +105,8 @@ func vaultText(problem string) core.Text {
 		return core.T("The secret is there, but it is not JSON with a field of this name.", "Gizli bilgi orada, ama içinde bu adda bir alan olan bir JSON değil.")
 	case vaultBusy:
 		return core.T("The vault was asked too often. Wait a minute and try again.", "Kasaya çok sık soruldu. Bir dakika bekleyip yeniden deneyin.")
+	case vaultTwice:
+		return core.T("Several have this name. Type the ID instead of the name.", "Bu adda birden fazla var. Ad yerine kimliğini (ID) yazın.")
 	case vaultClock:
 		return core.T("The vault refuses the key because the clock of this machine is wrong. Set the time, then try again.", "Kasa, bu makinenin saati yanlış olduğu için anahtarı kabul etmiyor. Saati düzeltip yeniden deneyin.")
 	}
@@ -124,6 +131,8 @@ func vaultProblem(err error) string {
 		return vaultBusy
 	case errors.Is(err, vault.ErrClock):
 		return vaultClock
+	case errors.Is(err, vault.ErrTwice):
+		return vaultTwice
 	}
 	return vaultAway
 }
@@ -157,6 +166,8 @@ func (s *Service) fromVault(ctx context.Context, c *vault.Client, place string) 
 	path, field, err := c.Split(place)
 	if err != nil && c.Kind == vault.HashiCorp {
 		return "", errVaultPlace
+	} else if err != nil && c.Kind == vault.OnePassword {
+		return "", errVaultOne
 	} else if err != nil {
 		return "", errVaultName
 	}
@@ -362,6 +373,8 @@ func vaultWrong(kind string, err error) error {
 		return errVaultPlain
 	case field == "token" && kind == vault.Google:
 		return errVaultFile
+	case field == "token" && kind == vault.Bitwarden:
+		return errVaultBitwarden
 	case field == "token", field == "namespace":
 		return errVaultToken
 	case field != "":

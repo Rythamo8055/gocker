@@ -114,3 +114,48 @@ func TestTunneledMeetsTheShield(t *testing.T) {
 		}
 	}
 }
+
+// The panel behind the permanent tunnel sees the visitor as if he had come directly, over https.
+func TestTunneledPanel(t *testing.T) {
+	var got *http.Request
+	panel := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got = r; _, _ = w.Write([]byte("panel")) })
+	p := New(Options{HTTPAddr: "127.0.0.1:0", HTTPSAddr: "off", TunnelHost: func() string { return "panel.example.com" }, Panel: panel})
+	p.Apply(nil)
+	visit := func(h http.Handler, host, addr, proto string) *httptest.ResponseRecorder {
+		got = nil
+		r := httptest.NewRequest("GET", "http://"+host+"/api/v1/me?a=b", nil)
+		r.RemoteAddr = "127.0.0.1:5000"
+		r.Header.Set("Cf-Connecting-Ip", addr)
+		r.Header.Set("X-Forwarded-Proto", proto)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	names := p.TunneledNames()
+	for addr, want := range map[string]string{"203.0.113.7": "203.0.113.7:443", "2001:db8::7": "[2001:db8::7]:443"} {
+		if w := visit(names, "Panel.example.com", addr, "https"); w.Code != 200 || got == nil || got.RemoteAddr != want || got.TLS == nil {
+			t.Errorf("%s: %d %+v", addr, w.Code, got)
+		}
+	}
+	// This machine and the own network may do more, so nobody may come in under such an address.
+	for _, addr := range []string{"", "127.0.0.1", "::1", "::ffff:127.0.0.1", "10.0.0.5", "192.168.1.7", "fd00::1", "169.254.1.1", "0.0.0.0", "nonsense"} {
+		if w := visit(names, "panel.example.com", addr, "https"); w.Code != 400 || got != nil {
+			t.Errorf("%q got in: %d", addr, w.Code)
+		}
+	}
+	if w := visit(names, "panel.example.com", "203.0.113.7", "http"); w.Code != 308 || w.Header().Get("Location") != "https://panel.example.com/api/v1/me?a=b" || got != nil {
+		t.Error(w.Code, w.Header())
+	}
+	if w := visit(names, "other.example.com", "203.0.113.7", "https"); w.Code != 404 || got != nil {
+		t.Error("another name shows the panel", w.Code)
+	}
+	if w := visit(p, "panel.example.com", "203.0.113.7", "https"); w.Code != 404 || got != nil {
+		t.Error("the panel answers past the tunnel", w.Code)
+	}
+	if w := visit(p.Tunneled("app_blog"), "panel.example.com", "203.0.113.7", "https"); got != nil {
+		t.Error("a temporary address shows the panel", w.Code)
+	}
+	if p.wantsCert("panel.example.com") {
+		t.Error("a certificate for a name of the tunnel")
+	}
+}

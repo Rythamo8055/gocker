@@ -158,7 +158,7 @@ func guardNetwork(p core.NetPolicy) gin.HandlerFunc {
 			return
 		}
 		if !p.HostAllowed(hostOnly(c.Request.Host)) {
-			refuse(c, &core.Error{Status: 421, Code: "host_not_allowed", Message: core.T("This panel does not answer to that address. Open it by its IP address, or add the name under Private access → Who can open it.", "Bu panel bu adrese yanıt vermiyor. IP adresiyle açın ya da adı Özel erişim → Kim açabilir bölümüne ekleyin.")})
+			refuse(c, &core.Error{Status: 421, Code: "host_not_allowed", Message: core.T("This panel does not answer to that address. Open it by its IP address, or add the name in the panel: Private access → Who can open it → Names the panel answers to.", "Bu panel bu adrese yanıt vermiyor. IP adresiyle açın ya da adı panelde şuraya ekleyin: Özel erişim → Kim açabilir → Panelin yanıt verdiği adlar.")})
 			return
 		}
 		if ip.IsLoopback() && c.Request.TLS == nil && passedOn(c.Request) {
@@ -193,6 +193,19 @@ func passedOn(r *http.Request) bool {
 		return false
 	}
 	return slices.ContainsFunc([]string{"X-Forwarded-For", "Forwarded", "X-Real-Ip", "Cf-Connecting-Ip"}, func(h string) bool { return r.Header.Get(h) != "" })
+}
+
+// Secure reports whether the browser reached the panel over https: directly, or through a program on this machine that
+// says so and passes on a name the owner chose, such as cloudflared or nginx.
+func Secure(r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	at, err := netip.ParseAddrPort(r.RemoteAddr)
+	host := hostOnly(r.Host)
+	_, number := netip.ParseAddr(host)
+	return err == nil && at.Addr().Unmap().IsLoopback() && number != nil && host != "localhost" && !strings.HasSuffix(host, ".localhost") &&
+		strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
 func hostOnly(h string) string {

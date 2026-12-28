@@ -1,6 +1,8 @@
 package tunnel
 
 import (
+	"context"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -355,5 +357,98 @@ func TestPublicIPs(t *testing.T) {
 	}
 	if real, err := systemInterfaces(); err != nil || !slices.ContainsFunc(real, func(i iface) bool { return i.up && i.has(netip.MustParseAddr("127.0.0.1")) }) {
 		t.Errorf("this machine's interfaces: %v, %v", real, err)
+	}
+}
+
+// cloud stands for the connection to Cloudflare. It writes down what it is asked.
+type cloud struct {
+	did  []string
+	fail error
+}
+
+func (c *cloud) Zones() []string { return []string{"example.com"} }
+func (c *cloud) Through(_ context.Context, host string, replace bool) error {
+	c.did = append(c.did, fmt.Sprint("through ", host, " ", replace))
+	return c.fail
+}
+func (c *cloud) Forget(_ context.Context, host string) error {
+	c.did = append(c.did, "forget "+host)
+	return nil
+}
+func (c *cloud) Tunnel(string) (bool, core.Text) { return true, core.Text{} }
+func (c *cloud) Wake()                           { c.did = append(c.did, "wake") }
+
+func TestThroughTheCloudflareTunnel(t *testing.T) {
+	p := newPanel(t, "127.0.0.1:7878")
+	if _, err := p.s.o.Store.DB.Exec(`UPDATE users SET totp_on = 0`); err != nil {
+		t.Fatal(err)
+	}
+	in := func(mode, host, via string) obj { return obj{"mode": mode, "panelHost": host, "via": via} }
+	p.refused(400, "bad_choice", "via", "PUT", "/access", in("public", "panel.example.com", "post"))
+	p.refused(409, "two_factor_required", "", "PUT", "/access", in("public", "panel.example.com", "tunnel"))
+	if _, err := p.s.o.Store.DB.Exec(`UPDATE users SET totp_on = 1`); err != nil {
+		t.Fatal(err)
+	}
+	p.refused(400, "not_at_cloudflare", "panelHost", "PUT", "/access", in("public", "panel.example.com", "tunnel"))
+	c := &cloud{}
+	p.s.Names = c
+	did := func(want ...string) {
+		t.Helper()
+		if !slices.Equal(c.did, want) {
+			t.Errorf("%v, want %v", c.did, want)
+		}
+		c.did = nil
+	}
+	p.refused(400, "not_at_cloudflare", "panelHost", "PUT", "/access", in("public", "panel.example.org", "tunnel"))
+	p.refused(400, "tunnel_one_level", "panelHost", "PUT", "/access", in("public", "a.panel.example.com", "tunnel"))
+	did()
+	c.fail = core.Conflict("record_exists", core.T("a", "b"))
+	p.refused(409, "record_exists", "", "PUT", "/access", in("public", "panel.example.com", "tunnel"))
+	if did("through panel.example.com false"); p.s.Mode() != modeLocal || p.s.TunnelHost() != "" {
+		t.Error("saved although the name does not lead here")
+	}
+	c.fail = nil
+	yes := in("public", "panel.example.com", "tunnel")
+	yes["replace"] = true
+	var got struct {
+		Via    string
+		Zones  []string
+		Tunnel struct{ Open bool }
+	}
+	p.ok("PUT", "/access", yes, &got)
+	did("through panel.example.com true", "wake")
+	if got.Via != "tunnel" || !got.Tunnel.Open || !slices.Equal(got.Zones, []string{"example.com"}) || p.s.TunnelHost() != "panel.example.com" || p.s.PanelURL() != "https://panel.example.com" {
+		t.Errorf("%+v %s", got, p.s.TunnelHost())
+	}
+	p.open(p.s.o) // also after a restart
+	if p.s.Names = c; p.s.TunnelHost() != "panel.example.com" {
+		t.Error("forgotten after a restart")
+	}
+
+	// Whoever comes through the tunnel must not cut the branch.
+	p.ip, p.host, p.tls = "203.0.113.7", "panel.example.com", true
+	for _, away := range []obj{in("public", "panel.example.com", ""), in("local", "panel.example.com", ""), in("public", "other.example.com", "tunnel")} {
+		p.refused(409, "would_lock_you_out", "", "PUT", "/access", away)
+	}
+	did()
+	again := in("public", "panel.example.com", "tunnel")
+	again["hosts"] = []string{"server.local"}
+	p.ok("PUT", "/access", again, nil)
+	did("through panel.example.com false", "wake")
+
+	p.ip, p.host, p.tls = "127.0.0.1", "localhost:7878", false
+	p.ok("PUT", "/access", in("public", "other.example.com", "tunnel"), nil)
+	did("through other.example.com false", "forget panel.example.com", "wake")
+	p.ok("PUT", "/access", in("local", "other.example.com", "tunnel"), &got)
+	did("forget other.example.com", "wake")
+	if got.Via != "" || p.s.TunnelHost() != "" {
+		t.Errorf("still through the tunnel: %+v", got)
+	}
+}
+
+func TestCloudflareGuide(t *testing.T) {
+	p := newPanel(t, "127.0.0.1:7878")
+	if body := string(p.ok("GET", "/tunnel/guide?method=cloudflare&os=linux", nil, nil)); !strings.Contains(body, "http://127.0.0.1:7878") || !strings.Contains(body, "Names the panel answers to") {
+		t.Error(body)
 	}
 }

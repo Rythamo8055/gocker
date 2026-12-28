@@ -1,10 +1,11 @@
 // Who can open the panel, and the split-tunnel wizard.
 import { get, post, put, del } from '../api.js';
 import { t, tx, ago, around } from '../i18n.js';
-import { h, fill, btn, card, head, note, form, field, choices, tabs, steps, dialog, confirm, empty, command, status, toast, skeleton } from '../ui.js';
+import { h, fill, btn, card, head, note, form, field, check, choices, tabs, steps, dialog, confirm, empty, command, status, toast, skeleton } from '../ui.js';
 import { icon } from '../icons.js';
 import { state, can } from '../main.js';
 import { certTerms } from '../parts.js';
+import { lead } from './cloudflare.js';
 import { doors, mayReach } from './doors.js';
 import { OSES, showCode, newCode } from './device.js';
 
@@ -22,12 +23,24 @@ export default async function access({ params, signal, refresh }) {
     const trouble = a.problem?.en && note('warn', tx(a.problem));
     const extra = h('div', { class: 'form' }), all = can('*'); // the server lets others change only the networks
     const lines = (s) => s.split(/[\s,]+/).filter(Boolean);
+    // The name leads here with an A record, or through the permanent tunnel of the connected Cloudflare account.
+    const way = () => {
+      const record = h('p', { class: 'small muted' }, a.publicIps?.length ? t('Its A record must point to {0}. ', 'A kaydı şunu göstermeli: {0}. ', a.publicIps.join(', ')) : t('Its A record must point to this machine. ', 'A kaydı bu makineyi göstermeli. '), certTerms());
+      if (!a.zones.length) return [record, all && h('p', { class: 'small muted' }, around(t('Is your domain at Cloudflare? {0}, and the panel needs no open port.', 'Alan adınız Cloudflare’de mi? {0}; o zaman panel için açık port gerekmez.'), h('a', { href: '#/settings/domains' }, t('Connect the account', 'Hesabı bağlayın'))))];
+      const box = check('viaTunnel', t('Through my Cloudflare tunnel', 'Cloudflare tünelim üzerinden'), a.via === 'tunnel', t('No open port and no A record. Gocker makes the DNS record and keeps the tunnel open. For names directly under {0}.', 'Açık port ve A kaydı gerekmez. DNS kaydını Gocker oluşturur ve tüneli açık tutar. {0} hemen altındaki adlar için.', a.zones.join(', ')));
+      const input = box.querySelector('input'), show = () => { record.hidden = input.checked; };
+      input.disabled = !all;
+      input.addEventListener('change', show);
+      show();
+      const now = a.via && (tx(a.tunnel.problem) ? status('bad', tx(a.tunnel.problem)) : a.tunnel.open ? status('ok', t('Tunnel open', 'Tünel açık')) : status('busy', t('Tunnel connecting', 'Tünel bağlanıyor')));
+      return [box, now, record];
+    };
     const draw = (mode) => fill(extra,
-      mode === 'public' && [all && !state.me.twoFactor && note('warn', t('First turn on two-step sign-in for your account.', 'Önce hesabınızda iki adımlı girişi açın.'), ' ', h('a', { href: '#/settings/profile' }, t('Open my profile', 'Profilimi aç'))), all && note('warn', t('Everyone on the internet will see the sign-in page. A tunnel is safer and just as easy to use.', 'İnternetteki herkes giriş sayfasını görür. Tünel daha güvenlidir ve kullanması da bir o kadar kolaydır.')), field('panelHost', t('Address of the panel', 'Panelin adresi'), { mono: true, value: a.panelHost, disabled: !all, placeholder: 'panel.example.com', help: all && [a.publicIps?.length ? t('Its A record must point to {0}. ', 'A kaydı şunu göstermeli: {0}. ', a.publicIps.join(', ')) : t('Its A record must point to this machine. ', 'A kaydı bu makineyi göstermeli. '), certTerms()] })],
+      mode === 'public' && [all && !state.me.twoFactor && note('warn', t('First turn on two-step sign-in for your account.', 'Önce hesabınızda iki adımlı girişi açın.'), ' ', h('a', { href: '#/settings/profile' }, t('Open my profile', 'Profilimi aç'))), all && note('warn', t('Everyone on the internet will see the sign-in page. A tunnel is safer and just as easy to use.', 'İnternetteki herkes giriş sayfasını görür. Tünel daha güvenlidir ve kullanması da bir o kadar kolaydır.')), field('panelHost', t('Address of the panel', 'Panelin adresi'), { mono: true, value: a.panelHost, disabled: !all, placeholder: 'panel.example.com', help: all && [t('A name of a domain you own.', 'Size ait bir alan adı altında bir ad.')] }), way()],
       mode !== 'local' && h('details', { open: a.allow.length > 0 || !all }, h('summary', null, t('Also let in these networks', 'Şu ağlara da izin ver')), field('allow', t('Networks', 'Ağlar'), { rows: 2, mono: true, value: a.allow.join('\n'), placeholder: '192.168.1.0/24', help: t('One per line. For example your home or office network. This connection is not encrypted; a tunnel is safer.', 'Her satıra bir tane. Örneğin ev ya da ofis ağınız. Bu bağlantı şifreli değildir; tünel daha güvenlidir.') })),
       h('details', { open: a.hosts.length > 0 }, h('summary', null, t('Names the panel answers to', 'Panelin yanıt verdiği adlar')), field('hosts', t('Names', 'Adlar'), { rows: 2, mono: true, value: a.hosts.join('\n'), disabled: !all, placeholder: 'server.local', help: t('Only if you open the panel by a name instead of its IP address.', 'Yalnızca paneli IP adresi yerine bir adla açıyorsanız.') })));
     draw(a.mode);
-    const save = async (v) => { await put('/access', { mode: v.mode, panelHost: v.panelHost ?? a.panelHost, allow: v.allow === undefined ? a.allow : lines(v.allow), hosts: v.hosts === undefined ? a.hosts : lines(v.hosts) }); decided(); toast(t('Saved', 'Kaydedildi')); refresh(); };
+    const save = async (v) => { const r = await lead((replace) => put('/access', { replace, mode: v.mode, panelHost: v.panelHost ?? a.panelHost, via: (v.viaTunnel ?? a.via === 'tunnel') ? 'tunnel' : '', allow: v.allow === undefined ? a.allow : lines(v.allow), hosts: v.hosts === undefined ? a.hosts : lines(v.hosts) })); if (!r) return; decided(); toast(t('Saved', 'Kaydedildi')); refresh(); };
     const body = [
       !all && note('info', t('Only owners and administrators can change this, because the links in invitation and password mails lead here.', 'Bunu yalnızca sahipler ve yöneticiler değiştirebilir, çünkü davet ve parola e-postalarındaki bağlantılar buraya gelir.'), a.mode !== 'local' && t(' You can change the list of networks.', ' Siz ağ listesini değiştirebilirsiniz.')),
       choices('mode', t('Who can open the panel', 'Paneli kim açabilir'), [
@@ -59,6 +72,6 @@ export default async function access({ params, signal, refresh }) {
     let turn = 0; // only the newest choice may draw
     const load = async () => { const my = ++turn; fill(out, skeleton()); try { const g = await get(`/tunnel/guide?method=${method}&os=${os}`, { signal }); if (my === turn) fill(out, h('div', { class: 'stack' }, h('div', null, h('h2', null, tx(g.title)), h('p', { class: 'muted' }, tx(g.intro))), steps(g.steps))); } catch (e) { if (my === turn && e.name !== 'AbortError') fill(out, note('bad', e.message)); } };
     load();
-    return h('div', { class: 'stack' }, choices('method', t('Method', 'Yöntem'), [{ value: 'ssh', icon: 'code', title: 'SSH', text: t('Nothing to install, one command.', 'Kurulum yok, tek komut.') }, { value: 'tailscale', icon: 'cloud', title: 'Tailscale', text: t('Easiest for several people; needs an account there.', 'Birkaç kişi için en kolayı; orada hesap ister.') }, { value: 'wireguard', icon: 'tunnel', title: 'WireGuard', text: t('What "My devices" uses, step by step.', '"Cihazlarım" bölümünün kullandığı, adım adım.') }], method, (v) => { method = v; load(); }), h('div', { style: 'max-width:260px' }, field('os', t('Your device', 'Cihazınız'), { value: os, options: OSES, onchange: (e) => { os = e.target.value; load(); } })), out);
+    return h('div', { class: 'stack' }, choices('method', t('Method', 'Yöntem'), [{ value: 'ssh', icon: 'code', title: 'SSH', text: t('Nothing to install, one command.', 'Kurulum yok, tek komut.') }, { value: 'tailscale', icon: 'cloud', title: 'Tailscale', text: t('Easiest for several people; needs an account there.', 'Birkaç kişi için en kolayı; orada hesap ister.') }, { value: 'cloudflare', icon: 'globe', title: 'Cloudflare Tunnel', text: t('A name of your own domain, without an open port.', 'Kendi alan adınızla, açık port olmadan.') }, { value: 'wireguard', icon: 'tunnel', title: 'WireGuard', text: t('What "My devices" uses, step by step.', '"Cihazlarım" bölümünün kullandığı, adım adım.') }], method, (v) => { method = v; load(); }), h('div', { style: 'max-width:260px' }, field('os', t('Your device', 'Cihazınız'), { value: os, options: OSES, onchange: (e) => { os = e.target.value; load(); } })), out);
   }
 }

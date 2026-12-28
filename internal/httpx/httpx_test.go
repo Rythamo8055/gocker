@@ -3,6 +3,7 @@ package httpx
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"io"
 	"log/slog"
 	"net/http"
@@ -229,5 +230,34 @@ func TestRightsTakenAway(t *testing.T) {
 	case <-ended:
 	case <-time.After(5 * time.Second):
 		t.Error("the live stream goes on after the rights were taken away")
+	}
+}
+
+func TestSecure(t *testing.T) {
+	for _, c := range []struct {
+		from, host, proto string
+		want              bool
+	}{
+		{"127.0.0.1:5", "panel.example.com", "https", true}, // cloudflared or nginx on this machine
+		{"[::1]:5", "panel.example.com:443", "HTTPS", true},
+		{"127.0.0.1:5", "panel.example.com", "http", false},
+		{"127.0.0.1:5", "panel.example.com", "", false},
+		{"127.0.0.1:5", "localhost:7878", "https", false},
+		{"127.0.0.1:5", "gocker.localhost:7878", "https", false},
+		{"127.0.0.1:5", "127.0.0.1:7878", "https", false},
+		{"[::1]:5", "[::1]:7878", "https", false},
+		{"192.168.1.7:5", "panel.example.com", "https", false}, // anybody can write that
+		{"", "panel.example.com", "https", false},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr, r.Host = c.from, c.host
+		r.Header.Set("X-Forwarded-Proto", c.proto)
+		if got := Secure(r); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+		r.TLS = &tls.ConnectionState{}
+		if !Secure(r) {
+			t.Errorf("%+v over TLS", c)
+		}
 	}
 }

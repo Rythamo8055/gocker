@@ -317,3 +317,44 @@ func TestVaultStore(t *testing.T) {
 	w.ok("owner", "PUT", "/variables/SMTP_PASS", `{"value":"by hand","source":"","secret":true}`)
 	w.ok("owner", "PUT", "/vault", `{"kind":"vault","address":"`+old.URL+`","token":"tok"}`)
 }
+
+// 1Password and Bitwarden name their places and keys in another way, and people hear what is wrong with theirs.
+func TestVaultManagers(t *testing.T) {
+	w := newWeb(t)
+	connect := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		const vault, item = "ytrfte14kw1uex5txaore1emkz", "2fcbqwe9ndg175zg2dzwftvkpa"
+		switch {
+		case r.Header.Get("Authorization") != "Bearer tok":
+			rw.WriteHeader(401)
+		case r.URL.Path == "/v1/vaults":
+			_, _ = fmt.Fprintf(rw, `[{"id":%q,"name":"Apps"}]`, vault)
+		case r.URL.Path == "/v1/vaults/"+vault+"/items" && strings.Contains(r.URL.Query().Get("filter"), "Twin"):
+			_, _ = fmt.Fprintf(rw, `[{"id":%q,"title":"Twin"},{"id":%q,"title":"Twin"}]`, item, vault)
+		case r.URL.Path == "/v1/vaults/"+vault+"/items":
+			_, _ = fmt.Fprintf(rw, `[{"id":%q,"title":"Mail"}]`, item)
+		default:
+			_, _ = fmt.Fprintf(rw, `{"id":%q,"fields":[{"id":"password","label":"password","value":"from-1password"}]}`, item)
+		}
+	}))
+	defer connect.Close()
+	refuse := func(path, body, code, says string) {
+		t.Helper()
+		status, got, out := w.call("owner", "PUT", path, body)
+		if status < 400 || got != code || !strings.Contains(fmt.Sprint(out), says) {
+			t.Errorf("%s %s: %d %s %v", path, body, status, got, out)
+		}
+	}
+	refuse("/vault", `{"kind":"1password","address":"`+connect.URL+`","token":"wrong"}`, "vault_key", "refuses the key")
+	refuse("/vault", `{"kind":"1password","address":"http://connect.example.com","token":"tok"}`, "not_encrypted", "")
+	refuse("/vault", `{"kind":"bitwarden","token":"my master password"}`, "bad_key", "machine account")
+	if out := w.ok("owner", "PUT", "/vault", `{"kind":"1password","address":"`+connect.URL+`","token":"tok"}`); out["connected"] != true || out["kind"] != "1password" {
+		t.Error(out)
+	}
+	refuse("/variables/SMTP_PASS", `{"source":"Mail"}`, "bad_place", "op://")
+	refuse("/variables/SMTP_PASS", `{"source":"op://Apps/Twin/password"}`, "vault_twice", "ID")
+	refuse("/variables/SMTP_PASS", `{"source":"op://Apps/Mail/other"}`, "vault_missing", "")
+	w.ok("owner", "PUT", "/variables/SMTP_PASS", `{"source":"op://Apps/Mail/password"}`)
+	if all, err := w.sharedByKey(bg); err != nil || all["SMTP_PASS"].Value != "from-1password" {
+		t.Errorf("%v %v", all, err)
+	}
+}

@@ -155,7 +155,7 @@ func (s *Service) reaches(next *policy, ip, at netip.Addr) bool {
 	switch {
 	case ip.IsLoopback() || s.isSelf(ip):
 		return true
-	case next.mode == modePublic && now.mode == modePublic && next.panelHost == now.panelHost:
+	case next.mode == modePublic && now.mode == modePublic && next.panelHost == now.panelHost && next.via == now.via:
 		return true // the public address stays as it is
 	case !next.allowedPlain(ip):
 		// Under a new public name nobody can tell yet whether it leads here and gets a certificate.

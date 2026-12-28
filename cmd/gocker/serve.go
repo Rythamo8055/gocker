@@ -261,7 +261,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	var jobs *tasks.Service
 	var copies *backup.Service
 	hookHost := func() string {
-		if tun.Mode() == "public" {
+		if tun.Mode() == "public" && tun.TunnelHost() == "" {
 			return tun.PanelHost()
 		}
 		return ""
@@ -275,8 +275,9 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 			return shares.Keep(ctx, name, token, connected)
 		},
 		PanelName: private, PanelAddress: func() string { _, at := tun.PrivateName(); return at }, PanelSecure: func() bool { return front.Secure(private()) },
-		OnPanel: func() { front.Retry(private()) },
+		OnPanel: func() { front.Retry(private()) }, Door: tun.TunnelHost,
 	})
+	tun.Names = names
 	rented := rent.New(rent.Options{Store: st, Audit: st, Notify: notes, Machines: machines, Person: auth.RequirePerson(), Base: rentBase(os.Getenv("GOCKER_RENT_API"))})
 	keepers := domains{names, rented.Domains()}
 	shields, err := shield.New(shield.Options{Store: st, Audit: st, Notify: notes, Confirm: auth.RequireConfirm(), Dir: cfg.Path("countries"), Machine: machine(cfg, tun.Port)})
@@ -293,7 +294,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		Seen: visits.Seen, Shield: shields, Company: people,
 		HTTPAddr: cfg.HTTPAddr, HTTPSAddr: cfg.HTTPSAddr, CertDir: cfg.Path("certs"), HTTPSPort: cfg.HTTPSPort, Front: cfg.Front,
 		Email:     func() string { return setting(st, deploy.SettingProxyEmail) },
-		PanelHost: hookHost, HookHost: hookHost, PrivateHost: names.PrivateName, DNS: keepers, Own: ownNames,
+		PanelHost: hookHost, HookHost: hookHost, TunnelHost: tun.TunnelHost, PrivateHost: names.PrivateName, DNS: keepers, Own: ownNames,
 		StatusHost: func() string { return sites.StatusHost() }, Status: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { sites.ServeStatus(w, r) }),
 		Panel:  http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { handler.ServeHTTP(w, r) }),
 		Hooks:  git.HookHandler(),

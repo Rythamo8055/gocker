@@ -42,8 +42,10 @@ type Options struct {
 	Email     func() string // told to the certificate authority when the account is created; may be ""
 	PanelHost func() string // the panel's public name, "" when it has none
 	Panel     http.Handler
-	HookHost  func() string // the name Git webhooks arrive at, "" when there is none
-	Hooks     http.Handler
+	// TunnelHost is the panel's public name when it leads through the permanent tunnel, else "". PanelHost is "" then.
+	TunnelHost func() string
+	HookHost   func() string // the name Git webhooks arrive at, "" when there is none
+	Hooks      http.Handler
 
 	StatusHost func() string // the name of the public status page, "" when there is none; may be nil
 	Status     http.Handler
@@ -409,6 +411,8 @@ func (p *Proxy) panelHost() string   { return hostFrom(p.o.PanelHost) }
 func (p *Proxy) hookHost() string    { return hostFrom(p.o.HookHost) }
 func (p *Proxy) privateHost() string { return hostFrom(p.o.PrivateHost) }
 func (p *Proxy) statusHost() string  { return hostFrom(p.o.StatusHost) }
+
+func (p *Proxy) tunnelHost() string { return hostFrom(p.o.TunnelHost) }
 
 func (p *Proxy) isPanel(host string) bool {
 	return host != "" && (host == p.panelHost() || host == p.privateHost())

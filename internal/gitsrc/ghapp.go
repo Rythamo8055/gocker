@@ -124,7 +124,7 @@ func panelAddress(c *gin.Context) string {
 	if u, err := url.Parse(c.GetHeader("Origin")); err == nil && u.Host != "" && (u.Scheme == "http" || u.Scheme == "https") {
 		return u.Scheme + "://" + u.Host
 	}
-	if c.Request.TLS != nil {
+	if httpx.Secure(c.Request) {
 		return "https://" + c.Request.Host
 	}
 	return "http://" + c.Request.Host

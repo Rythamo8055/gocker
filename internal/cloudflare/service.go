@@ -48,6 +48,8 @@ type Options struct {
 	PanelSecure  func() bool // whether the panel answers under that name over https
 	OnPanel      func()      // called when the panel's name was made to lead there; may be nil
 
+	Door func() string // the panel's public name when it leads through the permanent tunnel, else ""; may be nil
+
 	API string // "" = Cloudflare
 }
 
@@ -244,12 +246,18 @@ func (s *Service) arrange(ctx context.Context) {
 		slog.Error("the permanent tunnels cannot be read", "err", err)
 		return
 	}
-	want := map[string]tunnel{}
+	names := []string{}
+	if s.o.Door != nil && s.o.Door() != "" {
+		names = append(names, s.o.Door())
+	}
 	for _, d := range domains {
-		if d.Via != core.ViaTunnel {
-			continue
+		if d.Via == core.ViaTunnel {
+			names = append(names, d.Host)
 		}
-		if z, ok := s.zoneOf(d.Host); ok && tunnels[z.Account.ID].ID != "" {
+	}
+	want := map[string]tunnel{}
+	for _, name := range names {
+		if z, ok := s.zoneOf(name); ok && tunnels[z.Account.ID].ID != "" {
 			want[z.Account.ID] = tunnels[z.Account.ID]
 		}
 	}
@@ -532,6 +540,10 @@ func (s *Service) put(c *gin.Context) {
 // that come through a tunnel stop, because it is ours to run.
 func (s *Service) delete(c *gin.Context) {
 	ctx := c.Request.Context()
+	if s.o.Door != nil && s.o.Door() != "" {
+		httpx.Fail(c, errDoor)
+		return
+	}
 	if err := s.o.Store.SetSecretSetting(ctx, secretToken, ""); err != nil {
 		httpx.Fail(c, err)
 		return

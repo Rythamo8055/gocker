@@ -16,6 +16,9 @@ import (
 const mark = "Gocker " // begins the comment of every record we make; the panel's own sign follows
 
 var (
+	errDoor = core.Conflict("panel_in_tunnel", core.T(
+		"The panel itself is opened through this connection. Change that first under Private access → Who can open it.",
+		"Panelin kendisi bu bağlantı üzerinden açılıyor. Önce Özel erişim → Kim açabilir bölümünden bunu değiştirin."))
 	errNotCovered = core.Bad("host", "not_at_cloudflare", core.T(
 		"This name belongs to no domain of the connected Cloudflare account.",
 		"Bu ad, bağlı Cloudflare hesabındaki hiçbir alan adına ait değil."))

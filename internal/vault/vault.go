@@ -1,5 +1,5 @@
 // Package vault reads single values from the stores in which companies keep their secrets: HashiCorp Vault and OpenBao,
-// which answer the same requests, and in stores.go those that are a service.
+// which answer the same requests, in stores.go those that are a service, and in managers.go two password managers.
 package vault
 
 import (
@@ -31,6 +31,7 @@ var (
 	ErrClock   = errors.New("the clock of this machine is wrong")
 	ErrUnfit   = errors.New("not a text")
 	ErrMissing = errors.New("nothing is there")
+	ErrTwice   = errors.New("several have this name")
 	ErrAddress = errors.New("not the address of a vault")
 	ErrPlain   = errors.New("the token would travel unencrypted through the internet")
 	ErrPlace   = errors.New("not a place in a vault")
@@ -38,14 +39,15 @@ var (
 
 // Client asks one vault with one key. It is for one task: what it gets for the key is not renewed.
 type Client struct {
-	Kind                         string // HashiCorp, or one of those in stores.go
+	Kind                         string // HashiCorp, or one of those in stores.go and managers.go
 	Address, Namespace           string
 	Region                       string // Amazon
 	ID                           string // what belongs to the key: the access key ID, or the client ID
 	Project, Environment, Tenant string
 	Token                        string // the secret part
 
-	pass string // what the store gave out for the key
+	pass string        // what the store gave out for the key
+	keys bitwardenKeys // the same, to read what Bitwarden itself cannot
 }
 
 var client = &http.Client{

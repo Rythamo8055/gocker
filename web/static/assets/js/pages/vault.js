@@ -1,15 +1,17 @@
 // The store in which a company keeps its secrets. Shared variables can take their value from it.
 import { put, post, del } from '../api.js';
-import { t, tx, dateTime } from '../i18n.js';
+import { t, tx, around, dateTime } from '../i18n.js';
 import { h, fill, btn, card, form, field, dialog, confirm, status, toast, command } from '../ui.js';
 
-const names = { vault: 'HashiCorp Vault / OpenBao', aws: 'AWS Secrets Manager', azure: 'Azure Key Vault', doppler: 'Doppler', google: 'Google Secret Manager', infisical: 'Infisical' };
+const names = { '1password': '1Password', vault: 'HashiCorp Vault / OpenBao', aws: 'AWS Secrets Manager', azure: 'Azure Key Vault', bitwarden: 'Bitwarden Secrets Manager', doppler: 'Doppler', google: 'Google Secret Manager', infisical: 'Infisical' };
 const policy = '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"secretsmanager:GetSecretValue","Resource":"arn:aws:secretsmanager:REGION:ACCOUNT:secret:NAME-??????"}]}';
 
 // place says how a secret is named in the connected store.
 export function place(kind) {
   const json = t('If the value is JSON, add # and the name of the field.', 'Değer JSON ise # ve alanın adını ekleyin.');
   return {
+    '1password': { placeholder: 'op://Apps/Mail/password', help: t('In 1Password, “Copy Secret Reference” beside a field copies this. If a name has other characters than letters, digits, spaces and - _ . in it, use the ID.', '1Password\'de bir alanın yanındaki “Copy Secret Reference” bunu kopyalar. Bir adda harf, rakam, boşluk ve - _ . dışında karakter varsa kimliğini (ID) kullanın.') },
+    bitwarden: { placeholder: 'SMTP_PASSWORD', help: [t('The name of the secret or its ID.', 'Gizli bilginin adı ya da kimliği (ID).'), ' ', json] },
     aws: { placeholder: 'prod/blog#password', help: [t('The name of the secret, or its ARN.', 'Gizli bilginin adı ya da ARN değeri.'), ' ', json] },
     azure: { placeholder: 'blog-password', help: [t('The name of the secret.', 'Gizli bilginin adı.'), ' ', json] },
     doppler: { placeholder: 'SMTP_PASSWORD', help: [t('The name of the secret.', 'Gizli bilginin adı.'), ' ', json] },
@@ -19,7 +21,17 @@ export function place(kind) {
 }
 
 // guide is where people get a key that may read and nothing else.
+const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const guide = {
+  '1password': () => [
+    [h('p', { class: 'muted' }, around(t('1Password only lets programs in through a small server of your own, 1Password Connect. Open {0} at 1Password, press New Token or Create a Connect server and choose the vault your apps need, and no other. Private vaults cannot be used.', '1Password programlara yalnızca size ait küçük bir sunucu üzerinden, 1Password Connect ile izin verir. 1Password\'de {0} bölümünü açın, New Token ya da Create a Connect server düğmesine basın ve yalnızca uygulamalarınıza gereken kasayı seçin. Kişisel kasalar kullanılamaz.'), h('strong', null, 'Developer → Connect servers')))],
+    [h('p', { class: 'muted' }, around(t('Save the credentials file and start the server on this machine or in your own network, as {0} shows. Let its port 8080 answer only there, never on the internet.', 'Verilen kimlik dosyasını (credentials) kaydedin ve sunucuyu bu makinede ya da kendi ağınızda {0} sayfasında gösterildiği gibi başlatın. 8080 portu yalnızca orada yanıt versin, asla internete açılmasın.'), link('https://developer.1password.com/docs/connect/get-started/', '1Password Connect')))],
+    t('Give the token the right to read and nothing else, and paste it here. Note the day it runs out: Gocker cannot see that day.', 'Anahtara (token) yalnızca okuma izni verin ve buraya yapıştırın. Süresinin dolacağı günü not edin: Gocker o günü göremez.')],
+  bitwarden: () => [
+    t('This is for Bitwarden Secrets Manager, a part of Bitwarden made for servers. The vault with your own passwords stays closed to Gocker: it opens only with your master password, and that belongs on no server.', 'Bu, Bitwarden\'ın sunucular için yapılmış bölümü olan Secrets Manager içindir. Kendi parolalarınızın durduğu kasa Gocker\'a kapalı kalır: o yalnızca ana parolanızla açılır ve ana parola hiçbir sunucuda durmamalıdır.'),
+    t('In Bitwarden, switch to Secrets Manager and put the secrets your apps need into a project.', "Bitwarden'da Secrets Manager'a geçin ve uygulamalarınıza gereken gizli bilgileri bir projeye koyun."),
+    t('Create a machine account under New, open its tab Projects and add this project with Can read.', 'New altında bir makine hesabı (machine account) oluşturun, Projects sekmesini açıp bu projeyi Can read izniyle ekleyin.'),
+    t('Open its tab Access tokens, create one and copy it: Bitwarden shows it only once. Note the day it runs out if you choose one.', 'Access tokens sekmesinde bir anahtar oluşturup kopyalayın: Bitwarden onu yalnızca bir kez gösterir. Süre seçerseniz dolacağı günü not edin.')],
   vault: () => [t('Write a policy that may only read the paths your apps need, and create a renewable token with it. Gocker makes such a token last longer by itself.', 'Yalnızca uygulamalarınızın gerek duyduğu yolları okuyabilen bir ilke yazın ve onunla yenilenebilir bir anahtar oluşturun. Gocker böyle bir anahtarın süresini kendisi uzatır.')],
   aws: () => [
     [t('Open IAM in AWS and create this policy. Put in your region, the number of your account and the name of the secret.', "AWS'de IAM'i açıp bu ilkeyi oluşturun. Bölgenizi, hesap numaranızı ve gizli bilginin adını yazın."), command(policy, t('It may read this one secret and nothing else', 'Yalnızca bu gizli bilgiyi okuyabilir'))],
@@ -53,6 +65,8 @@ export function vaultCard(v, refresh) {
       const steps = guide[kind]();
       fill(box, h('details', { open: !kept }, h('summary', null, t('Where do I get the key?', 'Anahtarı nereden alırım?')), h('ol', { class: 'steps' }, steps.map((s) => h('li', null, h('div', { class: 'stack-s' }, [s].flat().map((x) => typeof x === 'string' ? h('p', { class: 'muted' }, x) : x)))))),
         {
+          '1password': () => [text('address', t('Address of the Connect server', 'Connect sunucusunun adresi'), { placeholder: 'http://127.0.0.1:8080' }), key(t('Token', 'Anahtar'))],
+          bitwarden: () => [text('address', t('Address', 'Adres'), { value: old.address || 'https://bitwarden.com', help: t('Europe: https://bitwarden.eu. Or the address of your own.', 'Avrupa: https://bitwarden.eu. Ya da kendi sunucunuzun adresi.') }), key(t('Access token of the machine account', 'Makine hesabının erişim anahtarı (access token)'), { placeholder: kept ? t('hidden, type to replace', 'gizli, değiştirmek için yazın') : '0.…' })],
           vault: () => [text('address', t('Address', 'Adres'), { placeholder: 'https://vault.example.com:8200' }), key(t('Token', 'Anahtar')), text('namespace', t('Namespace, if you use them', 'Ad alanı, kullanıyorsanız'), { required: false })],
           aws: () => [text('region', t('Region', 'Bölge'), { placeholder: 'eu-central-1' }), text('id', t('Access key ID', 'Erişim anahtarı kimliği (access key ID)'), { placeholder: 'AKIA…' }), key(t('Secret access key', 'Gizli erişim anahtarı (secret access key)'))],
           azure: () => [text('address', t('Name of the key vault', 'Anahtar kasasının adı'), { placeholder: 'my-company' }), text('tenant', t('Directory (tenant) ID', 'Dizin (tenant) kimliği')), text('id', t('Application (client) ID', 'Uygulama (client) kimliği')), key(t('Client secret, its value', 'İstemci gizli anahtarının (client secret) değeri'))],
@@ -83,7 +97,7 @@ export function vaultCard(v, refresh) {
     return f;
   });
   const off = async () => { if (await confirm(t('Disconnect the vault?', 'Kasa bağlantısı kesilsin mi?'), t('Gocker forgets its address and token. Nothing changes in the vault.', 'Gocker adresini ve anahtarını unutur. Kasada hiçbir şey değişmez.'), t('Disconnect', 'Bağlantıyı kes'), { danger: true })) { await del('/vault'); refresh(); } };
-  return card(t('Vault', 'Kasa'), h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Does your company keep its secrets in a store such as HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager, Doppler or Infisical? A shared variable can take its value from there. Gocker reads it again for every new version, and keeps the last value in case the store is away. One store can be connected at a time.', 'Şirketiniz gizli bilgilerini HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager, Doppler ya da Infisical gibi bir yerde mi tutuyor? Ortak bir değişken değerini oradan alabilir. Gocker onu her yeni sürümde yeniden okur, oraya ulaşılamazsa diye son değeri saklar. Aynı anda tek bir yer bağlanabilir.')),
+  return card(t('Vault', 'Kasa'), h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Does your company keep its secrets in a store such as HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager, Doppler, Infisical, 1Password or Bitwarden Secrets Manager? A shared variable can take its value from there. Gocker reads it again for every new version, and keeps the last value in case the store is away. One store can be connected at a time.', 'Şirketiniz gizli bilgilerini HashiCorp Vault, AWS Secrets Manager, Azure Key Vault, Google Secret Manager, Doppler, Infisical, 1Password ya da Bitwarden Secrets Manager gibi bir yerde mi tutuyor? Ortak bir değişken değerini oradan alabilir. Gocker onu her yeni sürümde yeniden okur, oraya ulaşılamazsa diye son değeri saklar. Aynı anda tek bir yer bağlanabilir.')),
     v.connected && h('div', { class: 'stack-xs' }, tx(v.problem) ? status('bad', tx(v.problem)) : status('ok', t('Connected', 'Bağlı')), h('div', { class: 'small muted break' }, [names[v.kind], v.address || v.region, v.environment].filter(Boolean).join(' · ')),
       v.runsOutAt > 0 && !v.renewable && h('div', { class: 'small' }, t('The token runs out on {0}. Put in a new one before that.', 'Anahtarın süresi {0} tarihinde doluyor. Ondan önce yenisini girin.', dateTime(v.runsOutAt)))),
     h('div', { class: 'row' }, btn(v.connected ? t('Change', 'Değiştir') : t('Connect', 'Bağla'), edit, { icon: v.connected ? '' : 'key' }), v.connected && btn(t('Disconnect', 'Bağlantıyı kes'), off, { kind: 'quiet' }))));

@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/boracomet/gocker/internal/core"
+	"github.com/boracomet/gocker/internal/httpx"
 )
 
 // Step is one instruction for a person. A line break in Body starts a new paragraph.
@@ -133,7 +134,7 @@ const devicesPage = "/access/devices"
 // a window that shows something only once can stay open.
 func pageLink(c *gin.Context, page string) string {
 	scheme := "http"
-	if c.Request.TLS != nil {
+	if httpx.Secure(c.Request) {
 		scheme = "https"
 	}
 	return scheme + "://" + c.Request.Host + "/#" + page

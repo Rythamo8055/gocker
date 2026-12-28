@@ -4,6 +4,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/boracomet/gocker/internal/core"
 )
 
 // Access modes.
@@ -22,6 +24,7 @@ type policy struct {
 	names     []string // the same names in the order they were written, panelHost last
 	ownHost   string   // the first name the owner gave the panel for private access, or ""
 	panelHost string
+	via       string // how the panelHost leads here, see accessSettings
 
 	// A saved row that cannot be read. What it said is unknown, so nothing it might have opened is open.
 	accessDamaged, tunnelDamaged bool
@@ -31,7 +34,7 @@ type policy struct {
 const ownName = "gocker.localhost"
 
 func newPolicy(a accessSettings, network netip.Prefix) (*policy, error) {
-	p := &policy{mode: a.Mode, network: network, panelHost: a.PanelHost, hosts: map[string]bool{}}
+	p := &policy{mode: a.Mode, network: network, panelHost: a.PanelHost, via: a.Via, hosts: map[string]bool{}}
 	for _, c := range a.Allow {
 		pre, err := netip.ParsePrefix(c)
 		if err != nil {
@@ -113,6 +116,14 @@ func (s *Service) Mode() string { return s.policy.Load().mode }
 
 // PanelHost is the panel's own domain name, or "".
 func (s *Service) PanelHost() string { return s.policy.Load().panelHost }
+
+// TunnelHost is the same name when it leads through the permanent tunnel, else "".
+func (s *Service) TunnelHost() string {
+	if p := s.policy.Load(); p.mode == modePublic && p.via == core.ViaTunnel {
+		return p.panelHost
+	}
+	return ""
+}
 
 // PanelNames lists every name the owner chose for the panel. No app may take one of them.
 func (s *Service) PanelNames() []string { return slices.Clone(s.policy.Load().names) }

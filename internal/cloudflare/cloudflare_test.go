@@ -471,6 +471,47 @@ func TestTunnel(t *testing.T) {
 	<-ended
 }
 
+// The panel's own name needs the tunnel too, without being the domain of an app.
+func TestDoor(t *testing.T) {
+	door := ""
+	runs, ends := make(chan string, 5), make(chan string, 5)
+	b := newBench(t, func(o *Options) {
+		o.Door = func() string { return door }
+		o.Keep = func(ctx context.Context, name, _ string, _ func(bool)) error {
+			runs <- name
+			<-ctx.Done()
+			ends <- name
+			return ctx.Err()
+		}
+	})
+	b.connect()
+	if err := b.Through(t.Context(), "panel.example.com", false); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	b.arrange(ctx)
+	if len(b.open) != 0 {
+		t.Error("a tunnel that nobody needs")
+	}
+	door = "panel.example.com"
+	b.arrange(ctx)
+	name := <-runs
+	if got := b.api.list(door); got != "CNAME "+name+".cfargotunnel.com true" {
+		t.Error(got)
+	}
+	if code, out := b.do("DELETE", "/cloudflare", ""); code != 409 || !strings.Contains(out, "panel_in_tunnel") {
+		t.Error("the panel would be gone", code, out)
+	}
+	door = ""
+	b.arrange(ctx)
+	if got := <-ends; got != name {
+		t.Error(got)
+	}
+	if code, out := b.do("DELETE", "/cloudflare", ""); code != 200 {
+		t.Error(code, out)
+	}
+}
+
 func TestPanelName(t *testing.T) {
 	name, address, asked := "", "", 0
 	b := newBench(t, func(o *Options) {

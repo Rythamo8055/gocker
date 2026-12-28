@@ -60,11 +60,23 @@ type Service struct {
 	Awake    core.Awake // wakes an app that sleeps, for as long as somebody uses it
 	HereSSH  func(ctx context.Context) int
 
+	// Names lead the panel's public name through the permanent tunnel of a Cloudflare account; nil without. Set it before Run.
+	Names Names
+
 	// Tests replace these.
 	listen     func(addr string) (net.Listener, error)
 	interfaces func() ([]iface, error)
 	udpTaken   func(port int) bool
 	live       func(ctx context.Context, publicKey string) (handshakes map[string]int64, ok bool)
+}
+
+// Names is the connection to Cloudflare.
+type Names interface {
+	Zones() []string
+	Through(ctx context.Context, host string, replace bool) error
+	Forget(ctx context.Context, host string) error
+	Tunnel(host string) (open bool, problem core.Text)
+	Wake()
 }
 
 var (

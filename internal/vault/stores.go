@@ -99,6 +99,15 @@ func (c *Client) Clean() error {
 		}
 		c.Address, c.Tenant, c.ID = "https://"+name+azureEnd, in.Tenant, in.ID
 		return match(part{"tenant", c.Tenant, azureTenant}, part{"id", c.ID, plainID})
+	case OnePassword:
+		c.Address, err = CleanAddress(in.Address)
+		return err
+	case Bitwarden:
+		if in.Token != "" && !bitwardenToken.MatchString(in.Token) {
+			return Wrong("token")
+		}
+		c.Address, err = bitwardenAt(in.Address)
+		return err
 	case Doppler:
 	default:
 		return Wrong("kind")
@@ -135,6 +144,13 @@ func (c *Client) Split(place string) (path, field string, err error) {
 	if c.Kind == HashiCorp {
 		return Split(place)
 	}
+	if c.Kind == OnePassword {
+		path, field, ok := splitOne(strings.TrimSpace(place))
+		if !ok || len(place) > 500 {
+			return "", "", ErrPlace
+		}
+		return path, field, nil
+	}
 	path, field, named := strings.Cut(strings.TrimSpace(place), "#")
 	if named && field == "" || len(place) > 500 {
 		return "", "", ErrPlace
@@ -149,6 +165,8 @@ func (c *Client) Split(place string) (path, field string, err error) {
 		ok = azureName.MatchString(path)
 	case Doppler:
 		ok = dopplerName.MatchString(path)
+	case Bitwarden:
+		ok = path != ""
 	case Infisical:
 		path = strings.Trim(path, "/")
 		ok = true
@@ -169,8 +187,11 @@ func (c *Client) Read(ctx context.Context, path string) (map[string]string, erro
 	}
 	ctx, cancel := context.WithTimeout(ctx, askTime)
 	defer cancel()
+	if c.Kind == OnePassword {
+		return c.readOne(ctx, path)
+	}
 	read := map[string]func(context.Context, string) (string, error){
-		Amazon: c.readAmazon, Infisical: c.readInfisical, Doppler: c.readDoppler, Google: c.readGoogle, Azure: c.readAzure,
+		Amazon: c.readAmazon, Infisical: c.readInfisical, Doppler: c.readDoppler, Google: c.readGoogle, Azure: c.readAzure, Bitwarden: c.readBitwarden,
 	}[c.Kind]
 	if read == nil {
 		return nil, Wrong("kind")
@@ -202,6 +223,10 @@ func (c *Client) Look(ctx context.Context) (Life, error) {
 		return Life{}, c.get(ctx, dopplerAt+"/me", c.Token, nil) // https://docs.doppler.com/reference/auth-me
 	case Google:
 		return Life{}, c.enterGoogle(ctx)
+	case OnePassword:
+		return Life{}, c.lookOne(ctx)
+	case Bitwarden:
+		return Life{}, c.enterBitwarden(ctx)
 	case Azure:
 		if err := c.enterAzure(ctx); err != nil {
 			return Life{}, err
@@ -252,10 +277,7 @@ func meaning(status int) error {
 
 // get asks with a pass and understands the usual numbers.
 func (c *Client) get(ctx context.Context, to, pass string, out any) error {
-	status, raw, err := send(ctx, http.MethodGet, to, "", func(r *http.Request) {
-		r.Header.Set("Authorization", "Bearer "+pass)
-		r.Header.Set("Accept", "application/json")
-	})
+	status, raw, err := send(ctx, http.MethodGet, to, "", bearer(pass))
 	if err == nil {
 		err = meaning(status)
 	}
@@ -482,9 +504,15 @@ func (c *Client) readAzure(ctx context.Context, name string) (string, error) {
 
 // enter changes a key into a pass, as OAuth 2.0 describes it (https://datatracker.ietf.org/doc/html/rfc6749#section-5).
 func (c *Client) enter(ctx context.Context, at, body string) error {
+	_, err := c.enterWith(ctx, at, body)
+	return err
+}
+
+// enterWith also returns the answer, for those that put more into it.
+func (c *Client) enterWith(ctx context.Context, at, body string) ([]byte, error) {
 	status, raw, err := send(ctx, http.MethodPost, at, body, form)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var out struct {
 		Token  string `json:"access_token"`
@@ -494,16 +522,16 @@ func (c *Client) enter(ctx context.Context, at, body string) error {
 	known := json.Unmarshal(raw, &out) == nil
 	switch {
 	case status == http.StatusTooManyRequests:
-		return ErrBusy
+		return nil, ErrBusy
 	case strings.Contains(out.Reason, "reasonable timeframe"), strings.Contains(out.Reason, "short-lived token"):
-		return ErrClock
+		return nil, ErrClock
 	case known && out.Error != "" && status < 500:
-		return ErrKey
+		return nil, ErrKey
 	case status >= 300:
-		return fmt.Errorf("the vault answered %d", status)
+		return nil, fmt.Errorf("the vault answered %d", status)
 	case !known || out.Token == "":
-		return ErrAddress
+		return nil, ErrAddress
 	}
 	c.pass = out.Token
-	return nil
+	return raw, nil
 }

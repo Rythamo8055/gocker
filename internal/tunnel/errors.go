@@ -22,6 +22,12 @@ var (
 
 	errPanelHostNeeded = core.Bad("panelHost", "panel_host_required", core.T("To open the panel to everyone, first enter a domain name for it that points to this server.", "Paneli herkese açmak için önce bu sunucuyu gösteren bir alan adı girin."))
 
+	errVia = core.Bad("via", "bad_choice", core.T("Please choose one of the options.", "Lütfen seçeneklerden birini seçin."))
+
+	errNoCloudflare = core.Bad("panelHost", "not_at_cloudflare", core.T("This name does not belong to a domain of your connected Cloudflare account. Connect it first under Settings → Domains, or choose another name.", "Bu ad, bağlı Cloudflare hesabınızdaki bir alan adına ait değil. Önce Ayarlar → Alan adları bölümünden bağlayın ya da başka bir ad seçin."))
+
+	errTooDeep = core.Bad("panelHost", "tunnel_one_level", core.T("Through the tunnel the free certificate of Cloudflare only covers names directly under your domain, such as panel.example.com.", "Tünelde Cloudflare’in ücretsiz sertifikası yalnızca alan adınızın hemen altındaki adları kapsar, örneğin panel.ornek.com."))
+
 	errTwoFactorNeeded = core.Conflict("two_factor_required", core.T("Turn on two-step sign-in for your own account first, then open the panel to everyone.", "Önce kendi hesabınız için iki adımlı girişi açın, sonra paneli herkese açın."))
 
 	errLockOut = core.Conflict("would_lock_you_out", core.T("With these settings you could not open the panel any more from where you are now. Connect through the tunnel or over SSH first, then change this again.", "Bu ayarlarla paneli şu an bulunduğunuz yerden bir daha açamazdınız. Önce tünelden ya da SSH ile bağlanın, sonra bu ayarı yeniden değiştirin."))
@@ -86,7 +92,7 @@ var (
 
 	errOS = core.Bad("os", "bad_os", core.T("Choose the operating system from the list.", "İşletim sistemini listeden seçin."))
 
-	errMethod = core.Bad("method", "bad_method", core.T("Choose WireGuard, SSH or Tailscale.", "WireGuard, SSH veya Tailscale seçin."))
+	errMethod = core.Bad("method", "bad_method", core.T("Choose WireGuard, SSH, Tailscale or Cloudflare.", "WireGuard, SSH, Tailscale ya da Cloudflare seçin."))
 )
 
 // errNameUsed is for a panel name that one of the apps already has.
