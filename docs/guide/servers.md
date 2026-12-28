@@ -61,6 +61,10 @@ A server was cancelled or its disk broke? Delete its apps as usual. Gocker sees 
 
 When you delete an app without its data, the data stays on the disk. The owner finds it under **Resources**, to delete it or to copy it into another app.
 
+## Other containers on a machine
+
+Containers that Gocker did not start stand under **Resources**, on this machine and on your servers: name, image, state and open ports. Gocker only shows them and never touches them.
+
 ## Several copies of an app
 
 Under **How many copies run** an app gets more copies, and with **Run on several machines** they spread over your servers. The copies share the visitors, and when one stops, the others answer.

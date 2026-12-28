@@ -60,6 +60,17 @@ sudo gocker restore panel-backup.tar.gz
 sudo gocker service start
 ```
 
+### The old machine is gone
+
+If your copies lie in a storage elsewhere, the new machine needs nothing else. Install Gocker there and open its first page. Choose **The old machine is gone, my backups are in a storage**, and enter the storage and the passphrase. Gocker shows what it finds, and one button brings back the panel and then every app with its data. You sign in with your old account.
+
+- What comes back is as old as the newest copy of each app.
+- An app whose copy cannot be read is named, and you can try it again. Its copies in the storage are kept until its data is back.
+- DNS records you look after yourself have to lead to the new machine.
+- Do not switch the old machine on again. Two panels would then look after the same names.
+
+### From a file
+
 For an encrypted backup, set its passphrase in `GOCKER_BACKUP_PASSPHRASE`. Code you sent as a folder comes back with it. The copy that Gocker makes by itself before an update leaves that code out.
 
 The panel is then as it was on the day of the backup. It does not know a server that you opened at a company after that day, and that server goes on costing money. Look at the company's own page.

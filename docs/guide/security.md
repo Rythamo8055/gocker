@@ -89,6 +89,8 @@ gocker scan . --online
 
 The exit code is 1 when something serious was found.
 
+An app can also [stop a version with an urgent hole](versions.md#stop-a-version-with-an-urgent-hole) before visitors get it.
+
 ## Secrets
 
 - Write passwords and keys under **Variables** and mark them as secret. They are stored encrypted and never shown again.

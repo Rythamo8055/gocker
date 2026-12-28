@@ -78,6 +78,9 @@ func commands() []command {
 		{
 			name: "approve", usage: core.T("approve <app> [--anyway] [--no-wait]", "approve <uygulama> [--anyway] [--no-wait]"), min: 1, max: 1, options: []option{anyway, noWait}, run: (*session).approve,
 			about:   core.T("let a version go live that waits for approval", "onay bekleyen bir sürümü yayına alır"),
+			more: core.T(
+				"A version that was stopped because of an urgent hole only goes live with --anyway.",
+				"Acil bir açık yüzünden durdurulan bir sürüm yalnızca --anyway ile yayına girer."),
 			example: "gocker approve blog",
 		},
 		{

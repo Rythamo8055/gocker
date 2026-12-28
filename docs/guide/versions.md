@@ -84,6 +84,16 @@ When code comes from a push, Gocker does not know who sent it. It shows the auth
 
 You can also keep evenings, weekends or holidays quiet. New code is built during that time and goes live at the end. Going back is always possible.
 
+### Stop a version with an urgent hole
+
+In the same place you choose what happens **when the security check finds something urgent**:
+
+- **Go on.** The version goes live, and you are told what was found. This is the default.
+- **Stop the version.** Gocker looks before it goes live. With an urgent finding it waits, and what is live stays. When the check cannot be done, the version goes live.
+- **Stop it, also without an answer.** The same, and a version that could not be checked waits too.
+
+Urgent are, for example, a key left in the code or a package with a dangerous hole that has a fix. Repair it and publish again, or let the version through with **Publish anyway** or `gocker approve blog --anyway`. Packages are only compared when that is [switched on](security.md#security-scan).
+
 ## A preview for every pull request
 
 Gocker can give every open pull request its own app with its own address. It follows the branch, and when the request is closed, the preview is deleted with its data. This works with GitHub, GitLab and Gitea.

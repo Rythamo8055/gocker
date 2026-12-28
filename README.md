@@ -277,4 +277,6 @@ Want to help, with code or with words? [CONTRIBUTING.md](CONTRIBUTING.md) says h
 
 ## Credits
 
+The logos of operating systems come from [Font Awesome Free](https://fontawesome.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
 The mascot is an original drawing inspired by the Go gopher designed by Renée French ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Gocker is an independent project and is not affiliated with Docker, Inc. or the Go project.

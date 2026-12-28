@@ -69,6 +69,10 @@ Cloudflare gives out a random address that ends in `trycloudflare.com`. You need
 
 > This is for trying things out, not for a real site. Cloudflare promises no uptime and allows 200 requests at the same time.
 
+## All addresses in one place
+
+**Sites → Addresses** lists the addresses of all apps with their state. **Add an address** there asks for the app and opens its page.
+
 ## Let Gocker make the DNS records
 
 Connect the account of the company that looks after the DNS of your domain, under **Settings → Domains**. The page lists the companies Gocker knows and shows, step by step, how to make the key. Gocker can then
