@@ -130,3 +130,13 @@ func Tag(code string) string {
 	}
 	return code
 }
+
+// RTL tells whether a language is written from right to left, for its code or its tag.
+func RTL(tag string) bool {
+	base, _, _ := strings.Cut(tag, "-")
+	switch base {
+	case "ar", "ckb", "dv", "fa", "he", "ks", "ps", "sd", "ug", "ur", "yi":
+		return true
+	}
+	return false
+}

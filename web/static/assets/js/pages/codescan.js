@@ -88,10 +88,10 @@ export async function codeScan(app, signal) {
   };
   const pack = (p) => fold((p.all[0].ignored ? ' ignored ' : '') + p.name, { style: 'display:block' },
     line(p.name, [update(p.versions.join(', '), p.fixedIn), t('{0} known holes', 'bilinen {0} açık', p.all.length), p.open > 0 && t('{0} without a fix so far', '{0} tanesinin henüz düzeltmesi yok', p.open)].filter(Boolean).join(' · '), p.severity),
-    h('div', { style: 'padding-left:1.1rem' }, p.fixedIn && h('p', null, tx(p.all.find((f) => parts(f.fixedIn).includes(p.fixedIn)).fix)), h('div', { class: 'list' }, p.all.sort(worst).map((f) => finding(f, true)))));
+    h('div', { style: 'padding-inline-start:1.1rem' }, p.fixedIn && h('p', null, tx(p.all.find((f) => parts(f.fixedIn).includes(p.fixedIn)).fix)), h('div', { class: 'list' }, p.all.sort(worst).map((f) => finding(f, true)))));
   const finding = (f, nested) => fold(f.key, { style: 'display:block' + (nested ? ';padding-inline:0' : '') },
     line(nested ? f.advisory || tx(f.title) : tx(f.title), f.package ? (nested ? '' : f.package + ' ') + update(f.version, f.fixedIn) : f.file + (f.line ? ':' + f.line : ''), f.severity),
-    h('div', { class: 'stack-s', style: 'padding-left:1.1rem' }, h('p', { class: 'muted' }, tx(f.detail)), h('p', null, tx(f.fix)), f.package && f.kind !== 'image' && h('p', { class: 'small muted break' }, t('Found in {0}', 'Bulunduğu dosya: {0}', f.file)), h('div', { class: 'row' }, f.link && btn(f.advisory || t('Read more', 'Ayrıntılar'), null, { href: f.link, target: '_blank', icon: 'open', kind: 's' }), manage && btn(f.ignored ? t('Show it again', 'Yeniden göster') : t('Ignore this', 'Bunu yok say'), async () => { await post(`/apps/${app.id}/scan/ignore`, { key: f.key, ignored: !f.ignored }); await poll(); }, { kind: 's quiet' }))));
+    h('div', { class: 'stack-s', style: 'padding-inline-start:1.1rem' }, h('p', { class: 'muted' }, tx(f.detail)), h('p', null, tx(f.fix)), f.package && f.kind !== 'image' && h('p', { class: 'small muted break' }, t('Found in {0}', 'Bulunduğu dosya: {0}', f.file)), h('div', { class: 'row' }, f.link && btn(f.advisory || t('Read more', 'Ayrıntılar'), null, { href: f.link, target: '_blank', icon: 'open', kind: 's' }), manage && btn(f.ignored ? t('Show it again', 'Yeniden göster') : t('Ignore this', 'Bunu yok say'), async () => { await post(`/apps/${app.id}/scan/ignore`, { key: f.key, ignored: !f.ignored }); await poll(); }, { kind: 's quiet' }))));
   await load();
   return box;
 }

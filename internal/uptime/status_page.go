@@ -210,9 +210,9 @@ func lasted(d time.Duration) core.Text {
 
 // Read when somebody opens the page for the first time.
 var statusHTML = sync.OnceValue(func() *template.Template {
-	return template.Must(template.New("status").Parse(strings.TrimSpace(`
+	return template.Must(template.New("status").Funcs(template.FuncMap{"rtl": lang.RTL}).Parse(strings.TrimSpace(`
 <!doctype html>
-<html lang="{{.Lang}}">
+<html lang="{{.Lang}}"{{if rtl .Lang}} dir="rtl"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -229,9 +229,9 @@ h2{margin:32px 0 12px;font-size:1.1rem}
 p{margin:0}
 ul{list-style:none;margin:0;padding:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px}
-.sum{padding:18px 20px;font-size:1.15rem;font-weight:600;border-left:6px solid var(--none)}
-.sum.up{border-left-color:var(--ok)}
-.sum.down{border-left-color:var(--bad)}
+.sum{padding:18px 20px;font-size:1.15rem;font-weight:600;border-inline-start:6px solid var(--none)}
+.sum.up{border-inline-start-color:var(--ok)}
+.sum.down{border-inline-start-color:var(--bad)}
 .say{margin-top:16px;padding:18px 20px}
 .say p:first-child{white-space:pre-line}
 .list{margin-top:16px}

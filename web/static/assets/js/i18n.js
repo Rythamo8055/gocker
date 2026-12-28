@@ -3,9 +3,11 @@
 // Values are {0}, {1}: t('Hello {0}', 'Merhaba {0}', name).
 export const LANGS = [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['pt', 'Português (Brasil)'], ['tr', 'Türkçe'], ['zh', '简体中文'], ['ja', '日本語'], ['ko', '한국어']];
 const TAGS = { en: 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', pt: 'pt-BR', tr: 'tr-TR', zh: 'zh-Hans-CN', ja: 'ja-JP', ko: 'ko-KR' };
+const RTL = ['ar', 'ckb', 'dv', 'fa', 'he', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi']; // written from right to left
 let locale = 'en', book = {};
 
 export const lang = () => locale;
+export const rtl = () => RTL.includes(locale);
 // setLang changes the language of everything that is drawn from now on.
 export async function setLang(l) {
   if (!TAGS[l]) l = 'en';
@@ -19,6 +21,7 @@ export async function setLang(l) {
   locale = l;
   book = next;
   document.documentElement.lang = TAGS[l];
+  document.documentElement.dir = rtl() ? 'rtl' : 'ltr';
   try { localStorage.setItem('gocker.locale', l); } catch { /* not kept */ }
 }
 
@@ -41,7 +44,8 @@ export function bytes(n) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  return num(n, n < 10 && i > 1 ? 1 : 0) + ' ' + units[i];
+  const text = num(n, n < 10 && i > 1 ? 1 : 0) + ' ' + units[i];
+  return rtl() ? '\u2066' + text + '\u2069' : text; // keeps the number before its unit
 }
 export const dateTime = (ms) => new Intl.DateTimeFormat(tag(), { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
 export const clock = (ms) => new Intl.DateTimeFormat(tag(), { hour: '2-digit', minute: '2-digit' }).format(ms);

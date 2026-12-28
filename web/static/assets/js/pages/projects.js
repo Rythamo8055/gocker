@@ -24,7 +24,7 @@ export const givenList = (list, text) => list.length > 0 && h('div', { class: 's
 const late = (apps) => dialog(t('Saved', 'Kaydedildi'), (close) => {
   const mine = apps.filter((a) => a.level !== 'view');
   return h('div', { class: 'stack' }, h('p', null, t('These apps get the new values when they are published again:', 'Şu uygulamalar yeni değerleri yeniden yayınlanınca alır:')),
-    h('ul', { style: 'margin:0;padding-left:1.2rem' }, apps.map((a) => h('li', null, h('a', { href: '#/apps/' + a.id }, a.name)))),
+    h('ul', { style: 'margin:0;padding-inline-start:1.2rem' }, apps.map((a) => h('li', null, h('a', { href: '#/apps/' + a.id }, a.name)))),
     h('div', { class: 'dlg-foot' }, btn(t('Later', 'Sonra'), () => close()), mine.length > 0 && btn(t('Publish them now', 'Şimdi yayınla'), async () => {
       const failed = [];
       for (const a of mine) await post(`/apps/${a.id}/deploy`, {}).catch((e) => failed.push(`${a.name}: ${e.message}`));
@@ -55,7 +55,7 @@ async function keepApart(p) {
       : t('The apps of this project share the network with all other apps again. They reach each other, and everybody else in that network.', 'Bu projenin uygulamaları ağı yeniden bütün diğer uygulamalarla paylaşır. Birbirlerine ve o ağdaki herkese ulaşırlar.')),
     h('p', null, t('Running apps change their network without a restart. Connections that are open at that moment break, and a page may not answer for a few seconds. In rare cases Docker loses the port of an app; then that app is started again.', 'Çalışan uygulamalar yeniden başlatılmadan ağ değiştirir. O anda açık olan bağlantılar kopar, bir sayfa birkaç saniye yanıt vermeyebilir. Docker nadiren bir uygulamanın portunu kaybeder; o zaman o uygulama yeniden başlatılır.')),
     on && (v.cuts.length > 0 || v.unseen > 0) && note('warn', h('p', null, t('These apps seem to use each other and will no longer reach each other:', 'Şu uygulamalar birbirini kullanıyor gibi görünüyor ve artık birbirine ulaşamayacak:')),
-      h('ul', { style: 'margin:0;padding-left:1.2rem' }, v.cuts.map((c) => h('li', null, `${c.from} → ${c.to}`)), v.unseen > 0 && h('li', null, t('and {0} more with apps that you may not see', 've göremediğiniz uygulamalarla {0} tane daha', v.unseen)))),
+      h('ul', { style: 'margin:0;padding-inline-start:1.2rem' }, v.cuts.map((c) => h('li', null, `${c.from} → ${c.to}`)), v.unseen > 0 && h('li', null, t('and {0} more with apps that you may not see', 've göremediğiniz uygulamalarla {0} tane daha', v.unseen)))),
     on && hostsNote(v.hosts), on && looseNote(v.loose),
     on && h('p', { class: 'small muted' }, t('This separates networks, not machines. Containers of one machine still share its kernel, so it does not replace a machine of its own for people you do not trust.', 'Bu, makineleri değil ağları ayırır. Bir makinedeki konteynerler aynı çekirdeği paylaşmaya devam eder; bu yüzden güvenmediğiniz kişiler için ayrı bir makinenin yerini tutmaz.')),
     h('div', { class: 'dlg-foot' }, btn(t('Cancel', 'Vazgeç'), () => close()), btn(on ? t('Keep it apart', 'Ayrı tut') : t('Share the network', 'Ağı paylaş'), async () => { await put(`/projects/${p.id}/apart`, { apart: on }); close(true); }, { kind: 'primary' }))));

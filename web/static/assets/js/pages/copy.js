@@ -28,7 +28,7 @@ export function copyNote(a, reaches) {
   if (a.latest) return null;
   const to = [...new Set(reaches.map((r) => r.app))];
   return note(to.length ? 'warn' : 'info', h('strong', null, t('This app has not started yet.', 'Bu uygulama henüz başlamadı.')),
-    to.length ? [h('p', null, t('Some of its variables lead to other apps. If you leave them, it works with the same data as those:', 'Bazı değişkenleri başka uygulamalara gidiyor. Böyle bırakırsanız onlarla aynı verileri kullanır:')), h('ul', { style: 'margin:.3rem 0;padding-left:1.2rem' }, to.map((app) => h('li', null, h('strong', null, app), ': ', h('span', { class: 'mono break' }, reaches.filter((r) => r.app === app).map((r) => r.key).join(', ')))))]
+    to.length ? [h('p', null, t('Some of its variables lead to other apps. If you leave them, it works with the same data as those:', 'Bazı değişkenleri başka uygulamalara gidiyor. Böyle bırakırsanız onlarla aynı verileri kullanır:')), h('ul', { style: 'margin:.3rem 0;padding-inline-start:1.2rem' }, to.map((app) => h('li', null, h('strong', null, app), ': ', h('span', { class: 'mono break' }, reaches.filter((r) => r.app === app).map((r) => r.key).join(', ')))))]
       : h('p', null, t('Look through its variables: a copy still has the addresses and keys of the app it was made from.', 'Değişkenlerine bir göz atın: bir kopyada, alındığı uygulamanın adresleri ve anahtarları durur.')),
     h('p', null, t('When everything is right, publish it with the button above.', 'Her şey doğruysa yukarıdaki düğmeyle yayınlayın.')));
 }

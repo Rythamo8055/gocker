@@ -1,5 +1,5 @@
 // Small building blocks. Text always goes in as text nodes, so data from the server can never become markup.
-import { t, tx } from './i18n.js';
+import { t, tx, rtl } from './i18n.js';
 import { icon } from './icons.js';
 
 export function h(tag, props, ...children) {
@@ -60,7 +60,7 @@ export function choices(name, label, items, value, onchange) {
   const stop = (cur) => { for (const b of buttons) b.tabIndex = b === cur ? 0 : -1; };
   stop(live().find((b) => b.getAttribute('aria-checked') === 'true') || live()[0]);
   return h('div', { class: 'choices', role: 'radiogroup', 'aria-label': label, onclick: (e) => { const b = e.target.closest('.choice'); if (b) stop(b); }, onkeydown: (e) => {
-    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], all = live();
+    const on = rtl() ? -1 : 1, step = { ArrowRight: on, ArrowDown: 1, ArrowLeft: -on, ArrowUp: -1 }[e.key], all = live();
     if (!step || !all.length) return;
     e.preventDefault();
     const b = all[(all.indexOf(e.target.closest('.choice')) + step + all.length) % all.length];

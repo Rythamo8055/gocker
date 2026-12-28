@@ -45,6 +45,7 @@ export function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24');
   for (const [k, v] of Object.entries({ width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v);
+  if (name === 'back' || name === 'next' || name === 'out') s.classList.add('turn'); // points the other way where people write from right to left
   s.innerHTML = P[name] || P.box; // our own constant markup, never data
   return s;
 }

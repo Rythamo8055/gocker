@@ -544,8 +544,8 @@ func (w *Watch) end(c *gin.Context) {
 	})
 }
 
-var watchPage = template.Must(template.New("").Parse(`<!DOCTYPE html>
-<html lang="{{.Lang}}"><meta charset="utf-8"><meta http-equiv="refresh" content="10"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gocker</title>
+var watchPage = template.Must(template.New("").Funcs(template.FuncMap{"rtl": lang.RTL}).Parse(`<!DOCTYPE html>
+<html lang="{{.Lang}}"{{if rtl .Lang}} dir="rtl"{{end}}><meta charset="utf-8"><meta http-equiv="refresh" content="10"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Gocker</title>
 <style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:34rem;margin:15vh auto;padding:0 1.25rem}h1{font-size:1.5rem;line-height:1.3}code{font:.95em ui-monospace,monospace;overflow-wrap:anywhere}p.s{opacity:.75}</style>
 <h1>{{.Title}}</h1><p>{{.Text}}</p><p>{{.State}}</p>{{with .Why}}<p>{{.}}</p>{{end}}<p class="s">{{.Now}} <code>gocker takeover</code></p></html>`))
 

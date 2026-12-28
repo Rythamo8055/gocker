@@ -89,8 +89,8 @@ func named(name, enFormat, trFormat string) core.Text {
 	return core.Tf(enFormat, trFormat, name)
 }
 
-var pageHTML = template.Must(template.New("page").Parse(`<!doctype html>
-<html lang="{{.Lang}}">
+var pageHTML = template.Must(template.New("page").Funcs(template.FuncMap{"rtl": lang.RTL}).Parse(`<!doctype html>
+<html lang="{{.Lang}}"{{if rtl .Lang}} dir="rtl"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

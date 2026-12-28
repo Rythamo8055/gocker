@@ -22,8 +22,8 @@ type letter struct {
 	Until   int64  `json:"until,omitempty"` // unix milliseconds: later than this it is not sent; 0 = no end
 }
 
-var page = template.Must(template.New("mail").Parse(`<!doctype html>
-<html lang="{{.Lang}}">
+var page = template.Must(template.New("mail").Funcs(template.FuncMap{"rtl": lang.RTL}).Parse(`<!doctype html>
+<html lang="{{.Lang}}"{{if rtl .Lang}} dir="rtl"{{end}}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
