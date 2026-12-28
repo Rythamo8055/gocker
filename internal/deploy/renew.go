@@ -105,6 +105,9 @@ func (r *rollout) save(ctx context.Context) error {
 		return nil
 	}
 	n, err := r.s.renewal(ctx, r.app.ID)
+	if err == nil && n == nil && r.d.Trigger == core.TriggerHook && r.app.Image != "" && !r.app.HasCode() {
+		n = &renewal{From: r.app.Image, To: r.app.Image} // nobody looks on, so it has to be as safe as the button
+	}
 	if err != nil || n == nil || n.To != r.app.Image {
 		return err
 	}

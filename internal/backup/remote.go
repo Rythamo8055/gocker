@@ -364,14 +364,17 @@ func (p *pulse) Read(b []byte) (int, error) {
 // pruneRemote keeps the newest copies that the schedule made.
 func (s *Service) pruneRemote(ctx context.Context, to remote, kind, appID string) error {
 	all, err := s.sent(ctx, `WHERE kind=? AND app_id=? AND auto=1 AND status=? ORDER BY created_at DESC, id DESC`, kind, appID, sentDone)
-	if err != nil || len(all) <= to.Keep {
+	if err != nil {
 		return err
+	}
+	if all = surplus(all, to.Keep, func(c sent) int64 { return c.CreatedAt }); len(all) == 0 {
+		return nil
 	}
 	b, err := s.depot(to, s.tm.retry)
 	if err != nil {
 		return err
 	}
-	for _, c := range all[to.Keep:] {
+	for _, c := range all {
 		if err := b.Delete(ctx, to.key(c.File)); err != nil {
 			return err
 		}

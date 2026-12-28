@@ -21,7 +21,8 @@ var (
 	errNotDeployed = core.Conflict("not_deployed", core.T(
 		"This app has not been live yet. Publish it first.",
 		"Bu uygulama henüz yayına girmedi. Önce yayına alın."))
-	errStopped = core.Conflict("app_stopped", core.T(
+	errBadCommit = core.Bad("commitSha", "bad_commit", core.T("This is not a full commit number. It has 40 characters; copy it from the repository's history.", "Bu, tam bir commit numarası değil. Tam numara 40 karakterdir; deponun geçmişinden kopyalayın."))
+	errStopped   = core.Conflict("app_stopped", core.T(
 		"This app is stopped, so new code is not put live by itself. Start it, then publish.",
 		"Bu uygulama durdurulmuş, bu yüzden yeni kod kendiliğinden yayına alınmıyor. Önce başlatın, sonra yayına alın."))
 	errFinished = core.Conflict("already_finished", core.T(

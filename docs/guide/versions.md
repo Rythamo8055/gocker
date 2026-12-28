@@ -22,7 +22,7 @@ Without a number, `gocker rollback` takes the newest earlier version.
 
 ## Publish by hand
 
-New code goes live by itself. To decide yourself, open **Settings** of the app and turn off **Publish new code by itself**. Then press **Publish newest code** when you are ready, or let [your pipeline](command-line.md) do it.
+New code goes live by itself. To decide yourself, open **Settings** of the app and turn off **Publish new code by itself**. Then press **Publish newest code** when you are ready, or let [your pipeline](command-line.md#publish-from-github-actions) do it.
 
 ## Several apps in one repository
 
@@ -35,6 +35,8 @@ A commit with `[skip ci]` in its first line is not published by itself either. *
 ## Newer images
 
 An app from an image or a ready-made app keeps exactly the content it was published with. Once a night Gocker asks the registry whether something newer stands behind the same name, for example a repaired `postgres:18`. It downloads nothing for that. When there is something, you see it on the app and get one message. Press **Update** when it suits you.
+
+Do you build the image yourself and want it live at once? Let your pipeline or the registry [call the address of the app](command-line.md#without-the-program-one-address-to-call).
 
 To leave that to Gocker, turn on **Publish newer images by itself** in the settings of the app. It is off at first. An app that stores data is backed up before, and without a backup nothing is changed. Then it is a version like every other: approval and quiet times count, and when it does not work, the old one stays. Gocker does not try the same image twice, also when it could not be downloaded; you get a message then and can press the button later. When you go back to the version before, Gocker leaves it at that until the next image.
 

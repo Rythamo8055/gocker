@@ -472,3 +472,40 @@ func TestCopyIsReadFromTheStorage(t *testing.T) {
 		t.Errorf("somebody else: %d", code)
 	}
 }
+
+func TestManyCopiesOnOneDayLeaveTheOtherDays(t *testing.T) {
+	noon := time.Date(2026, 3, 20, 12, 0, 0, 0, time.Local)
+	at := func(daysAgo, minutes int) int64 {
+		return noon.AddDate(0, 0, -daysAgo).Add(-time.Duration(minutes) * time.Minute).UnixMilli()
+	}
+	var busy []int64 // ten versions today, one copy on each of the nine days before
+	for i := range 10 {
+		busy = append(busy, at(0, i))
+	}
+	for i := 1; i < 10; i++ {
+		busy = append(busy, at(i, 0))
+	}
+	self := func(v int64) int64 { return v }
+	for name, c := range map[string]struct {
+		all  []int64
+		keep int
+		stay []int64
+	}{
+		"a busy day":     {busy, 7, append([]int64{at(0, 0), at(0, 1), at(0, 2)}, busy[10:14]...)},
+		"one a day":      {busy[10:], 7, busy[10:17]},
+		"only the last":  {busy, 1, busy[:1]},
+		"fewer than all": {busy[10:12], 7, busy[10:12]},
+		"nothing":        {nil, 7, nil},
+	} {
+		gone := surplus(c.all, c.keep, self)
+		var stay []int64
+		for _, v := range c.all {
+			if !slices.Contains(gone, v) {
+				stay = append(stay, v)
+			}
+		}
+		if !slices.Equal(stay, c.stay) {
+			t.Errorf("%s: %d stay, want %d", name, len(stay), len(c.stay))
+		}
+	}
+}

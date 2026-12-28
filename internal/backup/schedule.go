@@ -327,7 +327,8 @@ func (s *Service) daily(ctx context.Context, kind string, app core.App, plan sch
 }
 
 // BeforeUpdate copies the data of an app right before it gets a newer version, and returns the ID of that backup, or ""
-// when nothing is stored. The copy counts as one of the daily ones, so older ones make room for it.
+// when nothing is stored. The copy counts as one of the daily ones; of several on one day the newest
+// ones stay.
 func (s *Service) BeforeUpdate(ctx context.Context, appID string) (string, error) {
 	plan, err := s.schedule(ctx)
 	if err != nil {
@@ -382,10 +383,27 @@ func (s *Service) AfterUpdate(ctx context.Context, id, appID, userID string) err
 // before a restore, and do not count. Like in newest, the order of the rows decides and not the clock.
 func (s *Service) prune(ctx context.Context, kind, appID string, keep int) error {
 	all, err := s.records(ctx, `WHERE kind=? AND app_id=? AND status='done' AND created_by='' ORDER BY rowid DESC`, kind, appID)
-	if err != nil || len(all) <= keep {
+	if err != nil {
 		return err
 	}
-	return s.discard(ctx, all[keep:])
+	return s.discard(ctx, surplus(all, keep, func(r record) int64 { return r.CreatedAt }))
+}
+
+// surplus picks what is too much of a list that begins with the newest. An app can get many versions on one day, each
+// with a copy made before it, and those must not push the days before out. So the newest few stay, and of every other
+// day only its newest copy, until there are keep of them.
+func surplus[T any](all []T, keep int, made func(T) int64) (out []T) {
+	stay, last := 0, ""
+	for _, c := range all {
+		day := time.UnixMilli(made(c)).Format(time.DateOnly)
+		if stay < keep && (stay < minSafety || day != last) {
+			stay++
+		} else {
+			out = append(out, c)
+		}
+		last = day
+	}
+	return out
 }
 
 // tidy deletes what else nobody needs any more of one target: old attempts that failed, and old copies made before a

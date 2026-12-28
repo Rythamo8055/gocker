@@ -164,7 +164,7 @@ func (s *Service) deployApp(c *gin.Context) {
 	}
 	b.CommitSHA = strings.ToLower(strings.TrimSpace(b.CommitSHA))
 	if b.CommitSHA != "" && !commitSHA.MatchString(b.CommitSHA) {
-		httpx.Fail(c, core.Bad("commitSha", "bad_commit", core.T("This is not a full commit number. It has 40 characters; copy it from the repository's history.", "Bu, tam bir commit numarası değil. Tam numara 40 karakterdir; deponun geçmişinden kopyalayın.")))
+		httpx.Fail(c, errBadCommit)
 		return
 	}
 	ctx := c.Request.Context()

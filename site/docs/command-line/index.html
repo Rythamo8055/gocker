@@ -97,6 +97,15 @@ gocker trial blog --open</code></pre></div>
     GOCKER_TOKEN: ${{ secrets.GOCKER_TOKEN }}
   run: gocker deploy blog --commit ${{ github.sha }}</code></pre></div>
 <p>The runner needs the <code>gocker</code> program, and your pipeline has to reach the panel. If your panel is private, leave automatic publishing on: Gocker asks GitHub for new commits by itself.</p>
+<h3 id="without-the-program-one-address-to-call">Without the program: one address to call</h3>
+<p>Open <b>Settings → Publish from outside (webhook)</b> of the app and create its address. Save it in GitHub as the secret <code>GOCKER_DEPLOY_URL</code> and call it as the last step:</p>
+<div class="code copyable"><pre tabindex="0"><code>- name: Publish
+  run: curl -fsS -X POST "$DEPLOY_URL?commit=$GITHUB_SHA"
+  env:
+    DEPLOY_URL: ${{ secrets.GOCKER_DEPLOY_URL }}</code></pre></div>
+<p>With <code>?commit=</code> exactly the code you tested goes live. Without it Gocker takes the newest. For an app from an image leave it out: Gocker then fetches what stands behind the image's name now, so you do not have to wait for the nightly look. Docker Hub and other registries can call the address themselves, as a webhook.</p>
+<p>The step ends as soon as Gocker has taken the order; whether the version works, you see in the panel or in <a href="/docs/messages/">a message</a>. <code>gocker deploy</code> waits for the end.</p>
+<p>Keep the address like a password. Whoever has it can publish this one app and do nothing else. It is shown once; <b>New address</b> replaces it and <b>Turn off</b> ends it. What it starts follows the rules for versions that come by themselves: approval and quiet times count, a commit with <code>[skip ci]</code> is left out, and an app that you stopped stays stopped. An app from an image that stores data is backed up right before, and when the new version does not work, the old one comes back with its data.</p>
 <h2 id="keep-the-panel-in-git">Keep the panel in Git</h2>
 <div class="code copyable"><pre tabindex="0"><code>gocker export &gt; panel.yaml
 gocker apply panel.yaml</code></pre></div>

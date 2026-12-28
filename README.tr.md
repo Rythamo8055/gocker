@@ -31,6 +31,7 @@ Uygulamalarınızı herkesin anlayabileceği bir web panelinden yayına alın. L
 - **Uzmanlık istemeyen güvenlik duvarı.** Saldırganlar ve parola deneyenler kendiliğinden dışarıda kalır, siteler istediğiniz ülkelere kapanır, Gocker gerçek ziyaretçi kalabalığını saldırıdan ayırır. Linux'ta gereksiz portları da kapatır; yeni kurallar önce bir dakika denenir, kendinizi dışarıda bırakamazsınız.
 - **İsterseniz Claude yönetir.** Claude'a ya da başka bir asistana uygulama parolası gibi ona özel bir anahtar verin: yalnızca baksın, çalışsın ya da tam yetkili olsun. Sonra ne istediğinizi söyleyin.
 - **Herkese açık durum sayfası**, isterseniz ziyaretçilerinize neyin çalıştığını ve son 90 günü gösterir.
+- **Testler bitince yayınlayın.** Her uygulamanın, çağrılınca onu yayınlayan gizli bir adresi olabilir. GitHub Actions'ta tek satır yeter; Docker Hub ve başka imaj depoları da çağırabilir.
 - **Her şey tek dosyada.** `gocker export` projelerinizi ve uygulamalarınızı gizli değerler olmadan yazar, `gocker apply` neyin değişeceğini gösterir ve onayınızdan sonra değiştirir.
 - **Tarayıcıda terminal**: her uygulama, bu makine ve sunucularınız için. Dört makineye kadar yan yana durur, istediğiniz tam ekran olur, her biri açılırken durumunu gösterir.
 - **Her makinedeki dosyalarınız.** İki klasör yan yana durur; bir sunucudan diğerine ya da masaüstünüzden sürükleyip bırakırsınız. Sildiğiniz önce çöpe gider. Bu makinenin dosyaları siz açana kadar kapalıdır. Bir uygulamanın içine dosya yükleyebilir, ona makinenin bir klasörünü de verebilirsiniz; örneğin NAS'taki fotoğrafları.

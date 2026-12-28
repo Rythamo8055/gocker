@@ -388,7 +388,15 @@ ALTER TABLE passkeys ADD COLUMN alone INTEGER NOT NULL DEFAULT 0; -- it is enoug
 `
 )
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06}
+// version07 came with 0.7.2.
+const version07 = `
+CREATE TABLE app_hooks ( -- addresses that publish an app when somebody calls them; no row = it has none
+  app_id TEXT PRIMARY KEY REFERENCES apps(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE, -- the address itself is shown once and never kept
+  created_by TEXT NOT NULL, created_at INTEGER NOT NULL, used_at INTEGER NOT NULL DEFAULT 0
+) STRICT;`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

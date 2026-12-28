@@ -340,7 +340,7 @@ func (r *rollout) artifact(ctx context.Context) error {
 		err = plain(err, "pull_failed", core.Tf(
 			"We could not download %s. Check its name and version, and that this machine can reach the internet.",
 			"%s indirilemedi. Adını ve sürümünü, bir de bu makinenin internete çıkabildiğini kontrol edin.", r.app.Image))
-		if err == nil && r.d.Trigger == core.TriggerImage {
+		if err == nil && (r.d.Trigger == core.TriggerImage || r.d.Trigger == core.TriggerHook) {
 			err = r.renewed(ctx)
 		}
 	}

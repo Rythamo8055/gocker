@@ -200,9 +200,16 @@ func (r *rollout) renewed(ctx context.Context) error {
 				"Yeni imajın içeriği yayındakiyle aynı, bu yüzden hiçbir şeyin değişmesi gerekmiyor."))
 			return errNotNeeded
 		}
+		if err != nil && r.d.Trigger == core.TriggerHook { // nobody said that there is something newer
+			return errRegistrySilent.With(err)
+		}
 	}
 	return errNotHandedOut
 }
+
+var errRegistrySilent = core.Unavailable("registry_silent", core.T(
+	"The image is the one that is live already, and the registry did not say whether it has a newer one. Nothing was changed.",
+	"İmaj zaten yayında olanla aynı ve depo daha yenisi olup olmadığını söylemedi. Hiçbir şey değiştirilmedi."))
 
 var errNotHandedOut = core.Unavailable("newer_image_missing", core.T(
 	"The registry has a newer image, but it could not be downloaded now, so nothing was changed. Press “Update” later to try again.",

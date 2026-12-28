@@ -61,6 +61,7 @@ type Options struct {
 	Restore    func(ctx context.Context, id, appID, userID string) error          // puts such a copy back; it tells people itself when that fails
 	WebClosed  func(context.Context) core.Text                                    // how to open the ports for visitors when a firewall closes them; may be nil
 	Company    Company                                                            // the sign-in provider, for apps that open with an account; may be nil
+	HookBase   func() string                                                      // the public address of the panel, "" when others cannot reach it; may be nil
 	Confirm    gin.HandlerFunc                                                    // the *confirm* rule; without it nothing can be deleted
 	Person     gin.HandlerFunc                                                    // the same, but never for a key; without it no app gets a folder of the machine
 
@@ -122,6 +123,7 @@ type Service struct {
 	Usage   func() []metrics.AppUsage             // what the apps used at the last look; set both before Run
 	Machine func(server string) core.MachineState // the same for the panel's machine ("") or a server
 
+	called   calls      // of the deploy addresses
 	saving   sync.Mutex // one change of settings at a time, so that none undoes another
 	domainMu sync.Mutex // the same for the status of domains
 	leading  sync.Mutex // and for DNS records
@@ -303,6 +305,9 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.PATCH("/apps/:id/notice", s.patchNotice)
 	api.GET("/apps/:id/release", s.getRelease)
 	api.PATCH("/apps/:id/release", s.patchRelease)
+	api.GET("/apps/:id/hook", s.getHook)
+	api.POST("/apps/:id/hook", s.createHook)
+	api.DELETE("/apps/:id/hook", s.deleteHook)
 	api.GET("/apps/:id/previews", s.getPreviews)
 	api.PUT("/apps/:id/previews", httpx.Need(core.CapAppsCreate), s.putPreviews)
 	api.GET("/projects", s.listProjects)

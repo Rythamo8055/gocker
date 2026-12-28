@@ -143,6 +143,8 @@ Turn off "Publish new code by itself" and let your pipeline decide. The command 
   run: gocker deploy blog --commit ${{ github.sha }}
 ```
 
+Without the program, one line does it too: every app can have a secret address that publishes it when it is called, `curl -X POST "$DEPLOY_URL?commit=$GITHUB_SHA"`. Docker Hub and other registries can call it as a webhook.
+
 This needs a panel your pipeline can reach. If yours is private, leave automatic publishing on: Gocker asks GitHub for new commits by itself.
 
 ### 10. Give a busy app its own server

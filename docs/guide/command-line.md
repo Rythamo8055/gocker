@@ -107,6 +107,23 @@ Turn off **Publish new code by itself** in the app, and let your pipeline decide
 
 The runner needs the `gocker` program, and your pipeline has to reach the panel. If your panel is private, leave automatic publishing on: Gocker asks GitHub for new commits by itself.
 
+### Without the program: one address to call
+
+Open **Settings → Publish from outside (webhook)** of the app and create its address. Save it in GitHub as the secret `GOCKER_DEPLOY_URL` and call it as the last step:
+
+```yaml
+- name: Publish
+  run: curl -fsS -X POST "$DEPLOY_URL?commit=$GITHUB_SHA"
+  env:
+    DEPLOY_URL: ${{ secrets.GOCKER_DEPLOY_URL }}
+```
+
+With `?commit=` exactly the code you tested goes live. Without it Gocker takes the newest. For an app from an image leave it out: Gocker then fetches what stands behind the image's name now, so you do not have to wait for the nightly look. Docker Hub and other registries can call the address themselves, as a webhook.
+
+The step ends as soon as Gocker has taken the order; whether the version works, you see in the panel or in [a message](messages.md). `gocker deploy` waits for the end.
+
+Keep the address like a password. Whoever has it can publish this one app and do nothing else. It is shown once; **New address** replaces it and **Turn off** ends it. What it starts follows the rules for versions that come by themselves: approval and quiet times count, a commit with `[skip ci]` is left out, and an app that you stopped stays stopped. An app from an image that stores data is backed up right before, and when the new version does not work, the old one comes back with its data.
+
 ## Keep the panel in Git
 
 ```sh

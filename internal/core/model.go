@@ -306,6 +306,7 @@ const (
 	TriggerArrive   = "arrive"   // together with the panel
 	TriggerTakeover = "takeover" // from another panel on this machine
 	TriggerImage    = "image"    // the registry has something newer
+	TriggerHook     = "hook"     // somebody called the deploy address of the app
 )
 
 // Deployment is one attempt to put a version of an app live.
