@@ -73,3 +73,50 @@ func TestEndIsChosenByPeople(t *testing.T) {
 		t.Errorf("%s", left)
 	}
 }
+
+// A panel that was off, or that came back from an old backup, does not delete at once what people may want to keep.
+func TestEndThatWasMissed(t *testing.T) {
+	b := newBench(t)
+	pass := b.passes()
+	a := b.addApp(nil, nil, nil)
+	b.live(a.ID)
+	b.must(b.st.SetEnd(bg, a.ID, b.now().Add(time.Hour).UnixMilli(), 0))
+	pass(2 * time.Hour)
+	b.ended()
+	told := b.app(a.ID).EndsTold
+	pass(5 * 24 * time.Hour)
+	b.ended()
+	if x := b.app(a.ID); x.EndsTold <= told {
+		t.Fatalf("people were not told again: %+v", x)
+	}
+	pass(25 * time.Hour)
+	b.ended()
+	if _, err := b.st.App(bg, a.ID); !errors.Is(err, core.ErrNotFound) {
+		t.Errorf("it is still there: %v", err)
+	}
+}
+
+// A version that waits for an approval says that somebody wants the app.
+func TestEndWaitsForAnApproval(t *testing.T) {
+	b := newBench(t)
+	pass := b.passes()
+	a := b.addApp(nil, nil, nil)
+	b.live(a.ID)
+	b.must(b.st.SetEnd(bg, a.ID, b.now().Add(time.Hour).UnixMilli(), 0))
+	pass(2 * time.Hour)
+	b.ended()
+	if _, err := b.st.DB.Exec(`INSERT INTO deployments (id, app_id, number, status, trigger, created_at) VALUES ('dep_w', ?, 99, 'waiting', 'manual', 0)`, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	pass(25 * time.Hour)
+	b.ended()
+	if _, err := b.st.App(bg, a.ID); err != nil {
+		t.Fatalf("deleted although somebody published: %v", err)
+	}
+	if _, err := b.deleteIf(bg, b.app(a.ID), true, false, func() bool { return false }); !errors.Is(err, errBusy) {
+		t.Errorf("%v", err)
+	}
+	if _, err := b.st.App(bg, a.ID); err != nil {
+		t.Errorf("deleted although it was still wanted: %v", err)
+	}
+}

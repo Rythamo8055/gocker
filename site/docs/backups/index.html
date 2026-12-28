@@ -95,8 +95,8 @@ sudo gocker service start</code></pre></div>
 <div class="code copyable"><pre tabindex="0"><code>UPDATE users SET email = 'user' || id || '@example.com', phone = NULL;
 DELETE FROM api_keys;</code></pre></div>
 <p>The live database is not asked and not slowed down. If one of your commands fails, the test database gets back what it held before. If even that is not possible, Gocker stops it, so that nobody reads personal data by accident. With <b>Again after every new backup</b> the data is fresh every morning.</p>
-<p>Two things to know:</p>
-<ul><li>Your commands decide what is taken out. Gocker does not look for personal data by itself, so check the result once, and again when the live database gets new tables.</li><li>While the data is loaded and your commands run, the real data is in the test database for a moment.</li></ul>
+<p>Good to know:</p>
+<ul><li>Both databases must have the same name inside, as in <code>POSTGRES_DB</code> or <code>MYSQL_DATABASE</code>, because your commands work on that one. From a PostgreSQL server with several databases only this one is taken, with the names of its users. A backup of MySQL or MariaDB that holds several is refused.</li><li>Your commands decide what is taken out. Gocker does not look for personal data by itself, so check the result once, and again when the live database gets new tables.</li><li>While the data is loaded and your commands run, the real data is in the test database for a moment.</li></ul>
 <h2 id="take-an-app-with-you">Take an app with you</h2>
 <p>Gocker should never be the reason why you stay. In the settings of an app that runs in a container, press <b>Download as a package</b>. You get one .zip file with a compose file, the variables, the stored data and the images that were built here. Apps that its variables lead to, such as its database, come along.</p>
 <p>On any computer with Docker, unpack it and follow the README inside: it is three commands, and Gocker is not needed. Apps with data stop for a moment while they are copied.</p>

@@ -17,6 +17,7 @@ import (
 
 const (
 	endGrace = 24 * time.Hour
+	endLate  = 2 * time.Hour    // a panel that missed the moment by more than this was off, or came back from an old backup: the day begins anew
 	endAgain = 10 * time.Minute // when it did not work
 	mostDays = 366
 )
@@ -106,10 +107,13 @@ func (s *Service) endApp(ctx context.Context, id string) error {
 		return err
 	case a.EndsAt == 0 || now < a.EndsAt:
 		return nil
-	case a.EndsTold == 0:
+	case a.EndsTold != 0 && s.wanted(ctx, a):
+		return nil
+	case a.EndsTold == 0 || a.Desired != core.StateRunning && now > a.EndsTold+(endGrace+endLate).Milliseconds():
 		if err := s.Stop(ctx, id); err != nil && a.CurrentID != "" {
 			return err
 		}
+		s.o.Audit.Record(ctx, nil, "app.stop", "app", id, map[string]any{"name": a.Name, "why": "end"}) // a backup that is running must not start it again
 		if err := s.st.SetEnd(ctx, id, a.EndsAt, now); err != nil {
 			return err
 		}
@@ -123,7 +127,14 @@ func (s *Service) endApp(ctx context.Context, id string) error {
 	case now < a.EndsTold+endGrace.Milliseconds():
 		return nil
 	}
-	if _, err := s.deleteFrom(ctx, a, true, false); err != nil {
+	_, err = s.deleteIf(ctx, a, true, false, func() bool {
+		x, err := s.st.App(ctx, id)
+		return err == nil && x.Desired != core.StateRunning && x.EndsAt == a.EndsAt && x.EndsTold == a.EndsTold
+	})
+	if errors.Is(err, errBusy) {
+		return nil // somebody works with it; the next look decides
+	}
+	if err != nil {
 		return err
 	}
 	s.o.Audit.Record(ctx, nil, "app.delete", "app", id, map[string]any{"name": a.Name, "data": true, "why": "end"})
@@ -132,4 +143,17 @@ func (s *Service) endApp(ctx context.Context, id string) error {
 		Title: core.Tf("%s was deleted", "%s silindi", a.Name),
 		Body:  core.T("Its time was over a day ago, and nobody started it again.", "Süresi bir gün önce dolmuştu ve kimse onu yeniden başlatmadı.")})
 	return nil
+}
+
+// wanted reports whether somebody is about to use the app again: a new version is on its way or waits for an approval.
+func (s *Service) wanted(ctx context.Context, a core.App) bool {
+	l := s.lane(a.ID)
+	s.mu.Lock()
+	busy := l.running != nil || l.waiting != nil || l.holds > 0
+	s.mu.Unlock()
+	if busy {
+		return true
+	}
+	ids, err := s.ids(ctx, `SELECT id FROM deployments WHERE app_id=? AND status=?`, a.ID, core.DeployWaiting)
+	return err != nil || len(ids) > 0
 }

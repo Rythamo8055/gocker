@@ -83,8 +83,9 @@ DELETE FROM api_keys;
 
 The live database is not asked and not slowed down. If one of your commands fails, the test database gets back what it held before. If even that is not possible, Gocker stops it, so that nobody reads personal data by accident. With **Again after every new backup** the data is fresh every morning.
 
-Two things to know:
+Good to know:
 
+- Both databases must have the same name inside, as in `POSTGRES_DB` or `MYSQL_DATABASE`, because your commands work on that one. From a PostgreSQL server with several databases only this one is taken, with the names of its users. A backup of MySQL or MariaDB that holds several is refused.
 - Your commands decide what is taken out. Gocker does not look for personal data by itself, so check the result once, and again when the live database gets new tables.
 - While the data is loaded and your commands run, the real data is in the test database for a moment.
 

@@ -157,7 +157,7 @@ func (s *Service) proveDump(ctx context.Context, f *os.File, m *manifest, app co
 	if err := s.awake(ctx, d); err != nil {
 		return core.Text{}, err
 	}
-	if err := s.load(ctx, d, f); err != nil {
+	if err := s.load(ctx, d, f, nil); err != nil {
 		var ended *scriptError
 		if errors.As(err, &ended) {
 			return core.Text{}, errRefused.With(err)

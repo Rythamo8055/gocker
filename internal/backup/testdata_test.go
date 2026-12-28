@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -65,7 +66,7 @@ func TestDatabaseForTests(t *testing.T) {
 func TestFailedCommandsBringTheOldDataBack(t *testing.T) {
 	w, holds := forTests(t)
 	w.ok("PUT", "/backups/test-data", `{"appId":"app_a","from":"app_live","sql":"poison"}`, nil)
-	if x := w.test(); x.Raw || x.Error.EN != textCleanUndone.EN || holds["shop"] != "made up" {
+	if x := w.test(); x.Raw || !strings.Contains(x.Error.EN, textCleanUndone.EN) || holds["shop"] != "made up" {
 		t.Errorf("%+v %v", x, holds)
 	}
 	if w.desired("app_a") != core.StateRunning || len(w.notes()) == 0 {
@@ -76,8 +77,89 @@ func TestFailedCommandsBringTheOldDataBack(t *testing.T) {
 func TestUncleanedDataIsLockedAfterARestart(t *testing.T) {
 	w, _ := forTests(t)
 	must(t, w.s.keep(t.Context(), settingTest+"app_a", testData{From: "app_live", SQL: "x", Raw: true}))
+	busy := core.Conflict("deploying", core.Plain("busy"))
+	w.dep.stopErr = []error{busy, busy, busy}
 	w.s.lockUncleaned(t.Context())
-	if x := w.test(); x.Raw || !strings.Contains(x.Error.EN, "stopped") || w.desired("app_a") != core.StateStopped {
+	if x := w.test(); x.Locked || !strings.Contains(x.Error.EN, "could not be stopped") {
 		t.Errorf("%+v", x)
+	}
+	w.s.lockUncleaned(t.Context()) // an hour later
+	if x := w.test(); !x.Locked || !strings.Contains(x.Error.EN, "stopped") || w.desired("app_a") != core.StateStopped {
+		t.Errorf("%+v", x)
+	}
+}
+
+// Commands that see only one database must not be trusted with the data of another one.
+func TestDataUnderAnotherNameStaysOut(t *testing.T) {
+	w, holds := forTests(t)
+	holds["store"] = "people of the store"
+	made := w.make(`{"kind":"app","appId":"app_a"}`)
+	_, err := w.st.DB.Exec(`UPDATE backups SET app_id = 'app_live' WHERE id = ?`, made.ID)
+	must(t, err)
+	delete(holds, "store")
+	w.ok("PUT", "/backups/test-data", `{"appId":"app_a","from":"app_live","sql":"x"}`, nil)
+	if x := w.test(); !x.Error.IsZero() || x.Raw || holds["store"] != "" {
+		t.Errorf("%+v %v", x, holds)
+	}
+	w2, holds := forTests(t)
+	holds["other"] = holds["shop"]
+	delete(holds, "shop")
+	made = w2.make(`{"kind":"app","appId":"app_a"}`)
+	_, err = w2.st.DB.Exec(`UPDATE backups SET app_id = 'app_live' WHERE id = ?`, made.ID)
+	must(t, err)
+	w2.ok("PUT", "/backups/test-data", `{"appId":"app_a","from":"app_live","sql":"x"}`, nil)
+	if x := w2.test(); x.Raw || !strings.Contains(x.Error.EN, "same name") || w2.desired("app_a") != core.StateRunning {
+		t.Errorf("%+v", x)
+	}
+}
+
+// Data that was never cleaned is neither copied nor brought back.
+func TestFillingAgainAfterALock(t *testing.T) {
+	w, _ := forTests(t)
+	must(t, w.s.keep(t.Context(), settingTest+"app_a", testData{From: "app_live", SQL: "x", Raw: true, Locked: true}))
+	var before, after int
+	must(t, w.st.DB.QueryRow(`SELECT COUNT(*) FROM backups`).Scan(&before))
+	w.ok("PUT", "/backups/test-data", `{"appId":"app_a","from":"app_live","sql":"poison"}`, nil)
+	x := w.test()
+	must(t, w.st.DB.QueryRow(`SELECT COUNT(*) FROM backups`).Scan(&after))
+	if !x.Raw || !x.Locked || after != before || w.desired("app_a") != core.StateStopped || !strings.Contains(x.Error.EN, "stopped") {
+		t.Errorf("%+v, %d backups instead of %d", x, after, before)
+	}
+}
+
+func TestNamesInADumpOfMySQL(t *testing.T) {
+	w := newWorld(t)
+	dump := "-- MySQL dump\nUSE `shop`;\nINSERT INTO t VALUES ('USE `no`;" + strings.Repeat("x", 200<<10) + "USE `no`;\\nUSE `no`;');\nUSE `a``b`;\n"
+	a := w.database("mysql", map[string]string{})
+	w.drv.exec = func(s core.ExecSpec) int { _, _ = s.Stdout.Write([]byte(dump)); return 0 }
+	made := w.make(`{"kind":"app","appId":"` + a.ID + `"}`)
+	r, err := w.s.record(t.Context(), made.ID)
+	must(t, err)
+	f, err := w.s.openBackup(r)
+	must(t, err)
+	defer f.Close()
+	m, err := w.s.verify(t.Context(), f, r, a)
+	must(t, err)
+	if names, err := namesIn(t.Context(), f, m); err != nil || strings.Join(names, ",") != "shop,a`b" {
+		t.Errorf("%q %v", names, err)
+	}
+}
+
+// What a database says about a mistake can hold the data of real people.
+func TestMistakesTellNoData(t *testing.T) {
+	w, _ := forTests(t)
+	a, err := w.st.App(t.Context(), "app_a")
+	must(t, err)
+	for said, want := range map[string]string{
+		"psql:<stdin>:3: ERROR:  23505": "Line 3: the database answered with error 23505.",
+		"ERROR 1062 (23000) at line 7: Duplicate entry 'ann@real.example' for key 'mail'": "Line 7: the database answered with error 1062.",
+		"ann@real.example is no number": "exit code 3",
+	} {
+		w.drv.exec = func(s core.ExecSpec) int { _, _ = bytes.NewBufferString(said).WriteTo(s.Stderr); return 3 }
+		d, err := w.s.serverOf(t.Context(), a)
+		must(t, err)
+		if err := w.s.cleaned(t.Context(), d, "x"); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "ann@") {
+			t.Errorf("%q: %v", said, err)
+		}
 	}
 }

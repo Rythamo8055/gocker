@@ -155,13 +155,14 @@ func (s *Service) Run(ctx context.Context) {
 	}()
 	logIf("folder not created", os.MkdirAll(s.folder, 0o700)) // the free space can only be asked for a folder that exists
 	s.recoverJobs(s.base)
-	s.lockUncleaned(s.base)
+	s.launch(s.lockUncleaned)
 	s.launch(s.send)
 	s.launch(s.arrive)
 	s.launch(s.followAll)
 	s.launch(s.keepStandby)
 	for ctx.Err() == nil {
 		s.tick(s.base)
+		s.lockUncleaned(s.base)
 		s.renewTests(s.base)
 		wait := time.NewTimer(untilNextHour(s.now()))
 		select {

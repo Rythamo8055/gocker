@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"os"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -147,12 +146,20 @@ func TestRealDumps(t *testing.T) {
 			if db, err := w.s.serverOf(t.Context(), app); err != nil {
 				t.Fatal(err)
 			} else if db.clean != "" { // the commands of a person, on the database of the app
-				run := func(sql string) error {
-					return db.run(t.Context(), db.clean, []string{"GOCKER_SIZE=" + strconv.Itoa(len(sql))}, strings.NewReader(sql), nil)
+				run := func(sql string) error { return w.s.cleaned(t.Context(), db, sql) }
+				r, err := w.s.record(t.Context(), made.ID)
+				must(t, err)
+				f, err := w.s.openBackup(r)
+				must(t, err)
+				defer f.Close()
+				m, err := w.s.verify(t.Context(), f, r, app)
+				must(t, err)
+				if _, err := w.s.sameName(t.Context(), db, f, m); c.engine == "postgresql" && err != nil || c.engine != "postgresql" && !hasCode(err, "several") {
+					t.Errorf("the names in the backup: %v", err)
 				}
 				must(t, run("CREATE TABLE extra (a int);\nINSERT INTO extra VALUES (1);\nDROP TABLE extra;\n"))
-				if err := run("SELECT 1;\nDELETE FROM not_there;\nCREATE TABLE extra (a int);\n"); err == nil {
-					t.Error("commands that failed count as good")
+				if err := run("SELECT 1;\nDELETE FROM not_there;\nCREATE TABLE extra (a int);\n"); err == nil || !strings.Contains(messageOf(err).EN, "Line 2:") {
+					t.Errorf("commands that failed: %v", err)
 				}
 				must(t, run("CREATE TABLE extra (a int); DROP TABLE extra;\n")) // nothing ran after the mistake
 			}

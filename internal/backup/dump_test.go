@@ -25,6 +25,8 @@ func (w *world) database(engine string, holds map[string]string) core.App {
 		}
 		script := s.Cmd[2]
 		switch db := env["GOCKER_DB"]; {
+		case strings.HasPrefix(script, "printf %s"):
+			_, _ = io.WriteString(s.Stdout, "shop")
 		case strings.Contains(script, "SELECT datname FROM"):
 			names := make([]string, 0, len(holds))
 			for name := range holds {

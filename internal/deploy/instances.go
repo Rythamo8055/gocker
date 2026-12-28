@@ -517,11 +517,21 @@ func (s *Service) Delete(ctx context.Context, app core.App, withData bool) error
 // deleteFrom does that. gone: when the server of the app does not answer, the app is forgotten all the same. later are
 // the servers on which something of it goes as soon as they answer again.
 func (s *Service) deleteFrom(ctx context.Context, app core.App, withData, gone bool) (later []string, err error) {
+	return s.deleteIf(ctx, app, withData, gone, nil)
+}
+
+// deleteIf answers errBusy when somebody works with the app, or when still says no once nobody else can change it.
+// Without still nothing stops it.
+func (s *Service) deleteIf(ctx context.Context, app core.App, withData, gone bool, still func() bool) (later []string, err error) {
 	l := s.lane(app.ID)
 	s.mu.Lock()
 	if l.deleted {
 		s.mu.Unlock()
 		return nil, core.ErrNotFound
+	}
+	if still != nil && (l.running != nil || l.waiting != nil || l.holds > 0) {
+		s.mu.Unlock()
+		return nil, errBusy
 	}
 	l.deleted = true // from here on no new deployment gets in
 	waiting, running := l.waiting, l.running
@@ -556,6 +566,9 @@ func (s *Service) deleteFrom(ctx context.Context, app core.App, withData, gone b
 		return nil, errBusy.With(err)
 	}
 	defer s.release(l)
+	if still != nil && !still() {
+		return nil, errBusy
+	}
 	err = s.removeAll(ctx, app, withData)
 	if err != nil && gone && app.ServerID != "" {
 		if !s.canAsk(ctx, app.Place()) {

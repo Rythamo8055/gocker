@@ -1,19 +1,25 @@
 package backup
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
+	"github.com/boracomet/gocker/internal/lazyre"
 )
 
 // Tests are worth more with real data, but real data is about real people. So a database for tests can be filled from
@@ -21,7 +27,10 @@ import (
 // nobody should see. The live database is not even asked. When the commands fail, the test database gets back what it
 // held before; when that fails too, it is stopped.
 
-const maxClean = 64 << 10
+const (
+	maxClean   = 64 << 10
+	cleanLimit = 2 * time.Hour
+)
 
 // testData says where a test database gets its data from.
 type testData struct {
@@ -33,7 +42,8 @@ type testData struct {
 	Backup  string    `json:"backup"`  // the one it was filled from last
 	At      int64     `json:"at"`      // when
 	Error   core.Text `json:"error"`   // why the last time did not work
-	Raw     bool      `json:"raw"`     // the data is in, and the commands have not run to their end
+	Raw     bool      `json:"raw"`     // the database holds data on which the commands have not run to their end
+	Locked  bool      `json:"locked"`  // it was stopped for that; somebody who starts it again does so knowingly
 }
 
 var (
@@ -51,6 +61,8 @@ var (
 		"Kişisel verileri çıkaran komutları yazın ya da böyle bir veri olmadığını belirtin."))
 	errCleanLong = core.Bad("sql", "too_long", core.T("These commands are too long.", "Bu komutlar fazla uzun."))
 
+	textCleanOpen = core.T("Your commands did not run to their end, so personal data may be in the test database, and it could not be stopped. Gocker tries again every hour. Better stop it yourself now.",
+		"Komutlarınız sonuna kadar çalışmadı, bu yüzden test veritabanında kişisel veri olabilir ve veritabanı durdurulamadı. Gocker her saat yeniden dener. En iyisi şimdi kendiniz durdurun.")
 	textCleanUndone = core.T("Your commands stopped with an error, so the test database has what it held before.",
 		"Komutlarınız hata verip durdu; test veritabanında önceki verileri duruyor.")
 	textCleanStopped = core.T("Your commands did not run to their end, so personal data may be in the test database. It was stopped. Fill it again or delete it.",
@@ -133,6 +145,16 @@ func (s *Service) putTestData(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
+	if !s.tryTake() { // a fill must find the same settings from its beginning to its end
+		httpx.Fail(c, errBusy)
+		return
+	}
+	mine := true
+	defer func() {
+		if mine {
+			s.give()
+		}
+	}()
 	if in.From == "" {
 		if err := s.drop(ctx, settingTest+app.ID); err != nil {
 			httpx.Fail(c, err)
@@ -169,22 +191,28 @@ func (s *Service) putTestData(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	if !s.tryTake() {
-		httpx.Fail(c, errBusy)
-		return
-	}
-	t := testData{From: from.ID, SQL: in.SQL, AsIs: in.AsIs, Nightly: in.Nightly, By: p.UserID, At: have[app.ID].At}
+	old := have[app.ID]
+	t := testData{From: from.ID, SQL: in.SQL, AsIs: in.AsIs, Nightly: in.Nightly, By: p.UserID, At: old.At, Raw: old.Raw, Locked: old.Locked}
 	if err := s.keep(ctx, settingTest+app.ID, t); err != nil {
-		s.give()
 		httpx.Fail(c, err)
 		return
 	}
+	mine = false // workOn gives it back
 	if !s.workOn(settingTest+app.ID, func(ctx context.Context) { s.fillTest(ctx, app, t, r) }) {
 		httpx.Fail(c, errClosing)
 		return
 	}
 	s.audit(ctx, p, "backup.testdata", app.ID, map[string]any{"app": app.Name, "from": from.Name, "on": true})
 	httpx.OK(c, nil)
+}
+
+// testNow reads the settings again, for a job that had to wait for its turn.
+func (s *Service) testNow(ctx context.Context, id string) (t testData, app core.App, ok bool) {
+	ok, err := s.st.Setting(ctx, settingTest+id, &t)
+	if ok && err == nil {
+		app, err = s.st.App(ctx, id)
+	}
+	return t, app, ok && err == nil
 }
 
 // renewTests fills the test databases whose source has a newer backup.
@@ -194,58 +222,155 @@ func (s *Service) renewTests(ctx context.Context) {
 		logIf("test databases not read", err)
 		return
 	}
+	due := func(t testData) (r record, ok bool) {
+		r, ok = s.source(ctx, t.From)
+		return r, ok && t.Nightly && r.ID != t.Backup
+	}
 	for id, t := range all {
-		r, ok := s.source(ctx, t.From)
-		if !t.Nightly || !ok || r.ID == t.Backup || ctx.Err() != nil {
+		if _, ok := due(t); !ok || ctx.Err() != nil {
 			continue
-		}
-		app, err := s.st.App(ctx, id)
-		if err != nil || app.Desired != core.StateRunning {
-			continue // it is filled when somebody uses it again
 		}
 		if s.take(ctx) != nil {
 			return
 		}
 		func() {
 			defer s.give()
-			defer s.hold(r.ID)()
-			s.fillTest(ctx, app, t, r)
+			t, app, ok := s.testNow(ctx, id) // somebody may have changed or ended it meanwhile
+			if !ok || app.Desired != core.StateRunning {
+				return // it is filled when somebody uses it again
+			}
+			if r, ok := due(t); ok {
+				defer s.hold(r.ID)()
+				s.fillTest(ctx, app, t, r)
+			}
 		}()
 	}
 }
 
-// lockUncleaned stops test databases in which Gocker ended before the commands did.
+// lockUncleaned stops test databases in which the commands did not come to their end, and that could not be stopped then.
 func (s *Service) lockUncleaned(ctx context.Context) {
 	all, err := s.tests(ctx)
 	logIf("test databases not read", err)
 	for id, t := range all {
-		if !t.Raw {
+		if !t.Raw || t.Locked {
 			continue
 		}
-		app, err := s.st.App(ctx, id)
-		if err != nil {
-			continue
+		if s.take(ctx) != nil {
+			return
 		}
-		if err := s.lockTest(ctx, app); err != nil {
-			logIf("test database not stopped", err, "app", id) // the next start of Gocker tries again
-		} else {
-			t.Raw = false
-		}
-		s.endFill(ctx, app, t, errNotLoaded, textCleanStopped)
+		func() {
+			defer s.give()
+			if t, app, ok := s.testNow(ctx, id); ok && t.Raw && !t.Locked {
+				s.lockTest(ctx, app, &t, errNotLoaded)
+			}
+		}()
 	}
 }
 
-func (s *Service) lockTest(ctx context.Context, app core.App) error {
-	err := s.o.Deployer.Stop(ctx, app.ID)
-	if hasCode(err, "not_deployed") {
-		return nil
+// lockTest stops a database that may hold personal data, and says so.
+func (s *Service) lockTest(ctx context.Context, app core.App, t *testData, why error) {
+	var err error
+	for tries := 1; ; tries++ {
+		if err = s.o.Deployer.Stop(ctx, app.ID); err == nil || hasCode(err, "not_deployed") {
+			t.Locked = true
+			break
+		}
+		if tries == 3 || !sleep(s.base, s.tm.again) {
+			break
+		}
 	}
-	return err
+	what := textCleanStopped
+	if !t.Locked {
+		what, why = textCleanOpen, errors.Join(why, err)
+	}
+	s.endFill(ctx, app, *t, why, what)
+}
+
+var sqlFailed = lazyre.New(`<stdin>:(\d+): (?:ERROR|FATAL):\s+(\w{5})\b|ERROR (\d+) \(\w+\) at line (\d+)`)
+
+// cleaned runs the commands. Their messages can quote the data of real people, so only the place and the number of the
+// mistake are passed on, not even the log gets more.
+func (s *Service) cleaned(ctx context.Context, d *server, sql string) error {
+	ctx, cancel := context.WithTimeout(ctx, cleanLimit)
+	defer cancel()
+	text := sql + "\n"
+	err := d.run(ctx, d.clean, []string{"GOCKER_SIZE=" + strconv.Itoa(len(text))}, strings.NewReader(text), nil)
+	var ended *scriptError
+	if !errors.As(err, &ended) {
+		return err
+	}
+	bare := fmt.Errorf("the commands ended with exit code %d", ended.code)
+	m := sqlFailed.FindStringSubmatch(ended.said)
+	if m == nil {
+		return bare
+	}
+	return core.Conflict("commands_failed", core.Tf("Line %s: the database answered with error %s.", "Satır %s: veritabanı %s hatasını verdi.", m[1]+m[4], m[2]+m[3])).With(bare)
+}
+
+// namesIn lists the databases in a dump. MySQL writes all of them into one file, each behind a line that chooses it.
+func namesIn(ctx context.Context, f io.ReadSeeker, m *manifest) (names []string, err error) {
+	for _, part := range m.Files {
+		if part.Dump != dumpAll && part.Dump != pgRoles {
+			names = append(names, part.Dump)
+		}
+	}
+	if len(names) > 0 {
+		return names, nil
+	}
+	_, err = unpackAgain(ctx, f, kindApp, nil, func(part manifestFile, in io.Reader) error {
+		if part.Dump != dumpAll {
+			return nil
+		}
+		lines, begins := bufio.NewReaderSize(in, 64<<10), true
+		for {
+			line, err := lines.ReadSlice('\n')
+			if name, is := strings.CutPrefix(string(line[:min(len(line), 300)]), "USE `"); begins && is {
+				name, _, _ = strings.Cut(name, "`;")
+				names = append(names, strings.ReplaceAll(name, "``", "`"))
+			}
+			begins = err == nil
+			if err == io.EOF {
+				return nil
+			}
+			if err != nil && err != bufio.ErrBufferFull {
+				return err
+			}
+		}
+	})
+	return names, err
+}
+
+// sameName makes sure that the commands see everything that is loaded. They work on one database, so only that one is
+// taken from a backup of PostgreSQL. One of MySQL cannot be taken apart.
+func (s *Service) sameName(ctx context.Context, d *server, f io.ReadSeeker, m *manifest) (only func(string) bool, err error) {
+	var out bytes.Buffer
+	if err := d.run(ctx, d.own, nil, nil, &atMost{&out, 1 << 10, errors.New("the name is too long")}); err != nil {
+		return nil, err
+	}
+	own := out.String()
+	names, err := namesIn(ctx, f, m)
+	if err != nil {
+		return nil, err
+	}
+	held := strings.Join(names, ", ")
+	switch {
+	case own == "" || !slices.Contains(names, own):
+		return nil, core.Conflict("other_name", core.Tf("The data can only go into a database of the same name. Here it is called “%s”, in the backup: %s.",
+			"Veriler yalnızca aynı adlı bir veritabanına girebilir. Buradaki adı “%s”, yedektekiler: %s.", own, held))
+	case d.names == "" && slices.ContainsFunc(names, func(n string) bool { return n != own }):
+		return nil, core.Conflict("several", core.Tf("This backup holds several databases that cannot be taken apart: %s. Your commands would only see “%s”.",
+			"Bu yedekte birbirinden ayrılamayan birkaç veritabanı var: %s. Komutlarınız yalnızca “%s” adlı olanı görürdü.", held, own))
+	}
+	return func(name string) bool { return name == own || name == pgRoles || name == dumpAll }, nil
 }
 
 // fillTest loads the backup r into app and runs the commands. Whoever calls it has the slot.
 func (s *Service) fillTest(ctx context.Context, app core.App, t testData, r record) {
-	t.Backup = r.ID // whatever happens, the same one is not tried again and again
+	t.Backup = r.ID                         // whatever happens, the same one is not tried again and again
+	if h, ok := s.o.Deployer.(holder); ok { // no new version before the commands are done
+		defer h.Hold(app.ID)()
+	}
+	how := loadPlan{blind: t.Raw} // data that was never cleaned is not worth a copy
 	err := func() error {
 		f, err := s.openBackup(r)
 		if err != nil {
@@ -266,48 +391,59 @@ func (s *Service) fillTest(ctx context.Context, app core.App, t testData, r reco
 		if err != nil {
 			return err
 		}
-		t.Raw = t.SQL != ""
-		if err := s.keep(ctx, settingTest+app.ID, t); err != nil {
-			return err
-		}
-		before := s.lastSafety(ctx, app.ID)
-		if err := s.restoreDump(ctx, f, m, app, r.ID, t.By); err != nil {
-			t.Raw = false
-			if errors.Is(err, errNotLoaded) && !strings.Contains(messageOf(err).EN, textUndone.EN) { // part of it may be there
-				return core.Conflict("commands_failed", textCleanStopped).With(errors.Join(err, s.lockTest(ctx, app)))
+		if t.SQL != "" {
+			if how.only, err = s.sameName(ctx, d, f, m); err != nil {
+				return err
 			}
+			if err := s.cleaned(ctx, d, ""); err != nil { // the database is not there, so nothing could bring it back
+				return err
+			}
+			note := t
+			note.Raw, note.Locked = true, false
+			if err := s.keep(ctx, settingTest+app.ID, note); err != nil {
+				return err
+			}
+		}
+		if err := s.restoreDump(ctx, f, m, app, r.ID, t.By, &how); err != nil {
 			return err
 		}
 		if t.SQL == "" {
 			return nil
 		}
 		ctx := context.WithoutCancel(ctx) // from here on it is finished or undone
-		clean, _, stop := s.stalling(ctx)
-		defer stop()
-		text := t.SQL + "\n"
-		err = d.run(clean, d.clean, []string{"GOCKER_SIZE=" + strconv.Itoa(len(text))}, strings.NewReader(text), nil)
+		err = s.cleaned(ctx, d, t.SQL)
 		if err == nil {
-			t.Raw = false
 			return nil
 		}
 		slog.Error("backup: the commands for test data failed", "app", app.ID, "err", err)
-		if safety := s.lastSafety(ctx, app.ID); safety != nil && (before == nil || safety.ID != before.ID) {
-			old, undo := s.openBackup(*safety)
-			if undo == nil {
-				undo = s.load(ctx, d, old)
-				old.Close()
-			}
-			if undo == nil {
-				t.Raw = false
-				return core.Conflict("commands_failed", textCleanUndone).With(err)
-			}
-			err = errors.Join(err, undo)
+		what := textCleanUndone
+		if e := (*core.Error)(nil); errors.As(err, &e) {
+			what = join(e.Message, what)
 		}
-		t.Raw = false
-		return core.Conflict("commands_failed", textCleanStopped).With(errors.Join(err, s.lockTest(ctx, app)))
+		if how.safety == nil {
+			return err
+		}
+		old, undo := s.openBackup(*how.safety)
+		if undo == nil {
+			undo = s.load(ctx, d, old, nil)
+			old.Close()
+		}
+		if undo != nil {
+			return errors.Join(err, undo)
+		}
+		how.changed = false
+		return core.Conflict("commands_failed", what).With(err)
 	}()
 	ctx = context.WithoutCancel(ctx)
 	logIf("old entries not removed", s.tidy(ctx, kindApp, app.ID), "app", app.ID)
+	switch {
+	case err == nil:
+		t.Raw, t.Locked = false, false
+	case how.changed && t.SQL != "":
+		t.Raw, t.Locked = true, false
+		s.lockTest(ctx, app, &t, err)
+		return
+	}
 	what := core.Text{}
 	if err != nil {
 		what = messageOf(err)
@@ -324,18 +460,6 @@ func (s *Service) source(ctx context.Context, appID string) (record, bool) {
 		return record{}, false
 	}
 	return all[i], true
-}
-
-// lastSafety is the newest copy that was made before data was replaced, nil when there is none.
-func (s *Service) lastSafety(ctx context.Context, appID string) *record {
-	all, err := s.records(ctx, `WHERE kind=? AND app_id=? AND status='done' ORDER BY rowid DESC`, kindApp, appID)
-	logIf("backups not read", err)
-	for _, r := range all {
-		if r.safety() {
-			return &r
-		}
-	}
-	return nil
 }
 
 // endFill writes down how it went and tells people when it did not work.

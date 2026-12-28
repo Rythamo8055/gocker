@@ -36,6 +36,7 @@ type recipe struct {
 	finish string // runs after everything is loaded
 	ready  string // ends well when the database takes commands from everybody, and not only from its own set-up
 	clean  string // runs the commands of a person on the database of the app, and ends at the first that fails; "" = it takes none
+	own    string // prints the name of the database that the variables of the app name, the one clean works on
 	count  string // prints how many tables a dump brought, "" when that takes too much memory to find out
 }
 
@@ -73,6 +74,7 @@ exec "$dump" -uroot --single-transaction --quick --routines --events --triggers 
 quote() { printf %s "$1" | sed "s/[\\\\']/\\\\&/g"; }
 ` + strings.TrimSpace(myNames) + ` | while IFS= read -r name; do
 printf 'GRANT ALL ON ` + "`%s`" + `.* TO '"'%s'@'%%'"';\n' "$(printf %s "$name" | sed 's/` + "`/``" + `/g; s/[_%]/\\&/g')" "$(quote "$user")"; done | "$sql" -uroot`,
+	own:   `printf %s "${MYSQL_DATABASE:-${MARIADB_DATABASE:-}}"`,
 	clean: mySetup + feed + `"$sql" -uroot "${MYSQL_DATABASE:-${MARIADB_DATABASE:-}}"`,
 	ready: mySetup + `"$sql" -h127.0.0.1 -uroot -N -B -e "SELECT 1"`,
 	count: mySetup + `"$sql" -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('mysql','information_schema','performance_schema','sys')"`,
@@ -132,7 +134,8 @@ trap - EXIT HUP TERM
 DROP DATABASE :"old" WITH (FORCE);
 S`
 		},
-		clean: pgSetup + `export PGDATABASE="${POSTGRES_DB:-$PGUSER}"; ` + feed + `q -1 -f - >/dev/null`,
+		own:   `printf %s "${POSTGRES_DB:-${POSTGRES_USER:-postgres}}"`,
+		clean: pgSetup + `export PGDATABASE="${POSTGRES_DB:-$PGUSER}"; ` + feed + `q -v VERBOSITY=sqlstate -1 -f - >/dev/null`,
 		ready: `pg_isready -q -h 127.0.0.1 -U "${POSTGRES_USER:-postgres}"`,
 		count: pgSetup + `export PGDATABASE="$GOCKER_DB"; q <<'S'
 SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%';
@@ -360,9 +363,18 @@ func fits(m *manifest, app core.App) error {
 	return nil
 }
 
+// loadPlan is for a restore that is not the plain one.
+type loadPlan struct {
+	only  func(name string) bool // the databases to load, nil = all
+	blind bool                   // what the database holds now must not be kept, so there is no way back
+
+	safety  *record // the copy of the data from before, nil = there is none
+	changed bool    // the data may be another one now
+}
+
 // restoreDump lets the running database read a verified dump. Its current data is dumped first, and read again when
 // something goes wrong. Databases that the backup does not know stay as they are.
-func (s *Service) restoreDump(ctx context.Context, f *os.File, m *manifest, app core.App, from, userID string) error {
+func (s *Service) restoreDump(ctx context.Context, f *os.File, m *manifest, app core.App, from, userID string, how *loadPlan) error {
 	d, err := s.serverOf(ctx, app)
 	if errors.Is(err, errNoDump) {
 		return errStartApp
@@ -376,47 +388,55 @@ func (s *Service) restoreDump(ctx context.Context, f *os.File, m *manifest, app 
 	if h, ok := s.o.Deployer.(holder); ok { // no new version in the middle of it
 		defer h.Hold(app.ID)()
 	}
-	safety, end, err := s.begin(ctx, kindApp, app, userID, markSafety)
-	if err != nil {
-		return explain(err, textNotSaved)
+	if how == nil {
+		how = &loadPlan{}
 	}
-	defer end()
-	err = s.saveDump(ctx, safety, d)
-	empty := errors.Is(err, errNoDump)
-	if empty {
-		err = s.forget(ctx, safety.ID)
-	} else {
-		err = s.finish(ctx, safety, err)
+	if !how.blind {
+		safety, end, err := s.begin(ctx, kindApp, app, userID, markSafety)
+		if err != nil {
+			return explain(err, textNotSaved)
+		}
+		defer end()
+		err = s.saveDump(ctx, safety, d)
+		if errors.Is(err, errNoDump) {
+			err = s.forget(ctx, safety.ID)
+		} else {
+			err = s.finish(ctx, safety, err)
+			how.safety = safety
+		}
+		if err != nil {
+			return explain(err, textNotSaved)
+		}
 	}
-	if err != nil {
-		return explain(err, textNotSaved)
-	}
+	safety := how.safety
 	ctx = context.WithoutCancel(ctx) // from here on it is finished or undone
 	note := loading{Backup: from}
-	if !empty {
+	if safety != nil {
 		note.Safety = safety.CreatedAt
 	}
 	if err := s.keep(ctx, settingDump+app.ID, note); err != nil {
 		return explain(err, textUnchanged)
 	}
 	defer func() { logIf("note not removed", s.drop(ctx, settingDump+app.ID), "app", app.ID) }()
-	err = s.load(ctx, d, f)
+	how.changed = true
+	err = s.load(ctx, d, f, how.only)
 	if err == nil {
 		return nil
 	}
 	slog.Error("restore: the database did not take the data", "app", app.ID, "err", err)
 	err = errNotLoaded.With(err)
-	if empty {
+	if safety == nil {
 		return err
 	}
 	old, undo := s.openBackup(*safety)
 	if undo == nil {
-		undo = s.load(ctx, d, old)
+		undo = s.load(ctx, d, old, nil)
 		old.Close()
 	}
 	if undo != nil {
 		return explain(errors.Join(err, undo), partMissing(safety.CreatedAt))
 	}
+	how.changed = false
 	return explain(err, textUndone)
 }
 
@@ -465,9 +485,13 @@ func (s *Service) tellLoading(ctx context.Context) error {
 	return nil
 }
 
-func (s *Service) load(ctx context.Context, d *server, f io.ReadSeeker) error {
+// load reads the dumps in f into the database, all of them or only those that only wants.
+func (s *Service) load(ctx context.Context, d *server, f io.ReadSeeker, only func(string) bool) error {
 	var failed error
 	_, err := unpackAgain(ctx, f, kindApp, nil, func(part manifestFile, in io.Reader) error {
+		if only != nil && !only(part.Dump) {
+			return nil
+		}
 		ctx, alive, stop := s.stalling(ctx)
 		defer stop()
 		env := []string{"GOCKER_DB=" + printable(part.Dump), "GOCKER_OLD=gocker_old_" + strings.ToLower(core.NewID("db")[3:]), "GOCKER_SIZE=" + strconv.FormatInt(part.Size, 10)}
