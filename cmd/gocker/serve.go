@@ -268,6 +268,10 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 			apps.HookHandler().ServeHTTP(w, r)
 			return
 		}
+		if strings.HasPrefix(r.URL.Path, uptime.SignPath) {
+			sites.SignHandler().ServeHTTP(w, r)
+			return
+		}
 		git.HookHandler().ServeHTTP(w, r)
 	})
 	hookHost := func() string {
@@ -358,7 +362,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	checks := security.New(security.Options{Store: st, Drivers: drivers, Access: tun.Mode, TunnelHost: tun.TunnelHost, Doors: tun.Doors, Audit: st, DataDir: cfg.DataDir, MailReady: mailer.Configured, KeysKept: shields.KeepsKeys, Servers: machines.Far})
 	code := scan.New(scan.Options{Store: st, Source: git, Code: git, Drivers: drivers, Bus: bus, Notify: notes, Audit: st, DataDir: cfg.DataDir})
 	sites = uptime.New(uptime.Options{
-		Store: st, Notify: notes, Audit: st, Pass: front.OwnPass, Refuses: apps.Refuses, Well: front.Listening,
+		Store: st, Notify: notes, Audit: st, Pass: front.OwnPass, Refuses: apps.Refuses, HookBase: hookBase, Well: front.Listening,
 		Free: apps.FreeName, Leads: apps.NameLeads, Where: func(host string) (string, core.Text) {
 			if slices.Contains(tun.PanelNames(), host) {
 				return "", core.T("The panel uses this name now, so nobody sees the status page. Choose another name for it.", "Bu adı artık panel kullanıyor, bu yüzden durum sayfasını kimse göremiyor. Sayfa için başka bir ad seçin.")

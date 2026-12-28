@@ -410,7 +410,17 @@ CREATE TABLE repo_copies ( -- whole repositories that are kept on this machine a
   UNIQUE (folder, path)
 ) STRICT;`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08}
+// version09 came with 0.7.4.
+const version09 = `
+CREATE TABLE signs ( -- jobs elsewhere that call an address when they are done
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, -- the address itself is shown once and never kept
+  every INTEGER NOT NULL, grace INTEGER NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, -- seconds
+  status TEXT NOT NULL DEFAULT 'new', since INTEGER NOT NULL DEFAULT 0, error TEXT NOT NULL DEFAULT '',
+  last_at INTEGER NOT NULL DEFAULT 0, due_at INTEGER NOT NULL DEFAULT 0, -- 0 = nobody has called yet
+  created_at INTEGER NOT NULL
+) STRICT;`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

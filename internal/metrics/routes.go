@@ -18,8 +18,9 @@ import (
 // Routes implements httpx.Module.
 func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.GET("/system", httpx.Need(core.CapMonitoring), s.system)
-	api.GET("/metrics", s.metrics)      // the needed right depends on ?app=
-	api.GET("/metrics/apps", s.appList) // only what the person may see
+	api.GET("/metrics", s.metrics)          // the needed right depends on ?app=
+	api.GET("/metrics/apps", s.appList)     // only what the person may see
+	api.GET("/metrics/advice", s.getAdvice) // ?app=
 	api.GET("/metrics/prometheus", httpx.Need(core.CapMonitoring), s.export)
 	api.GET("/metrics/stream", httpx.Need(core.CapMonitoring), s.stream)
 }

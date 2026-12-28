@@ -72,9 +72,16 @@
 <p>Gocker only sends to addresses on the open internet. For ntfy, Gotify, Mattermost or a webhook at home, an owner can turn on <b>This service is in my own network</b> for that one place. It then also works without https inside the network. Addresses where clouds keep the keys of a machine stay closed in any case.</p>
 <h2 id="warnings-about-the-machine">Warnings about the machine</h2>
 <p>Under <b>Resources</b>, at <b>Warn me when</b>, you choose limits: for example when the disk is 90 percent full for ten minutes, or an app needs too much memory. You get one message when it begins and one when it is over.</p>
+<p>Is the memory limit of an app right? Once an app in a container has run for three days, its <b>Settings</b> show the most it needed in the last 14 days, and a button for a limit that fits. Nothing changes until you press it, and the new limit counts from the next version on.</p>
 <h2 id="is-my-site-up">Is my site up?</h2>
 <p>Under <b>Sites</b> Gocker opens an address regularly, every minute if you like. You hear when it does not answer several times in a row, when it works again, and before its certificate ends.</p>
-<aside class="note"><p>Gocker cannot tell you that its own machine is off. For that, let a service outside look at one of your sites.</p></aside>
+<aside class="note"><p>A panel whose machine is off cannot tell you so. Under <b>Sites</b>, at <b>When the panel itself goes down</b>, enter the address a monitoring service gives you. Gocker opens it every 5 minutes, and that service speaks up when the sign stays away.</p></aside>
+<h2 id="did-the-job-run">Did the job run?</h2>
+<p>A nightly backup or an import that breaks says nothing, and often nobody notices for weeks. Under <b>Sites</b>, at <b>Jobs that report in</b>, press <b>Add a job</b>, and choose how often it runs and how late it may be. You get a secret address. Let the job call it at the end:</p>
+<div class="code copyable"><pre tabindex="0"><code>your-command &amp;&amp; curl -fsS -m 10 "https://panel.example.com/hooks/sign/…"</code></pre></div>
+<p>When the call stays away, you get a message, and another one when it comes again. The job can also say at once that it went wrong: call the same address with <code>/fail</code> at the end. Before the first call Gocker expects nothing.</p>
+<p>This works for jobs on any machine that can open the panel. If you have two machines with Gocker, each can watch the other: enter the address of the job as the sign of life of the other panel, and choose 5 minutes.</p>
+<aside class="note"><p>When the panel itself was off, it may have missed a call. It then waits once more for the time a call may be late, and the message says that there is this doubt.</p></aside>
 <h2 id="a-status-page-for-your-visitors">A status page for your visitors</h2>
 <p>Under <b>Sites</b>, at <b>Public status page</b>, press <b>Set up</b>. Type a name of its own such as <code>status.example.com</code>, choose which checks the page shows and what each is called there. Then create the DNS record for the name, as for the domain of an app. Gocker gets the certificate by itself.</p>
 <p>Everybody can open the page. It shows for every check you chose whether it works now, how many looks of the last 90 days worked, and the outages. You can also write a message on top, for example when it will work again. Visitors never see addresses, error messages or checks you did not choose.</p>
@@ -85,7 +92,7 @@
     <p class="edit"><a href="https://github.com/boracomet/gocker/blob/main/docs/guide/messages.md">See this page on GitHub</a></p>
     <nav class="near" aria-label="More pages"><a rel="prev" href="/docs/backups/"><span>Before</span>Backups</a><a rel="next" href="/docs/servers/"><span>Next</span>Several machines</a></nav>
   </article>
-  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#where-messages-go">Where messages go</a></li><li><a href="#when-the-line-is-down">When the line is down</a></li><li><a href="#a-service-in-your-own-network">A service in your own network</a></li><li><a href="#warnings-about-the-machine">Warnings about the machine</a></li><li><a href="#is-my-site-up">Is my site up?</a></li><li><a href="#a-status-page-for-your-visitors">A status page for your visitors</a></li><li><a href="#new-versions-of-gocker">New versions of Gocker</a></li></ul></nav>
+  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#where-messages-go">Where messages go</a></li><li><a href="#when-the-line-is-down">When the line is down</a></li><li><a href="#a-service-in-your-own-network">A service in your own network</a></li><li><a href="#warnings-about-the-machine">Warnings about the machine</a></li><li><a href="#is-my-site-up">Is my site up?</a></li><li><a href="#did-the-job-run">Did the job run?</a></li><li><a href="#a-status-page-for-your-visitors">A status page for your visitors</a></li><li><a href="#new-versions-of-gocker">New versions of Gocker</a></li></ul></nav>
 </main>
 <footer>
   <div class="wrap">

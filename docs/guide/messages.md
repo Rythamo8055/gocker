@@ -37,11 +37,27 @@ Gocker only sends to addresses on the open internet. For ntfy, Gotify, Mattermos
 
 Under **Resources**, at **Warn me when**, you choose limits: for example when the disk is 90 percent full for ten minutes, or an app needs too much memory. You get one message when it begins and one when it is over.
 
+Is the memory limit of an app right? Once an app in a container has run for three days, its **Settings** show the most it needed in the last 14 days, and a button for a limit that fits. Nothing changes until you press it, and the new limit counts from the next version on.
+
 ## Is my site up?
 
 Under **Sites** Gocker opens an address regularly, every minute if you like. You hear when it does not answer several times in a row, when it works again, and before its certificate ends.
 
-> Gocker cannot tell you that its own machine is off. For that, let a service outside look at one of your sites.
+> A panel whose machine is off cannot tell you so. Under **Sites**, at **When the panel itself goes down**, enter the address a monitoring service gives you. Gocker opens it every 5 minutes, and that service speaks up when the sign stays away.
+
+## Did the job run?
+
+A nightly backup or an import that breaks says nothing, and often nobody notices for weeks. Under **Sites**, at **Jobs that report in**, press **Add a job**, and choose how often it runs and how late it may be. You get a secret address. Let the job call it at the end:
+
+```sh
+your-command && curl -fsS -m 10 "https://panel.example.com/hooks/sign/…"
+```
+
+When the call stays away, you get a message, and another one when it comes again. The job can also say at once that it went wrong: call the same address with `/fail` at the end. Before the first call Gocker expects nothing.
+
+This works for jobs on any machine that can open the panel. If you have two machines with Gocker, each can watch the other: enter the address of the job as the sign of life of the other panel, and choose 5 minutes.
+
+> When the panel itself was off, it may have missed a call. It then waits once more for the time a call may be late, and the message says that there is this doubt.
 
 ## A status page for your visitors
 

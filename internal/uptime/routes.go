@@ -22,6 +22,12 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	g.DELETE("/:id", s.delete)
 	g.GET("/:id/history", s.history)
 	g.POST("/:id/run", s.run)
+	e := api.Group("/signs", httpx.Need(core.CapAlerts))
+	e.GET("", s.listSigns)
+	e.POST("", s.createSign)
+	e.PUT("/:id", s.updateSign)
+	e.DELETE("/:id", s.deleteSign)
+	e.POST("/:id/address", s.moveSign)
 	api.GET("/heartbeat", httpx.Need(core.CapAlerts), s.getLife)
 	api.PUT("/heartbeat", httpx.Need(core.CapAlerts), s.setLife)
 	api.GET("/status-page", httpx.Need(core.CapAlerts), httpx.Need(core.CapSettings), s.getStatus)
@@ -96,7 +102,7 @@ func (s *Service) Export(ctx context.Context, u *core.Principal, out *prom.Page)
 			out.Gauge("gocker_check_certificate_expiry_timestamp_seconds", "When the certificate of a watched address ends.", float64(x.CertUntil)/1000, "check", x.Name, "id", x.ID)
 		}
 	}
-	return nil
+	return s.exportSigns(ctx, out)
 }
 
 type input struct {

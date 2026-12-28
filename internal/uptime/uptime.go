@@ -63,8 +63,10 @@ type Options struct {
 	Notify core.Notifier
 	Audit  core.Auditor
 
-	Pass func(host, path string) *http.Cookie // opens a site of this panel that is not open to everybody; may be nil
-	Well func() bool                          // the web server for the apps listens; may be nil
+	Pass     func(host, path string) *http.Cookie // opens a site of this panel that is not open to everybody; may be nil
+	HookBase func() string                        // where the internet reaches this panel, "" when it does not; may be nil
+
+	Well func() bool // the web server for the apps listens; may be nil
 
 	// Refuses tells whether a server turns visitors of this page away with this status because its owner wants that; may be nil.
 	Refuses func(ctx context.Context, host, path string, status int) bool
@@ -89,6 +91,7 @@ type Service struct {
 
 	lifeWhy  core.Text // why the last sign of life did not arrive, guarded by mu
 	lifeSoon chan struct{}
+	signSoon chan struct{} // an expected call came, or a rule changed
 
 	knock   func(context.Context) bool // whether the internet can be reached
 	line    sync.Mutex                 // guards what follows
@@ -106,7 +109,7 @@ type Service struct {
 }
 
 func New(o Options) *Service {
-	s := &Service{o: o, st: o.Store, now: time.Now, wake: make(chan struct{}, 1), busy: map[string]bool{}, lifeSoon: make(chan struct{}, 1), knock: knock}
+	s := &Service{o: o, st: o.Store, now: time.Now, wake: make(chan struct{}, 1), busy: map[string]bool{}, lifeSoon: make(chan struct{}, 1), signSoon: make(chan struct{}, 1), knock: knock}
 	s.http = client(nil)
 	follow := s.http.CheckRedirect
 	s.http.CheckRedirect = func(r *http.Request, via []*http.Request) error {
@@ -180,6 +183,7 @@ func (s *Service) poke() {
 func (s *Service) Run(ctx context.Context) {
 	defer s.wg.Wait()
 	s.wg.Go(func() { s.runLife(ctx) })
+	s.wg.Go(func() { s.runSigns(ctx) })
 	slots := make(chan struct{}, parallel)
 	var cleaned, rolled time.Time
 	for {

@@ -4,6 +4,7 @@ import { t, tx, ago, clock, dateTime, duration, num, percent } from '../i18n.js'
 import { h, fill, btn, card, head, note, empty, form, field, check, confirm, dialog, status, chart, skeleton, tabs, toast } from '../ui.js';
 import { can } from '../main.js';
 import { certTerms } from '../parts.js';
+import { signsCard } from './signs.js';
 
 const every = () => [[30, t('30 seconds', '30 saniye')], [60, t('1 minute', '1 dakika')], [300, t('5 minutes', '5 dakika')], [900, t('15 minutes', '15 dakika')], [3600, t('1 hour', '1 saat')]];
 const ms = (v) => t('{0} ms', '{0} ms', num(v));
@@ -35,14 +36,14 @@ export default async function sites({ params, signal, refresh }) {
   }
 
   async function list() {
-    const [{ items }, life, page] = await Promise.all([get('/checks', { signal }), get('/heartbeat', { signal }), names && get('/status-page', { signal })]);
+    const [{ items }, life, page, jobs] = await Promise.all([get('/checks', { signal }), get('/heartbeat', { signal }), names && get('/status-page', { signal }), signsCard({ signal, refresh })]);
     const timer = setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) refresh(); }, 30000);
     signal.addEventListener('abort', () => clearInterval(timer));
     const add = btn(t('New check', 'Yeni kontrol'), () => edit(null, refresh), { kind: 'primary', icon: 'plus' });
-    if (!items.length) return [...top(), h('div', { class: 'card' }, empty(t('Nothing is checked yet', 'Henüz kontrol edilen bir şey yok'), t('Gocker opens an address every minute and tells you when it no longer answers, is wrong or its certificate ends soon.', 'Gocker bir adresi her dakika açar; yanıt vermediğinde, yanlış yanıt verdiğinde ya da sertifikası bitmek üzereyken size haber verir.'), add, true)), page?.item.on && pageCard(page, items), lifeCard(life)];
+    if (!items.length) return [...top(), h('div', { class: 'card' }, empty(t('Nothing is checked yet', 'Henüz kontrol edilen bir şey yok'), t('Gocker opens an address every minute and tells you when it no longer answers, is wrong or its certificate ends soon.', 'Gocker bir adresi her dakika açar; yanıt vermediğinde, yanlış yanıt verdiğinde ya da sertifikası bitmek üzereyken size haber verir.'), add, true)), page?.item.on && pageCard(page, items), jobs, lifeCard(life)];
     return [...top(add), h('div', { class: 'card flush' }, h('div', { class: 'list' }, items.map((c) => h('a', { href: '#/sites/checks/' + c.id },
       h('div', { class: 'grow' }, h('strong', { class: 'break' }, c.name), h('div', { class: 'small muted break' }, c.error && c.enabled ? c.error : c.url), certSoon(c) && h('div', { class: 'small', style: 'color:var(--warn)' }, t('The certificate ends {0}', 'Sertifikanın bitişi: {0}', dateTime(c.certUntil)))),
-      h('span', { class: 'small muted num', title: t('Last 24 hours', 'Son 24 saat') }, share(c.up)), c.lastAt > 0 && !c.error && h('span', { class: 'small faint num' }, ms(c.lastMs)), mood(c))))), h('p', { class: 'small muted' }, can('mail.manage') || checks ? h('a', { href: '#/notifications/channels' }, t('Choose where warnings are sent', 'Uyarıların nereye gideceğini seçin')) : null), page && pageCard(page, items), lifeCard(life)];
+      h('span', { class: 'small muted num', title: t('Last 24 hours', 'Son 24 saat') }, share(c.up)), c.lastAt > 0 && !c.error && h('span', { class: 'small faint num' }, ms(c.lastMs)), mood(c))))), h('p', { class: 'small muted' }, can('mail.manage') || checks ? h('a', { href: '#/notifications/channels' }, t('Choose where warnings are sent', 'Uyarıların nereye gideceğini seçin')) : null), page && pageCard(page, items), jobs, lifeCard(life)];
   }
 
   // The status page is for everybody, so nothing gets on it by itself.
