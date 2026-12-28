@@ -137,6 +137,40 @@ In a pipeline add `--yes`. Without it nothing is changed, and the step fails whe
 
 [Everything the file can say](https://github.com/boracomet/gocker/blob/main/docs/APP-FILE.md#a-file-for-the-whole-panel)
 
+## Exit codes and `--json`
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | Success |
+| `1` | Failure: request or panel error, a deployment that did not go live (`deploy`), a panel difference without `--yes` (`apply`), urgent or serious findings or nothing scanned (`scan`), or a service error |
+| `2` | Usage error: unknown flag, wrong number of arguments, or an invalid flag combination (for example `--json` while changing `env`, `access`, or `maintenance`) |
+
+`gocker run` passes through the exit code of the command inside the container (`1` if it could not start or was cut off).
+
+### Commands with `--json`
+
+| Command | Mode / output |
+|---|---|
+| `status` | JSON object with machines, apps, warnings and security score |
+| `apps` | JSON list of apps |
+| `domain` | Read-only list mode (JSON object of domains for the app) |
+| `logs` | JSON Lines (one JSON object per line) |
+| `versions` | JSON list of deployments |
+| `env` | Read-only list mode; fails with exit `2` on `set` or `unset` |
+| `access` | Read-only mode; fails with exit `2` when changing settings or passing `--password` |
+| `maintenance` | Read-only mode; fails with exit `2` when changing settings |
+| `security` | JSON security check report |
+| `scan` | JSON scan report (local folder and `--app` modes) |
+
+### Commands without `--json` yet
+
+- **Build and deploy (streaming output):** `create`, `deploy`, `approve`, `rollback`, `promote`
+- **State changes and sharing:** `start`, `stop`, `restart`, `trial`, `share`, `apply`
+- **Already structured:** `export` (outputs YAML)
+- **Interactive, browser, or pass-through:** `login`, `logout`, `tui`, `mcp`, `open`, `connect`, `run`
+
 ## The API
 
 The panel and the command line use the same HTTP API as your own programs can. [The API reference](https://github.com/boracomet/gocker/blob/main/docs/API.md) lists every address.
