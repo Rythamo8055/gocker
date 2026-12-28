@@ -203,6 +203,11 @@ func (s *Service) Run(ctx context.Context) {
 			if !s.begin(c.ID) { // still running; its end wakes us
 				continue
 			}
+			if !s.fresh(ctx, c) {
+				s.end(c.ID)
+				wait = 0
+				continue
+			}
 			s.wg.Go(func() {
 				defer s.poke()
 				defer s.end(c.ID)
@@ -252,6 +257,13 @@ func (s *Service) begin(id string) bool {
 	}
 	s.busy[id] = true
 	return true
+}
+
+// fresh tells whether nobody looked at the address since c was read. A look that ended in between would be
+// done twice otherwise, and the second one would not know what the first one found.
+func (s *Service) fresh(ctx context.Context, c check) bool {
+	now, err := s.one(ctx, c.ID)
+	return err == nil && now.Enabled && now.LastAt == c.LastAt
 }
 
 func (s *Service) end(id string) {

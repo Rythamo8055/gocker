@@ -216,6 +216,8 @@ func (c *Client) call(ctx context.Context, method, path string, out any) error {
 	switch {
 	case err != nil:
 		return err
+	case ctx.Err() != nil: // see send
+		return ctx.Err()
 	case res.StatusCode == http.StatusForbidden || res.StatusCode == http.StatusUnauthorized:
 		return ErrDenied
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusMethodNotAllowed:

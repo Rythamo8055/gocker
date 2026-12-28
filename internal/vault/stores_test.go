@@ -426,3 +426,22 @@ func TestSplitStores(t *testing.T) {
 		}
 	}
 }
+
+type answersLate struct{ stop func() }
+
+func (a answersLate) RoundTrip(*http.Request) (*http.Response, error) {
+	a.stop()
+	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: http.NoBody}, nil
+}
+
+// An empty answer can still arrive while a question is being given up.
+func TestGivenUp(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	old := client.Transport
+	client.Transport = answersLate{cancel}
+	defer func() { client.Transport = old }()
+	c := Client{Kind: Azure, Address: "https://my-company.vault.azure.net", Tenant: "t", ID: "i", Token: goodKey}
+	if _, err := c.Read(ctx, "blog"); !errors.Is(err, context.Canceled) {
+		t.Error(err)
+	}
+}

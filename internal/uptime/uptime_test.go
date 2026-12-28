@@ -268,6 +268,22 @@ func TestRunLooksByItself(t *testing.T) {
 	}
 }
 
+func TestFresh(t *testing.T) {
+	w := setup(t)
+	var made struct{ Item view }
+	w.do("POST", "/checks", gin.H{"url": "example.com"}, &made)
+	old, err := w.s.one(t.Context(), made.Item.ID)
+	if err != nil || !w.s.fresh(t.Context(), old) {
+		t.Fatalf("a check nobody looked at: %v", err)
+	}
+	if err := w.s.note(t.Context(), old, result{ms: 5}); err != nil {
+		t.Fatal(err)
+	}
+	if w.s.fresh(t.Context(), old) {
+		t.Error("the list from before the look still counts")
+	}
+}
+
 func TestRules(t *testing.T) {
 	w := setup(t)
 	for _, in := range []gin.H{

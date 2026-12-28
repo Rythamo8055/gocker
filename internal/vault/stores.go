@@ -256,6 +256,9 @@ func send(ctx context.Context, method, to, body string, head func(*http.Request)
 	if err == nil && len(raw) > answerMax {
 		err = errors.New("the answer is too large")
 	}
+	if ctx.Err() != nil { // what arrives while the line is being closed can be an empty answer that nobody gave
+		return 0, nil, ctx.Err()
+	}
 	return res.StatusCode, raw, err
 }
 
