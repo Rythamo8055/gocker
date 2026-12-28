@@ -82,9 +82,9 @@ type Service struct {
 
 	histories map[string]*history // by app, see moments.go
 
-	packing *parcel // the newest one, see takeout.go
-	nudge     chan struct{}       // the chosen databases changed
-	copies    chan struct{}       // held while the files of a database are copied
+	packing *parcel       // the newest one, see takeout.go
+	nudge   chan struct{} // the chosen databases changed
+	copies  chan struct{} // held while the files of a database are copied
 
 	wake    chan struct{} // something new waits for the storage
 	masters masters
@@ -155,12 +155,14 @@ func (s *Service) Run(ctx context.Context) {
 	}()
 	logIf("folder not created", os.MkdirAll(s.folder, 0o700)) // the free space can only be asked for a folder that exists
 	s.recoverJobs(s.base)
+	s.lockUncleaned(s.base)
 	s.launch(s.send)
 	s.launch(s.arrive)
 	s.launch(s.followAll)
 	s.launch(s.keepStandby)
 	for ctx.Err() == nil {
 		s.tick(s.base)
+		s.renewTests(s.base)
 		wait := time.NewTimer(untilNextHour(s.now()))
 		select {
 		case <-ctx.Done():

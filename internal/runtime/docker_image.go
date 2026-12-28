@@ -70,7 +70,7 @@ type image struct {
 
 	Os, Architecture string
 
-	Config      struct {
+	Config struct {
 		Labels     labels
 		Volumes    map[string]struct{}
 		WorkingDir string

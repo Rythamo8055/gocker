@@ -105,6 +105,8 @@ gocker rollback blog 12</code></pre></div>
 <p>GitHub asks for one more permission the first time; the panel leads you there. A token for GitLab needs <code>api</code>, one for Gitea <code>write:repository</code>. Everybody who can see the repository also sees the addresses of its previews.</p>
 <h2 id="a-copy-for-tests">A copy for tests</h2>
 <p><b>Make a copy</b> gives you a second app with the same settings. Change whatever you like there; the first one stays as it is.</p>
+<p>Trials like to be forgotten. Choose <b>Delete it by itself</b> while you make the copy, or later in the settings of any app under <b>Only for a while</b>. When the time is over, Gocker stops the app and tells you. A day later it deletes it with its data. Start the app again within that day, and it stays.</p>
+<p>A test database can be filled from a backup of the live one, without the personal data. <a href="/docs/backups/#real-data-for-tests">How it works</a></p>
 <h2 id="put-live-what-you-tested">Put live what you tested</h2>
 <p>When the test app uses the same repository, its version can go live as it is. Open the test app, choose <b>Versions</b> and press <b>Put live in another app</b> next to the version. Nothing is built again, so visitors get exactly what you tried. The live app keeps its own variables, addresses and data, and its rules for approval count here too. You need the right to manage both apps.</p>
 <div class="code copyable"><pre tabindex="0"><code>gocker promote shop-test shop</code></pre></div>

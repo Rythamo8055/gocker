@@ -27,6 +27,7 @@ import { hurried, releaseCard, waitingNote } from './release.js';
 import { hookCard } from './hook.js';
 import { sizeCard } from './size.js';
 import { takeoutCard } from './takeout.js';
+import { testDataCard } from './testdata.js';
 import { endsCard, endsNote } from './ends.js';
 import { askNote } from './ask.js';
 import { previewNote, previewsCard } from './previews.js';
@@ -475,7 +476,7 @@ export default async function app({ params, signal, refresh }) {
       !multi && card(t('Storage that stays', 'Kalıcı depolama'), h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, proc ? t('One name per line. Gocker makes the folder, and the app reads its place from the variable shown below.', 'Her satıra bir ad. Klasörü Gocker oluşturur, uygulama yerini aşağıda gösterilen değişkenden okur.') : t('Everything else an app writes is gone with the next version. One folder per line, such as data:/app/data.', 'Uygulamanın başka yere yazdığı her şey bir sonraki sürümde silinir. Her satıra bir klasör, örneğin data:/app/data.')), fixed ? h('div', { class: 'stack' }, h('div', null, vols, where), locked ? lockedNote() : fromFile()) : form({ onsubmit: async () => { const r = await put(`/apps/${id}/volumes`, { items: folders() }); toast(t('Saved', 'Kaydedildi')); if (r.needsDeploy) needsPublish(msg); } }, h('div', null, vols, where)),
         !database && data.bring.length > 0 && running && h('details', { style: 'margin-top:1rem' }, h('summary', null, t('Put existing files into them', 'Var olan dosyaları içlerine koyun')), bringing())),
       manage && foldersCard(a, data.folders, (need) => need && needsPublish(msg)),
-      manage && code && !multi && appFileCard(a), configs, rules, hook, previews, manage && !locked && !kin && !a.preview.of && can('apps.create') && copyCard(a, projects), manage && a.driver === 'docker' && a.currentDeploymentId && can('backups.manage') && takeoutCard(a), manage && !kin && !a.preview.of && can('settings.manage') && ['image', 'template', 'compose'].includes(a.source) && saveCard(a), machines, moving, old, manage && !kin && !a.preview.of && endsCard(a, refresh),
+      manage && code && !multi && appFileCard(a), configs, rules, hook, previews, manage && !locked && !kin && !a.preview.of && can('apps.create') && copyCard(a, projects), manage && a.driver === 'docker' && a.currentDeploymentId && can('backups.manage') && takeoutCard(a), manage && can('backups.manage') && testDataCard(a, signal), manage && !kin && !a.preview.of && can('settings.manage') && ['image', 'template', 'compose'].includes(a.source) && saveCard(a), machines, moving, old, manage && !kin && !a.preview.of && endsCard(a, refresh),
       card(t('Delete this app', 'Bu uygulamayı sil'), h('div', { class: 'between' }, h('p', { class: 'muted' }, kin ? t('Gocker forgets it. Its containers and data stay as they are.', 'Gocker onu unutur. Konteynerleri ve verileri olduğu gibi kalır.') : t('Stops it and removes its versions and addresses.', 'Durdurur, sürümlerini ve adreslerini kaldırır.')), btn(t('Delete', 'Sil'), remove, { kind: 'danger', icon: 'trash' }))));
   }
 

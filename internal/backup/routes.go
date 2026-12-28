@@ -25,6 +25,8 @@ func (s *Service) Routes(open, api *gin.RouterGroup) {
 	s.standbyRoutes(open, g)
 	s.momentRoutes(g)
 	s.packageRoutes(g)
+	g.GET("/test-data", s.getTestData)
+	g.PUT("/test-data", s.o.Confirm, s.putTestData)
 	g.GET("/:id/download", s.o.Confirm, s.download)
 	g.POST("/:id/restore", s.o.Confirm, s.restore)
 	g.POST("/:id/try", s.tryOut)

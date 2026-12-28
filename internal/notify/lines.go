@@ -33,10 +33,14 @@ func (s *Service) Run(ctx context.Context) {
 			s.enqueue(ctx, &workers, id, m)
 		}
 	}
+	week := time.NewTicker(weekLook)
+	defer week.Stop()
 	for {
 		select {
 		case m := <-s.queue:
 			accept(m)
+		case <-week.C:
+			s.tellWeek(ctx)
 		case <-ctx.Done():
 			s.mu.Lock()
 			s.stopped = true

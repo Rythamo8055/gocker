@@ -53,7 +53,7 @@ func (s *Service) putEnd(c *gin.Context) {
 	ctx := c.Request.Context()
 	err := s.st.SetEnd(ctx, app.ID, b.At, 0)
 	if err == nil {
-		s.o.Audit.Record(ctx, p, "app.end", "app", app.ID, map[string]any{"name": app.Name, "at": b.At})
+		s.o.Audit.Record(ctx, p, "app.lifetime", "app", app.ID, map[string]any{"name": app.Name, "at": b.At})
 		app, err = s.st.App(ctx, app.ID)
 	}
 	var v AppView

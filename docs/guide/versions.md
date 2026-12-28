@@ -100,6 +100,10 @@ GitHub asks for one more permission the first time; the panel leads you there. A
 
 **Make a copy** gives you a second app with the same settings. Change whatever you like there; the first one stays as it is.
 
+Trials like to be forgotten. Choose **Delete it by itself** while you make the copy, or later in the settings of any app under **Only for a while**. When the time is over, Gocker stops the app and tells you. A day later it deletes it with its data. Start the app again within that day, and it stays.
+
+A test database can be filled from a backup of the live one, without the personal data. [How it works](backups.md#real-data-for-tests)
+
 ## Put live what you tested
 
 When the test app uses the same repository, its version can go live as it is. Open the test app, choose **Versions** and press **Put live in another app** next to the version. Nothing is built again, so visitors get exactly what you tried. The live app keeps its own variables, addresses and data, and its rules for approval count here too. You need the right to manage both apps.

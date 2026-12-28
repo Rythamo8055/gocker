@@ -35,6 +35,7 @@ type recipe struct {
 	load   func(name string) string
 	finish string // runs after everything is loaded
 	ready  string // ends well when the database takes commands from everybody, and not only from its own set-up
+	clean  string // runs the commands of a person on the database of the app, and ends at the first that fails; "" = it takes none
 	count  string // prints how many tables a dump brought, "" when that takes too much memory to find out
 }
 
@@ -72,6 +73,7 @@ exec "$dump" -uroot --single-transaction --quick --routines --events --triggers 
 quote() { printf %s "$1" | sed "s/[\\\\']/\\\\&/g"; }
 ` + strings.TrimSpace(myNames) + ` | while IFS= read -r name; do
 printf 'GRANT ALL ON ` + "`%s`" + `.* TO '"'%s'@'%%'"';\n' "$(printf %s "$name" | sed 's/` + "`/``" + `/g; s/[_%]/\\&/g')" "$(quote "$user")"; done | "$sql" -uroot`,
+	clean: mySetup + feed + `"$sql" -uroot "${MYSQL_DATABASE:-${MARIADB_DATABASE:-}}"`,
 	ready: mySetup + `"$sql" -h127.0.0.1 -uroot -N -B -e "SELECT 1"`,
 	count: mySetup + `"$sql" -uroot -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('mysql','information_schema','performance_schema','sys')"`,
 }
@@ -130,6 +132,7 @@ trap - EXIT HUP TERM
 DROP DATABASE :"old" WITH (FORCE);
 S`
 		},
+		clean: pgSetup + `export PGDATABASE="${POSTGRES_DB:-$PGUSER}"; ` + feed + `q -1 -f - >/dev/null`,
 		ready: `pg_isready -q -h 127.0.0.1 -U "${POSTGRES_USER:-postgres}"`,
 		count: pgSetup + `export PGDATABASE="$GOCKER_DB"; q <<'S'
 SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%';

@@ -72,6 +72,30 @@ Somebody deleted the wrong rows at 14:33? Take a PostgreSQL database back to 14:
 - The moment is set up in a copy first, away from the database in use.
 - These moments stay on the panel's machine, and the last minute may be missing. Keep the daily backups as well.
 
+## Real data for tests
+
+Tests find more with real data, but real data is about real people. Open the settings of a PostgreSQL, MySQL or MariaDB database that you use for tests. Under **Data for tests**, choose the database whose last backup it shall be filled from, and write the commands that take out or replace what nobody should see:
+
+```sql
+UPDATE users SET email = 'user' || id || '@example.com', phone = NULL;
+DELETE FROM api_keys;
+```
+
+The live database is not asked and not slowed down. If one of your commands fails, the test database gets back what it held before. If even that is not possible, Gocker stops it, so that nobody reads personal data by accident. With **Again after every new backup** the data is fresh every morning.
+
+Two things to know:
+
+- Your commands decide what is taken out. Gocker does not look for personal data by itself, so check the result once, and again when the live database gets new tables.
+- While the data is loaded and your commands run, the real data is in the test database for a moment.
+
+## Take an app with you
+
+Gocker should never be the reason why you stay. In the settings of an app that runs in a container, press **Download as a package**. You get one .zip file with a compose file, the variables, the stored data and the images that were built here. Apps that its variables lead to, such as its database, come along.
+
+On any computer with Docker, unpack it and follow the README inside: it is three commands, and Gocker is not needed. Apps with data stop for a moment while they are copied.
+
+> Passwords and keys stand in the package in readable form. That is why only a person who typed the password gets it, never an API key. Domains and certificates are not in it.
+
 ## Copies of your repositories
 
 Your code usually lies on GitHub only. Gocker can keep a second copy of it on this machine, for the day an account is locked or somebody deletes the wrong thing. This is an extension: it is off at first, and while it is off nothing of it runs.

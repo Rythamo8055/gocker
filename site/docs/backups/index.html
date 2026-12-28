@@ -90,6 +90,17 @@ sudo gocker service start</code></pre></div>
 <h2 id="back-to-any-moment">Back to any moment</h2>
 <p>Somebody deleted the wrong rows at 14:33? Take a PostgreSQL database back to 14:32 instead of last night. Turn it on under <b>Back to any moment</b> and choose how many days to keep, up to 30.</p>
 <ul><li>It works with PostgreSQL 13 or newer from the ready-made apps.</li><li>The moment is set up in a copy first, away from the database in use.</li><li>These moments stay on the panel's machine, and the last minute may be missing. Keep the daily backups as well.</li></ul>
+<h2 id="real-data-for-tests">Real data for tests</h2>
+<p>Tests find more with real data, but real data is about real people. Open the settings of a PostgreSQL, MySQL or MariaDB database that you use for tests. Under <b>Data for tests</b>, choose the database whose last backup it shall be filled from, and write the commands that take out or replace what nobody should see:</p>
+<div class="code copyable"><pre tabindex="0"><code>UPDATE users SET email = 'user' || id || '@example.com', phone = NULL;
+DELETE FROM api_keys;</code></pre></div>
+<p>The live database is not asked and not slowed down. If one of your commands fails, the test database gets back what it held before. If even that is not possible, Gocker stops it, so that nobody reads personal data by accident. With <b>Again after every new backup</b> the data is fresh every morning.</p>
+<p>Two things to know:</p>
+<ul><li>Your commands decide what is taken out. Gocker does not look for personal data by itself, so check the result once, and again when the live database gets new tables.</li><li>While the data is loaded and your commands run, the real data is in the test database for a moment.</li></ul>
+<h2 id="take-an-app-with-you">Take an app with you</h2>
+<p>Gocker should never be the reason why you stay. In the settings of an app that runs in a container, press <b>Download as a package</b>. You get one .zip file with a compose file, the variables, the stored data and the images that were built here. Apps that its variables lead to, such as its database, come along.</p>
+<p>On any computer with Docker, unpack it and follow the README inside: it is three commands, and Gocker is not needed. Apps with data stop for a moment while they are copied.</p>
+<aside class="note"><p>Passwords and keys stand in the package in readable form. That is why only a person who typed the password gets it, never an API key. Domains and certificates are not in it.</p></aside>
 <h2 id="copies-of-your-repositories">Copies of your repositories</h2>
 <p>Your code usually lies on GitHub only. Gocker can keep a second copy of it on this machine, for the day an account is locked or somebody deletes the wrong thing. This is an extension: it is off at first, and while it is off nothing of it runs.</p>
 <p>Open <b>Extensions → Copies of your repositories</b> and turn it on. Choose all connected repositories or only some, how often, and the folder. A folder on another disk also helps when the disk of the panel breaks. Gocker needs the program <code>git</code> for this.</p>
@@ -99,7 +110,7 @@ sudo gocker service start</code></pre></div>
     <p class="edit"><a href="https://github.com/boracomet/gocker/blob/main/docs/guide/backups.md">See this page on GitHub</a></p>
     <nav class="near" aria-label="More pages"><a rel="prev" href="/docs/domains/"><span>Before</span>Domains and visitors</a><a rel="next" href="/docs/messages/"><span>Next</span>Messages when something breaks</a></nav>
   </article>
-  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#what-is-in-a-backup">What is in a backup</a></li><li><a href="#every-day">Every day</a></li><li><a href="#a-copy-somewhere-else">A copy somewhere else</a></li><li><a href="#test-them">Test them</a></li><li><a href="#bring-data-back">Bring data back</a></li><li><a href="#back-to-any-moment">Back to any moment</a></li><li><a href="#copies-of-your-repositories">Copies of your repositories</a></li></ul></nav>
+  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#what-is-in-a-backup">What is in a backup</a></li><li><a href="#every-day">Every day</a></li><li><a href="#a-copy-somewhere-else">A copy somewhere else</a></li><li><a href="#test-them">Test them</a></li><li><a href="#bring-data-back">Bring data back</a></li><li><a href="#back-to-any-moment">Back to any moment</a></li><li><a href="#real-data-for-tests">Real data for tests</a></li><li><a href="#take-an-app-with-you">Take an app with you</a></li><li><a href="#copies-of-your-repositories">Copies of your repositories</a></li></ul></nav>
 </main>
 <footer>
   <div class="wrap">

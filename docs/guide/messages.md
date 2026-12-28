@@ -23,6 +23,10 @@ You choose for each one what it hears about. Press **Test** to see whether it ar
 
 PagerDuty only gets problems. When a site, a server or a warning is fine again, Gocker closes the incident there by itself.
 
+## The week in short
+
+Choose **Every Monday morning: the week in short** for a place, and it gets one message at eight o'clock by the clock of the machine: which new versions went live, what went wrong, which apps have a newer image waiting, and how full the disk is. When the disk has been growing steadily, the message also says in about how many days it will be full. That is an estimate from the last four weeks.
+
 ## When the line is down
 
 A message that cannot be delivered is tried again for a day, with longer and longer pauses, also after a restart. When something new happens, or you test or change the channel, Gocker tries at once. When it arrives late, it says when it happened.

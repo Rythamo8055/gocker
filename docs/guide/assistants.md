@@ -48,3 +48,9 @@ gocker guide > ~/.claude/skills/gocker/SKILL.md
 `gocker guide` prints one page for assistants: how to publish and go back, how `gocker.yaml` looks, what usually goes wrong, and what they must not do. The lines above give it to Claude Code. For other assistants, add it to the `AGENTS.md` of your project. It [lies in the repository](https://github.com/boracomet/gocker/blob/main/docs/assistant/SKILL.md) too.
 
 > An assistant can make mistakes. Give it only the apps it needs, and look at **People and roles → Activity** to see what was done.
+
+## Ask about a version that failed
+
+When a version does not go live, its page has the button **Ask an assistant**. It puts the reason, the settings that matter and the end of the log into one text that you can paste into Claude, ChatGPT or any other assistant.
+
+Gocker sends nothing by itself. It takes out the values you marked as secret and what looks like a password or a key, but it cannot know everything, so look through the text before you share it.

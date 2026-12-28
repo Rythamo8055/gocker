@@ -18,6 +18,7 @@ const (
 	settingDump   = "backup.dump."   // loading: its database is reading a backup
 	settingRoom   = "backup.room."   // bytes on the disk that were not enough for a copy of its data
 
+	settingTest    = "backup.test."    // testData: where its data for tests comes from
 	settingNothing = "backup.nothing." // true: it had no storage when the schedule looked last
 )
 
@@ -81,7 +82,7 @@ func (s *Service) pausedApps(ctx context.Context) (map[string]paused, error) {
 
 // forgetDeleted removes the notes about apps that no longer exist.
 func (s *Service) forgetDeleted(ctx context.Context) error {
-	for _, key := range []string{settingPaused, settingHalf, settingDump, settingRoom, settingNothing} {
+	for _, key := range []string{settingPaused, settingHalf, settingDump, settingRoom, settingNothing, settingTest} {
 		_, err := s.st.DB.ExecContext(ctx, `DELETE FROM settings WHERE key LIKE ?1 || '%' AND substr(key, length(?1)+1) NOT IN (SELECT id FROM apps)`, key)
 		if err != nil {
 			return err

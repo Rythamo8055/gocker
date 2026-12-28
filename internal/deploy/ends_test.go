@@ -55,7 +55,9 @@ func TestAppWithAnEnd(t *testing.T) {
 func TestEndIsChosenByPeople(t *testing.T) {
 	w := newWeb(t)
 	a := w.addApp(nil, nil, nil)
-	path, in := "/apps/"+a.ID, func(d time.Duration) string { return `{"at":` + strconv.FormatInt(time.Now().Add(d).UnixMilli(), 10) + `}` }
+	path, in := "/apps/"+a.ID, func(d time.Duration) string {
+		return `{"at":` + strconv.FormatInt(time.Now().Add(d).UnixMilli(), 10) + `}`
+	}
 	if got := item(w.ok("owner", "PUT", path+"/end", in(48*time.Hour)), "item", "endsAt"); got.(float64) == 0 {
 		t.Error(got)
 	}

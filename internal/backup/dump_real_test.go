@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -141,6 +142,19 @@ func TestRealDumps(t *testing.T) {
 			}
 			if n, code := do(`tail -c +1 /proc/[0-9]*/environ 2>/dev/null | tr '\0' '\n' | grep -c GOCKER_SIZE`); code == 0 {
 				t.Errorf("%s commands stayed behind", n)
+			}
+
+			if db, err := w.s.serverOf(t.Context(), app); err != nil {
+				t.Fatal(err)
+			} else if db.clean != "" { // the commands of a person, on the database of the app
+				run := func(sql string) error {
+					return db.run(t.Context(), db.clean, []string{"GOCKER_SIZE=" + strconv.Itoa(len(sql))}, strings.NewReader(sql), nil)
+				}
+				must(t, run("CREATE TABLE extra (a int);\nINSERT INTO extra VALUES (1);\nDROP TABLE extra;\n"))
+				if err := run("SELECT 1;\nDELETE FROM not_there;\nCREATE TABLE extra (a int);\n"); err == nil {
+					t.Error("commands that failed count as good")
+				}
+				must(t, run("CREATE TABLE extra (a int); DROP TABLE extra;\n")) // nothing ran after the mistake
 			}
 
 			// The same data goes straight into another database, without a file in between.

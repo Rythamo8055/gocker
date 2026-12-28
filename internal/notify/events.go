@@ -21,6 +21,7 @@ var offered = []struct {
 	{core.EventDeployLive, core.T("A new version went live", "Yeni sürüm yayına girdi")},
 	{core.EventDeployFailed, core.T("Publishing a new version failed", "Yeni sürüm yayınlanamadı")},
 	{core.EventDeployWaiting, core.T("A new version waits for an approval", "Yeni bir sürüm onay bekliyor")},
+	{core.EventWeekly, core.T("Every Monday morning: the week in short", "Her pazartesi sabahı: haftanın özeti")},
 	{core.EventAppEnds, core.T("The time of an app is over", "Bir uygulamanın süresi doldu")},
 	{core.EventNewerImage, core.T("A newer image is there for an app", "Bir uygulama için daha yeni bir imaj var")},
 	{core.EventAppCrashed, core.T("An app stopped unexpectedly", "Bir uygulama beklenmedik şekilde durdu")},

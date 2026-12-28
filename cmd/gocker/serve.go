@@ -347,6 +347,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	}
 	usage := metrics.New(metrics.Options{Store: st, Drivers: drivers, DataDir: cfg.DataDir})
 	apps.Usage = usage.AppUsage
+	notes.Disk = usage.DiskFull
 	apps.Machine = func(server string) (m core.MachineState) {
 		if server != "" {
 			m, _ = machines.Machine(server) // without an answer nothing is known
@@ -388,7 +389,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	var replace func(*update.Next, error) // set below, before anything runs
 	copies = backup.New(backup.Options{
 		Store: st, Drivers: drivers, Deployer: apps, DataDir: cfg.DataDir, Notify: notes, Audit: st, Confirm: auth.RequireConfirm(), Person: auth.RequirePerson(),
-		Spec: apps.LiveSpec,
+		Spec:  apps.LiveSpec,
 		Again: func() { replace(nil, errAgain) }, Newcomer: people.Newcomer, Arrived: apps.LeadHere,
 		Neighbors: machines, Ports: portsOf(cfg.HTTPAddr, cfg.HTTPSAddr), Version: version,
 		Direct: slices.Equal(portsOf(cfg.HTTPAddr, cfg.HTTPSAddr), []string{"80", "443"}),

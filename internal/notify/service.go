@@ -48,6 +48,9 @@ type Service struct {
 	queue    chan message
 	client   *http.Client
 
+	// Disk tells how full the disk is and in how many days it will be full; days is 0 when nobody can say. nil = not known.
+	Disk func(context.Context) (percent, days int)
+
 	tests, channelTests *mail.Pace
 
 	mu      sync.Mutex
