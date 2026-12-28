@@ -169,6 +169,7 @@ In a pipeline add `--yes`. Without it nothing is changed, and the step fails whe
 - **Build and deploy (streaming output):** `create`, `deploy`, `approve`, `rollback`, `promote`
 - **State changes and sharing:** `start`, `stop`, `restart`, `trial`, `share`, `apply`
 - **Already structured:** `export` (outputs YAML)
+- **Plain text to save:** `guide`
 - **Interactive, browser, or pass-through:** `login`, `logout`, `tui`, `mcp`, `open`, `connect`, `run`
 
 ## The API
