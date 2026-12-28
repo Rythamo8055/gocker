@@ -17,6 +17,10 @@ const (
 	leftovers = time.Second // for the rest of an upload the app does not want, so that the connection can be used again
 	quietCall = time.Hour   // instead of stallTime for what a gRPC client sends: both sides of a call may have nothing to say for long
 	smallBody = 64 << 10    // up to this size the app gets a request only when all of it is here
+
+	// uploadBuffer is what one upload over HTTP/2 may send ahead of its app. All requests of a connection share twice
+	// that, or an upload that has to wait would also hold up what the same browser sends to others.
+	uploadBuffer = 256 << 10
 )
 
 // answer is the ResponseWriter every handler gets. A visitor who stops reading is dropped, otherwise he

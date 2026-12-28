@@ -147,6 +147,41 @@ func TestPatientVisitorsAreNotDropped(t *testing.T) {
 	wg.Wait()
 }
 
+// An app that lets a large upload wait does not hold up what the same browser sends meanwhile.
+func TestAnUploadLeavesRoomForOthers(t *testing.T) {
+	const stall = 500 * time.Millisecond
+	waits, done := make(chan struct{}, 1), make(chan struct{})
+	p := slowProxy(t, stall, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/large" {
+			waits <- struct{}{}
+			<-done
+		}
+		_, _ = io.Copy(io.Discard, r.Body)
+		_, _ = io.WriteString(w, "ok")
+	})
+	client := http2(t, p, 0)
+	post := func(path string, size int) string {
+		res, err := client.Post("https://a.example.com"+path, "text/plain", strings.NewReader(strings.Repeat("x", size)))
+		if err != nil {
+			return err.Error()
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return string(b)
+	}
+	large := make(chan string, 1)
+	go func() { large <- post("/large", 4<<20) }()
+	within(t, "the large upload", waits)
+	time.Sleep(100 * time.Millisecond) // it sends as much as it may
+	if got := post("/small", 100); got != "ok" {
+		t.Errorf("beside a large upload: %q", got)
+	}
+	close(done)
+	if got := <-large; got != "ok" {
+		t.Errorf("the large upload: %q", got)
+	}
+}
+
 // The panel may keep a connection for itself, also after its handler is done.
 func TestATakenConnectionIsLeftAlone(t *testing.T) {
 	const stall = 50 * time.Millisecond

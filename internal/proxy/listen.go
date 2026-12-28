@@ -72,7 +72,7 @@ func (p *Proxy) Run(ctx context.Context) error {
 		TLSConfig: p.certs.tlsConfig(), ErrorLog: p.log, BaseContext: func(net.Listener) context.Context { return base },
 		ConnState: p.conns.changed,
 		// By default one connection may run 250 requests and send 1 MB that no app has asked for yet.
-		HTTP2: &http.HTTP2Config{MaxConcurrentStreams: 100, MaxReceiveBufferPerConnection: 256 << 10, MaxReceiveBufferPerStream: 256 << 10},
+		HTTP2: &http.HTTP2Config{MaxConcurrentStreams: 100, MaxReceiveBufferPerConnection: 2 * uploadBuffer, MaxReceiveBufferPerStream: uploadBuffer},
 	}
 	visitors := listen.NewPolite(srv)
 	var wg sync.WaitGroup
