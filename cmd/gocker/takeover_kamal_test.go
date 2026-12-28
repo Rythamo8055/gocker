@@ -74,6 +74,7 @@ func TestRealTakeoverOfKamal(t *testing.T) {
 	if err := os.WriteFile(folder+"/le.example.test", append(key, chain...), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	o.sh("chown", "-R", "--reference="+filepath.Dir(filepath.Clean(kamalCerts)), folder) // as if the web server had written it
 	mine, err := os.ReadFile("/tmp/cert.pem")
 	if err != nil {
 		t.Fatal(err)
@@ -237,6 +238,7 @@ func TestRealTakeoverOfKamal(t *testing.T) {
 	g.b.call("PATCH", "/apps/"+apps["shop"], m{"image": next}, nil, 200)
 	g.b.call("POST", "/apps/"+apps["shop"]+"/deploy", m{}, nil, 200)
 	site{t, g.b, g.cfg, apps["shop"], ""}.waitLiveWithin(2, 5*time.Minute)
+	g.b.call("PATCH", "/apps/"+apps["api"], m{"healthPath": ""}, nil, 200) // that code has no /up
 	g.b.call("POST", "/apps/"+apps["api"]+"/deploy", m{}, nil, 200)
 	site{t, g.b, g.cfg, apps["api"], ""}.waitLiveWithin(2, 10*time.Minute)
 	o.sitesAnswer("with a new version", 30*time.Second)

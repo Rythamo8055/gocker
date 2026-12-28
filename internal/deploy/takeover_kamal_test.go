@@ -31,6 +31,7 @@ func newKamalConversion(t *testing.T) *conversion {
 		app("2", "api", false, name("shop.example.com", "/api", true)),
 		app("3", "web", false, name("shop.example.com", "", false), core.EnvVar{Key: "DB_HOST", Value: "db"}, core.EnvVar{Key: "KIND", Value: "db"}, core.EnvVar{Key: "TITLE", Value: "shop-web"}),
 		app("4", "alone", false, name("only.example.com", "/admin", true)),
+		app("5", "job", false, nil),
 	}
 	c.taken.state = &takeState{Panel: movein.Kamal, Phase: takePreparing, Items: []*takeItem{}, Fronts: []oldPart{{ID: "c-proxy", Name: "kamal-proxy", Running: true, Restart: "unless-stopped"}}}
 	for _, h := range c.all {
@@ -56,8 +57,13 @@ func TestConversionOfKamal(t *testing.T) {
 	if st.Phase != takeLive {
 		t.Fatalf("phase %s: %q", st.Phase, c.why())
 	}
-	if db, web, proxy := c.at("rest c-db"), c.at("rest c-web"), c.at("rest c-proxy"); web < 0 || db < web || proxy < db {
-		t.Errorf("the accessory stops after the apps and the web server last: %q", c.town.steps())
+	last := -1
+	for _, step := range []string{"rest c-job", "rest c-web", "rest c-db", "rest c-proxy"} { // the worker goes while the sites are still up
+		at := c.at(step)
+		if at <= last {
+			t.Errorf("%q comes at %d, not after %d: %q", step, at, last, c.town.steps())
+		}
+		last = at
 	}
 	// The name of the accessory is taken by an app that was here before.
 	db, err := c.st.App(ctx, st.Items[0].AppID)

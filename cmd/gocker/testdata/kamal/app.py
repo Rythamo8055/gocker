@@ -1,5 +1,5 @@
 # The app of the test: "worker" writes down every second that it lives, without it there is a page.
-import http.server, os, sys, time
+import http.server, os, signal, sys, time
 
 if sys.argv[1:] == ['worker']:
     while True:
@@ -17,4 +17,5 @@ class Page(http.server.BaseHTTPRequestHandler):
         self.wfile.write(text)
 
 
+signal.signal(signal.SIGTERM, lambda *_: os._exit(0))  # the worker does not listen, so it has to be ended
 http.server.ThreadingHTTPServer(('', int(os.environ.get('PORT', 3000))), Page).serve_forever()

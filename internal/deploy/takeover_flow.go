@@ -24,7 +24,8 @@ const (
 	checkTime  = 10 * time.Second
 	againTick  = 20 * time.Second // how often an address that did not answer is asked once more
 	againTime  = time.Hour
-	takeAtOnce = 3 // apps that are stopped or copied at the same time
+	takeAtOnce = 3 // apps that are copied at the same time
+	restAtOnce = 9 // apps that are stopped at the same time: that is mostly waiting for them
 )
 
 // prepare makes every app here and its first version, while the old ones go on. all are the apps of the old panel.
@@ -256,11 +257,24 @@ func (s *Service) bringData(ctx context.Context, n neighborhood, items []*takeIt
 	if err := rest(ctx, n, panels); err != nil { // first, so that it does not start its apps again
 		return err
 	}
-	_ = s.note(func(st *takeState) { st.DownFrom = cmp.Or(st.DownFrom, core.Now()) })
-	// Apps before their databases.
-	for _, databases := range []bool{false, true} {
-		if err := each(items, func(i *takeItem) error {
-			if i.early() != databases || i.Copied {
+	// First those that no visitor sees, such as workers: some take half a minute to end, and the sites stay up meanwhile.
+	// Databases last, because the others use them.
+	const quiet, seen, used = 0, 1, 2
+	when := func(i *takeItem) int {
+		switch {
+		case i.early():
+			return used
+		case len(i.Domains) > 0:
+			return seen
+		}
+		return quiet
+	}
+	for _, turn := range []int{quiet, seen, used} {
+		if turn == seen {
+			_ = s.note(func(st *takeState) { st.DownFrom = cmp.Or(st.DownFrom, core.Now()) })
+		}
+		if err := each(items, restAtOnce, func(i *takeItem) error {
+			if when(i) != turn || i.Copied {
 				return nil
 			}
 			s.noteItem(i, itemStopping, nil)
@@ -273,7 +287,7 @@ func (s *Service) bringData(ctx context.Context, n neighborhood, items []*takeIt
 		return err
 	}
 	s.o.Proxy.Yield(false) // who comes now sees that the app is about to start
-	return each(items, func(i *takeItem) error {
+	return each(items, takeAtOnce, func(i *takeItem) error {
 		if i.Copied {
 			return nil
 		}
@@ -292,8 +306,8 @@ func (s *Service) bringData(ctx context.Context, n neighborhood, items []*takeIt
 }
 
 // each runs fn for several items at the same time and returns the first error.
-func each(items []*takeItem, fn func(*takeItem) error) error {
-	slots, errs := make(chan struct{}, takeAtOnce), make([]error, len(items))
+func each(items []*takeItem, atOnce int, fn func(*takeItem) error) error {
+	slots, errs := make(chan struct{}, atOnce), make([]error, len(items))
 	var wait sync.WaitGroup
 	for n, i := range items {
 		wait.Go(func() {
@@ -391,7 +405,7 @@ func (s *Service) reachable(ctx context.Context, items []*takeItem) {
 			leads[h.Host+h.Path] = r.AppID
 		}
 	}
-	_ = each(items, func(i *takeItem) error {
+	_ = each(items, takeAtOnce, func(i *takeItem) error {
 		for n := range i.Domains {
 			s.taken.mu.Lock()
 			live, d := i.Status == itemLive, i.Domains[n]
@@ -485,7 +499,7 @@ func (s *Service) giveBack(why *core.Text) {
 		return
 	}
 	for _, databases := range []bool{false, true} {
-		_ = each(items, func(i *takeItem) error {
+		_ = each(items, takeAtOnce, func(i *takeItem) error {
 			if i.AppID != "" && i.early() == databases {
 				s.taken.let(i.AppID, false)
 				s.stopTaken(ctx, i)
@@ -505,7 +519,7 @@ func (s *Service) giveBack(why *core.Text) {
 		} else {
 			errs = wake(ctx, n, fronts)
 			for _, databases := range []bool{true, false} {
-				errs = errors.Join(errs, each(items, func(i *takeItem) error {
+				errs = errors.Join(errs, each(items, takeAtOnce, func(i *takeItem) error {
 					if i.early() != databases {
 						return nil
 					}
