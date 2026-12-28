@@ -29,8 +29,10 @@ type Options struct {
 	Store   *store.Store
 	Drivers *core.Drivers
 	Access  func() string // "local", "tunnel" or "public"
-	Audit   core.Auditor
-	DataDir string
+	// The name of the panel in the permanent tunnel of Cloudflare, "" without. It has https there and needs no port here.
+	TunnelHost func() string
+	Audit      core.Auditor
+	DataDir    string
 	// Doors is the block of addresses in the tunnel at which devices reach the servers, "" while nobody does.
 	Doors func() string
 	// MailReady reports whether outgoing mail is set up. Without it that check says "unknown".

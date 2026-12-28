@@ -72,6 +72,9 @@ func (s *Service) https(ctx context.Context, _ *env) *Check {
 			core.T("Only this machine or your private network can reach it.", "Panele yalnızca bu makineden veya özel ağınızdan ulaşılabilir."))
 	}
 	addr, https, err := s.listen()
+	if s.o.TunnelHost != nil && s.o.TunnelHost() != "" {
+		https = true
+	}
 	switch {
 	case err != nil:
 		return unknown(title, core.T("We could not read how the panel is started.", "Panelin nasıl başlatıldığını okuyamadık."),

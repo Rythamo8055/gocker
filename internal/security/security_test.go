@@ -433,3 +433,19 @@ func TestNobodyIsTold(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+// Behind the permanent tunnel the panel has https at Cloudflare, although nothing here listens for it.
+func TestPanelInCloudflareTunnel(t *testing.T) {
+	s := newService(t)
+	if c := s.https(t.Context(), s.env); c.Status != "bad" {
+		t.Error("public and plain:", c.Status)
+	}
+	s.o.TunnelHost = func() string { return "panel.example.com" }
+	if c := s.https(t.Context(), s.env); c.Status != "ok" {
+		t.Error("through the tunnel:", c.Status)
+	}
+	s.listen = func() (string, bool, error) { return "0.0.0.0:7878", false, nil }
+	if c := s.https(t.Context(), s.env); c.Status != "warn" {
+		t.Error("also open without encryption:", c.Status)
+	}
+}
