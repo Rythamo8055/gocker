@@ -309,7 +309,7 @@ def build():
         f'<section><h2 id="{slug(g)}">{g}</h2><ul>' + "".join(f'<li><a href="{pages[n].path}"><b>{html.escape(pages[n].title)}</b><span>{html.escape(pages[n].description)}</span></a></li>' for n in names) + "</ul></section>"
         for g, names in MENU)
     files["docs/index.html"] = "\n".join([
-        head("/docs/", "Gocker documentation: guides in plain words", "Install Gocker, put your first app online, connect a domain, move from Coolify or Dokploy, and look up every setting.",
+        head("/docs/", "Gocker documentation: guides in plain words", "Install Gocker, put your first app online, connect a domain, move from Coolify, Dokploy or Kamal, and look up every setting.",
              {"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "name": "Gocker documentation", "url": URL + "/docs/", "inLanguage": "en"}, crumbs(("Gocker", "/"), ("Documentation", "/docs/"))]}),
         top("Documentation", lead, "", SHIP[""], PAINT["Start"]),
         f'<main class="docs-start wrap" id="content">{cards}</main>', FOOT])

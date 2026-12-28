@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move from Kamal | Gocker docs</title>
+<meta name="description" content="Convert a server whose apps were deployed with Kamal 2 into a Gocker server with its roles, accessories, data, addresses and certificates. One click brings everything back.">
+<link rel="canonical" href="https://gocker.org/docs/kamal/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gocker">
+<meta property="og:url" content="https://gocker.org/docs/kamal/">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Move from Kamal | Gocker docs">
+<meta property="og:description" content="Convert a server whose apps were deployed with Kamal 2 into a Gocker server with its roles, accessories, data, addresses and certificates. One click brings everything back.">
+<meta property="og:image" content="https://gocker.org/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Gocker: your apps online, no Docker knowledge needed. A whale pulls three small ships with containers.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f9ecdb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14263d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&display=swap">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Move from Kamal", "description": "Convert a server whose apps were deployed with Kamal 2 into a Gocker server with its roles, accessories, data, addresses and certificates. One click brings everything back.", "url": "https://gocker.org/docs/kamal/", "inLanguage": "en", "image": "https://gocker.org/img/share.png", "isPartOf": {"@type": "WebSite", "name": "Gocker", "url": "https://gocker.org/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Gocker", "item": "https://gocker.org/"}, {"@type": "ListItem", "position": 2, "name": "Documentation", "item": "https://gocker.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Move from Kamal", "item": "https://gocker.org/docs/kamal/"}]}]}</script>
+</head>
+<body class="docs">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="hero">
+  <nav class="nav wrap" aria-label="Main menu">
+    <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#features">Features</a>
+      <a href="/docs/" aria-current="true">Docs</a>
+    </div>
+    <a class="nav-gh" href="https://github.com/boracomet/gocker">GitHub</a>
+  </nav>
+  <div class="docs-title wrap">
+    <p class="crumb"><a href="/docs/">Documentation</a></p><h1>Move from Kamal</h1>
+    <p>Convert a server whose apps were deployed with Kamal 2 into a Gocker server with its roles, accessories, data, addresses and certificates. One click brings everything back.</p>
+  </div>
+  <div class="scene" aria-hidden="true">
+    <i class="wave far"></i>
+    <svg class="ship" viewBox="0 -62 160 112"><g class="bob">
+      <path d="M8-38h22V2H8Z" fill="#f4e9d8"/><path d="M12-31h14v10H12Z" fill="#7fb4c9"/>
+      <path d="M0 0h156c-2 24-12 44-28 48H24C10 44 2 24 0 0Z" fill="#16233d"/><path d="M2 10h152l-2 9H4Z" fill="#f4e9d8"/>
+      <rect x="36" y="-54" width="104" height="54" rx="3" fill="#c4431f"/>
+      <path d="M46-52V-4M58-52V-4M70-52V-4M82-52V-4M94-52V-4M106-52V-4M118-52V-4M130-52V-4" stroke="#000" stroke-opacity=".14" stroke-width="3"/>
+      <text x="88" y="-20" fill="#fff">kamal</text>
+    </g></svg>
+    <i class="wave mid"></i>
+    <i class="wave near"></i>
+  </div>
+</header>
+<main class="docs-page wrap" id="content">
+  <nav class="docs-menu" aria-label="Documentation"><details open><summary>All pages</summary><div><b>Start</b><ul><li><a href="/docs/install/">Install</a></li><li><a href="/docs/first-app/">Your first app</a></li><li><a href="/docs/coolify-dokploy/">From Coolify or Dokploy</a></li><li><a href="/docs/kamal/" aria-current="page">From Kamal</a></li></ul></div><div><b>Every day</b><ul><li><a href="/docs/versions/">Versions</a></li><li><a href="/docs/domains/">Domains</a></li><li><a href="/docs/backups/">Backups</a></li><li><a href="/docs/messages/">Messages</a></li></ul></div><div><b>Growing</b><ul><li><a href="/docs/servers/">Servers</a></li><li><a href="/docs/private-access/">Access and people</a></li><li><a href="/docs/security/">Security</a></li></ul></div><div><b>Tools</b><ul><li><a href="/docs/command-line/">Command line</a></li><li><a href="/docs/gocker-yaml/">gocker.yaml</a></li><li><a href="/docs/assistants/">Claude and assistants</a></li></ul></div><div><b>Reference</b><ul><li><a href="/docs/configuration/">Configuration</a></li><li><a href="/docs/benchmark/">Benchmark</a></li><li><a href="/docs/good-to-know/">Good to know</a></li></ul></div></details></nav>
+  <article>
+<p>Gocker can take over a server that Kamal 2 deploys to, with everything on it. It reads your apps from the containers on the server, so it needs neither your <code>deploy.yml</code> nor your secrets. Nothing old is deleted, and one click brings the old containers back.</p>
+<h2 id="convert-the-server">Convert the server</h2>
+<ol><li>Shall Gocker build your next versions from your code? Then connect the repository under <b>Code</b> first. You can choose it only once, in step 4.</li><li><a href="/docs/install/">Install Gocker</a> on the server. It leaves ports 80 and 443 alone while kamal-proxy uses them.</li><li>In the panel choose <b>New app → Bring them over → Convert this server</b> and press <b>Show my apps</b>.</li><li>Look at the list. What has a tick comes along, and Gocker says next to each app what will be different. Below the apps, choose where new versions come from.</li><li>Start. Gocker asks for your password first.</li></ol>
+<p>Everything is prepared while your sites stay online. Then the old containers stop, their data is copied and the new ones start, with the very images that ran before. At the end Gocker opens every address the way a visitor would.</p>
+<p>With nine app containers, three accessories and 50 MB of data the sites were away for 12 seconds coming from Kamal 2.13.0. Workers stop first, while your sites are still up. More data takes longer, and so does an app that does not end when it is asked to: Gocker waits up to 30 seconds for it. The page shows how long it was.</p>
+<h2 id="what-comes-along">What comes along</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">In Kamal</th><th scope="col">In Gocker</th></tr></thead><tbody><tr><th scope="row">The <code>web</code> role</th><td>An app with the name of the service, its addresses, its port and its health check</td></tr><tr><th scope="row">Other roles, such as <code>job</code></th><td>An app of their own without an address, with their command. A role with cron goes on starting its commands</td></tr><tr><th scope="row">Destinations, such as <code>staging</code></th><td>Apps of their own, in an environment with that name</td></tr><tr><th scope="row">Accessories with PostgreSQL, MySQL, MariaDB, MongoDB, Redis, Valkey, KeyDB or Dragonfly</th><td>A database, with its data, version and passwords</td></tr><tr><th scope="row">Other accessories</th><td>An app with the same image and its data</td></tr><tr><th scope="row"><code>env</code>, clear and secret</th><td>Variables. The likely secret ones are hidden</td></tr><tr><th scope="row"><code>volumes</code>, <code>files</code> and <code>directories</code></th><td>Storage and files, as copies</td></tr><tr><th scope="row"><code>path_prefix</code></th><td>The same part of the name</td></tr><tr><th scope="row">Certificates, from Let's Encrypt or your own</th><td>The same certificates. For a name without one, Gocker gets a new one right after the switch</td></tr></tbody></table></div>
+<p>Apps still reach an accessory by its name, such as <code>shop-db</code>. Variables that led to it through the address of the server lead to the name now, because the ports of databases are closed here.</p>
+<h2 id="what-does-not-come-along">What does not come along</h2>
+<ul><li><b>Other servers.</b> Only what runs on this machine is taken. Gocker cannot see from here whether an app also runs elsewhere, so look into your <code>deploy.yml</code>.</li><li><b>Storage that several roles share.</b> Each app gets a copy of its own, and none sees what another one writes from then on. When your web and job roles use one SQLite file or one upload folder together, leave the server as it is. Gocker names such storage in the list.</li><li>What a container keeps outside its storage. Kamal lost that with every new version, too.</li><li>Folders of the machine itself, such as <code>/etc</code>, and the socket of Docker.</li><li>Variables that Kamal itself sets, such as <code>KAMAL_VERSION</code>.</li><li>Hooks, aliases and other settings that exist only in your <code>deploy.yml</code>.</li><li><code>canonical_host</code>. Set up a redirect under <b>Sites → Redirects</b>.</li><li>Kamal 1. Run <code>kamal upgrade</code> with Kamal 2 first.</li><li>A server where another program stands in front of kamal-proxy.</li></ul>
+<h2 id="how-new-versions-come-now">How new versions come now</h2>
+<div class="table" tabindex="0"><table><thead><tr><th scope="col">Way</th><th scope="col">What to do</th></tr></thead><tbody><tr><th scope="row">From your repository</th><td>When you chose it before the start, Gocker builds the <code>Dockerfile</code> in it. New code goes online by itself, or with <a href="/docs/command-line/"><code>gocker deploy shop</code></a></td></tr><tr><th scope="row">From an image</th><td>Build and push it, for example with <code>kamal build push</code>. Then write its name with the new version under <b>Settings → Image</b> of the app and publish</td></tr></tbody></table></div>
+<p>Roles are apps of their own, so each of them gets the new version.</p>
+<p>For a private registry, add its sign-in under <b>Settings → Private images</b> before the next version. The versions that run now need no registry.</p>
+<aside class="note"><p>Do not run <code>kamal deploy</code> for this server any more. It starts the old web server and the old containers again. If a workflow does that, switch it off.</p></aside>
+<h2 id="bring-everything-back">Bring everything back</h2>
+<p>Press <b>Bring everything back</b>, and kamal-proxy and the old containers start again as they were. What was written since the switch, such as new orders or comments, stays in Gocker and does not go back.</p>
+<h2 id="when-you-are-sure">When you are sure</h2>
+<p>Wait a few days and make <a href="/docs/backups/">a backup</a>. Then say that all is well, and Gocker shows the commands that delete the old containers and volumes. It never runs them itself. The folder <code>.kamal</code> and those of the accessories stay in the home folder of the user Kamal signs in as; delete them by hand.</p>
+    <p class="edit"><a href="https://github.com/boracomet/gocker/blob/main/docs/guide/kamal.md">See this page on GitHub</a></p>
+    <nav class="near" aria-label="More pages"><a rel="prev" href="/docs/coolify-dokploy/"><span>Before</span>Move from Coolify or Dokploy</a><a rel="next" href="/docs/versions/"><span>Next</span>Versions, previews and going back</a></nav>
+  </article>
+  <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul><li><a href="#convert-the-server">Convert the server</a></li><li><a href="#what-comes-along">What comes along</a></li><li><a href="#what-does-not-come-along">What does not come along</a></li><li><a href="#how-new-versions-come-now">How new versions come now</a></li><li><a href="#bring-everything-back">Bring everything back</a></li><li><a href="#when-you-are-sure">When you are sure</a></li></ul></nav>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
+    <nav aria-label="More">
+      <a href="/docs/">Documentation</a>
+      <a href="https://github.com/boracomet/gocker">GitHub</a>
+      <a href="https://github.com/boracomet/gocker/releases">Releases</a>
+      <a href="https://github.com/boracomet/gocker/blob/main/docs/API.md">API</a>
+      <a href="https://github.com/boracomet/gocker/blob/main/LICENSE">License</a>
+    </nav>
+    <p>The mascot is an original drawing inspired by the Go gopher designed by Renée French (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Gocker is an independent, open source project (Apache 2.0) and not for profit. It is not affiliated with Docker, Inc. or the Go project.</p>
+  </div>
+</footer>
+<script src="/site.js" defer></script>
+</body>
+</html>
