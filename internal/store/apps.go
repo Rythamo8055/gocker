@@ -448,10 +448,10 @@ func (s *Store) SetConfigFiles(ctx context.Context, appID string, files []core.C
 	})
 }
 
-const domainCols = `id, app_id, host, https, status, last_error, created_at, service, port, via`
+const domainCols = `id, app_id, host, https, status, last_error, created_at, service, port, via, straight`
 
 func scanDomain(r scanner) (d core.Domain, err error) {
-	err = r.Scan(&d.ID, &d.AppID, &d.Host, &d.HTTPS, &d.Status, &d.LastError, &d.CreatedAt, &d.Service, &d.Port, &d.Via)
+	err = r.Scan(&d.ID, &d.AppID, &d.Host, &d.HTTPS, &d.Status, &d.LastError, &d.CreatedAt, &d.Service, &d.Port, &d.Via, &d.Straight)
 	return d, err
 }
 
@@ -527,7 +527,7 @@ func (s *Store) DeleteOpening(ctx context.Context, appID, id string) error {
 
 // AddDomain inserts a domain. A host that is already used gives an error IsUnique recognises.
 func (s *Store) AddDomain(ctx context.Context, d core.Domain) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via, d.Straight)
 	return err
 }
 

@@ -253,7 +253,7 @@ func (s *Service) newDomain(ctx context.Context, app core.App, want core.Domain)
 	if len(have) >= maxDomains {
 		return d, core.Conflict("too_many_domains", core.Tf("An app can have at most %d names.", "Bir uygulamanın en fazla %d adı olabilir.", maxDomains))
 	}
-	d = core.Domain{ID: core.NewID("dom"), AppID: app.ID, Host: host, HTTPS: want.HTTPS, Status: domainPending, CreatedAt: core.Now(), Service: want.Service, Port: want.Port, Via: want.Via}
+	d = core.Domain{ID: core.NewID("dom"), AppID: app.ID, Host: host, HTTPS: want.HTTPS, Status: domainPending, CreatedAt: core.Now(), Service: want.Service, Port: want.Port, Via: want.Via, Straight: want.Straight}
 	if err := s.st.AddDomain(ctx, d); store.IsUnique(err) {
 		return d, taken
 	} else if store.IsForeignKey(err) {
@@ -369,13 +369,17 @@ func (s *Service) awaitLock(app core.App, d core.Domain) {
 	if !s.straight(app, d) || !d.HTTPS {
 		return
 	}
+	probe := d.Host
+	if rest, star := strings.CutPrefix(probe, "*.") ; star { // nobody can open a star directly, only a sample name under it
+		probe = "gocker-check." + rest
+	}
 	for _, wait := range []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute} {
 		select {
 		case <-time.After(wait):
 		case <-s.base.Done():
 			return
 		}
-		if answersSafely(s.base, d.Host) || s.withOwn(s.base, d.Host) {
+		if answersSafely(s.base, probe) || s.withOwn(s.base, probe) {
 			s.setDomain(s.base, d.Host, domainActive, core.Text{})
 			return
 		}

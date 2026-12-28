@@ -171,7 +171,7 @@ func (s *Service) routes(ctx context.Context) ([]core.Route, map[string][]core.R
 			far[a.ServerID] = append(far[a.ServerID], r)
 			continue
 		}
-		if server != "" && !name.Tunnel && !core.IsStar(d.Host) {
+		if server != "" && !name.Tunnel && (!core.IsStar(d.Host) || s.straight(all[d.AppID], d)) {
 			r := &far[server][farAt[d.AppID]]
 			r.Hosts = append(r.Hosts, name)
 			if s.direct(all[d.AppID]) {
