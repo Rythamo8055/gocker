@@ -74,7 +74,7 @@ The panel compares requests, errors and answer times of both. Then open it for e
 
 ## Ask somebody first
 
-Under **Settings → Approval and quiet times** you decide what has to happen before a version goes live:
+Under **Settings → Approval, urgent holes and quiet times** you decide what has to happen before a version goes live:
 
 - **Nobody** has to agree. This is the default.
 - **Somebody who manages the app** agrees to new code.
