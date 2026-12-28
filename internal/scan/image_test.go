@@ -254,6 +254,7 @@ func TestImageOfReadyMadeApp(t *testing.T) {
 	if f.Kind != KindImage || f.Link != "https://osv.dev/vulnerability/DEBIAN-CVE-1" || !strings.Contains(f.Fix.EN, "newest copy of this image") || !strings.Contains(f.Detail.EN, "Something is wrong.") {
 		t.Errorf("%+v", f)
 	}
+	b.messages(1)
 	b.with(func() {
 		if len(b.told) != 1 || !strings.Contains(b.told[0].Body.EN, "New: 1 urgent.") || len(b.took) != 0 {
 			t.Errorf("only what is urgent in an image is worth a message: %+v", b.told)

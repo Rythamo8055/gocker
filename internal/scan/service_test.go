@@ -219,6 +219,12 @@ func (b *bench) wait(what string, ok func() bool) {
 	}
 }
 
+// messages waits until so many have been sent: they go out a moment after a scan shows as done.
+func (b *bench) messages(n int) {
+	b.Helper()
+	b.wait("messages", func() (ok bool) { b.with(func() { ok = len(b.told) >= n }); return ok })
+}
+
 // scanned waits until the app's scan of this commit is over.
 func (b *bench) scanned(app, sha string) view {
 	b.Helper()
@@ -251,6 +257,7 @@ func TestScanAfterDeploy(t *testing.T) {
 	b.bus.Publish(events.TopicPanel, events.Message{Event: "status"})
 	b.live("app_1", "c2")
 	b.scanned("app_1", "c2")
+	b.messages(2)
 	b.with(func() {
 		if fmt.Sprint(b.took) != "[c1 c2]" {
 			t.Errorf("checked out %v", b.took)
@@ -311,6 +318,7 @@ func TestIgnore(t *testing.T) {
 	if raw := list(); !strings.Contains(raw, `"counts":{"critical":1,"high":0,"medium":0,"low":0}`) {
 		t.Error(raw)
 	}
+	b.messages(1)
 	b.with(func() {
 		if len(b.told) != 1 {
 			t.Errorf("told %d times", len(b.told))
@@ -503,7 +511,7 @@ func TestPackagesAreAskedAboutAgain(t *testing.T) {
 	if v.Status != "done" || !v.Online || v.Counts != (Counts{Critical: 1, High: 1}) {
 		t.Errorf("%+v", v)
 	}
-	b.wait("message", func() bool { n := 0; b.with(func() { n = len(b.told) }); return n == 2 })
+	b.messages(2)
 
 	fresh, err := b.s.outdated(context.Background(), core.Now()-1000)
 	stale, err2 := b.s.outdated(context.Background(), core.Now()+1000)
