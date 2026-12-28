@@ -491,11 +491,12 @@ func TestManyCopiesOnOneDayLeaveTheOtherDays(t *testing.T) {
 		keep int
 		stay []int64
 	}{
-		"a busy day":     {busy, 7, append([]int64{at(0, 0), at(0, 1), at(0, 2)}, busy[10:14]...)},
-		"one a day":      {busy[10:], 7, busy[10:17]},
-		"only the last":  {busy, 1, busy[:1]},
-		"fewer than all": {busy[10:12], 7, busy[10:12]},
-		"nothing":        {nil, 7, nil},
+		"a busy day":    {busy, 7, append([]int64{at(0, 0), at(0, 1), at(0, 2)}, busy[10:14]...)},
+		"one a day":     {busy[10:], 7, busy[10:17]},
+		"only the last": {busy, 1, busy[:1]},
+		"room for all":  {busy[:6], 7, busy[:6]},
+		"one long day":  {busy[:10], 7, busy[:7]},
+		"nothing":       {nil, 7, nil},
 	} {
 		gone := surplus(c.all, c.keep, self)
 		var stay []int64

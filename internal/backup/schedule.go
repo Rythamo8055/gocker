@@ -327,8 +327,7 @@ func (s *Service) daily(ctx context.Context, kind string, app core.App, plan sch
 }
 
 // BeforeUpdate copies the data of an app right before it gets a newer version, and returns the ID of that backup, or ""
-// when nothing is stored. The copy counts as one of the daily ones; of several on one day the newest
-// ones stay.
+// when nothing is stored. The copy counts as one of the daily ones.
 func (s *Service) BeforeUpdate(ctx context.Context, appID string) (string, error) {
 	plan, err := s.schedule(ctx)
 	if err != nil {
@@ -389,19 +388,30 @@ func (s *Service) prune(ctx context.Context, kind, appID string, keep int) error
 	return s.discard(ctx, surplus(all, keep, func(r record) int64 { return r.CreatedAt }))
 }
 
-// surplus picks what is too much of a list that begins with the newest. An app can get many versions on one day, each
-// with a copy made before it, and those must not push the days before out. So the newest few stay, and of every other
-// day only its newest copy, until there are keep of them.
+// surplus picks what is too much of a list that begins with the newest, so that keep of them stay. An app can get many
+// versions on one day, each with a copy made before it, and those must not push the days before out. So the newest few
+// come first, then the newest of every other day, and what room is left goes to the newest of the rest.
 func surplus[T any](all []T, keep int, made func(T) int64) (out []T) {
-	stay, last := 0, ""
-	for _, c := range all {
-		day := time.UnixMilli(made(c)).Format(time.DateOnly)
-		if stay < keep && (stay < minSafety || day != last) {
-			stay++
-		} else {
+	if len(all) <= keep {
+		return nil
+	}
+	stay, room := make([]bool, len(all)), keep
+	take := func(want func(i int) bool) {
+		for i := range all {
+			if room > 0 && !stay[i] && want(i) {
+				stay[i] = true
+				room--
+			}
+		}
+	}
+	day := func(i int) string { return time.UnixMilli(made(all[i])).Format(time.DateOnly) }
+	take(func(i int) bool { return i < minSafety })
+	take(func(i int) bool { return day(i) != day(i-1) }) // the first ones have their place already
+	take(func(int) bool { return true })
+	for i, c := range all {
+		if !stay[i] {
 			out = append(out, c)
 		}
-		last = day
 	}
 	return out
 }
