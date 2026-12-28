@@ -2,6 +2,7 @@ package vault
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
@@ -75,7 +76,7 @@ func (c *Client) findOne(ctx context.Context, at, filter, name string) (string, 
 		}
 		var exact, close []string
 		for _, x := range all {
-			switch is := x.Name + x.Title; {
+			switch is := cmp.Or(x.Name, x.Title); {
 			case is == name:
 				exact = append(exact, x.ID)
 			case strings.EqualFold(is, name):
