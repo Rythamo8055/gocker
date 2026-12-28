@@ -203,6 +203,12 @@ func (s *Service) matchFolder(ctx context.Context) error {
 	for _, r := range all {
 		files[r.File], ids[r.ID] = true, true
 		lost := r.Status == statusFailed && r.Note.EN == errFileMissing.Message.EN
+		if !s.held(r.ID) && r.CreatedBy == foundBy && r.Status == statusFailed && r.Note.EN == errDamaged.Message.EN {
+			if err := s.lookAgain(ctx, r); err != nil {
+				return err
+			}
+			continue
+		}
 		if s.held(r.ID) || r.Status != statusDone && !lost {
 			continue
 		}
@@ -270,18 +276,50 @@ func (s *Service) adoptFile(ctx context.Context, e os.DirEntry, taken map[string
 	case markSafety:
 		r.From = textBeforeRestore
 	}
-	if m.App != nil {
-		r.AppID = m.App.ID
-	}
-	if mark == markUpload { // what such a file says about its app came from outside
-		r.AppID = ""
-		apps, err := s.st.Apps(ctx)
-		if err != nil {
-			return err
-		}
-		if i := slices.IndexFunc(apps, func(a core.App) bool { return a.Slug == slug }); i >= 0 {
-			r.AppID = apps[i].ID
-		}
+	if r.AppID, err = s.appOfFile(ctx, slug, mark, m); err != nil {
+		return err
 	}
 	return s.insert(ctx, r)
+}
+
+// lookAgain reads a file once more that was called damaged when it was found: before 0.7.5 that happened to the backup
+// of every database. The entry keeps its place in the list, so an old backup never counts as the newest one.
+func (s *Service) lookAgain(ctx context.Context, r record) error {
+	slug, mark, _ := nameParts(r.File)
+	r.Status, r.Note = statusDone, core.Text{}
+	m, err := s.read(ctx, &r)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err != nil {
+		return nil // it stays as it is
+	}
+	if r.AppID, err = s.appOfFile(ctx, slug, mark, m); err != nil {
+		return err
+	}
+	if at, err := time.Parse(time.RFC3339, m.Time); err == nil {
+		r.CreatedAt = at.UnixMilli()
+	}
+	text, err := r.sentences()
+	if err != nil {
+		return err
+	}
+	_, err = s.st.DB.ExecContext(ctx, `UPDATE backups SET app_id=?, size=?, sha256=?, status=?, error=?, created_at=? WHERE id=? AND status='failed'`,
+		r.AppID, r.Size, r.SHA256, r.Status, text, r.CreatedAt, r.ID)
+	return err
+}
+
+// appOfFile names the app that a file of the folder belongs to.
+func (s *Service) appOfFile(ctx context.Context, slug, mark string, m *manifest) (string, error) {
+	if mark != markUpload {
+		if m.App == nil {
+			return "", nil
+		}
+		return m.App.ID, nil
+	}
+	apps, err := s.st.Apps(ctx) // what such a file says about its app came from outside
+	if i := slices.IndexFunc(apps, func(a core.App) bool { return a.Slug == slug }); err == nil && i >= 0 {
+		return apps[i].ID, nil
+	}
+	return "", err
 }

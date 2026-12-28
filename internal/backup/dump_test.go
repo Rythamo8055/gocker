@@ -3,7 +3,9 @@ package backup
 import (
 	"encoding/json"
 	"io"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -229,6 +231,30 @@ func TestDumpComesBack(t *testing.T) {
 	w.s.recoverJobs(t.Context())
 	if found := w.idle().Items; len(found) != 1 || found[0].Status != statusDone || found[0].AppID != "app_a" {
 		t.Fatalf("in the folder: %+v", found)
+	}
+	// An older Gocker called it damaged. It is read again, and what is really damaged stays so.
+	damaged, err := record{Note: errDamaged.Message, From: textFound}.sentences()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mark := func() {
+		w.exec(`UPDATE backups SET status='failed', app_id='', sha256='', created_by=?, error=?`, foundBy, damaged)
+		w.s.recoverJobs(t.Context())
+	}
+	mark()
+	if again := w.idle().Items; len(again) != 1 || again[0].Status != statusDone || again[0].AppID != "app_a" || again[0].SHA256 != made.SHA256 || strings.Contains(again[0].Error, errDamaged.Message.TR) {
+		t.Fatalf("read again: %+v", again)
+	}
+	kept, err := w.s.record(t.Context(), w.idle().Items[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(w.s.folder, kept.File), raw[:len(raw)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	mark()
+	if again := w.idle().Items; len(again) != 1 || again[0].Status != statusFailed {
+		t.Fatalf("damaged: %+v", again)
 	}
 	if status, code, _, _ := w.call("owner", "POST", "/backups/upload?appId=app_a", string(raw), true); status >= 300 {
 		t.Fatalf("sent: %d %s, %d bytes", status, code, len(raw))
