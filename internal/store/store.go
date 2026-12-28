@@ -410,7 +410,7 @@ CREATE TABLE repo_copies ( -- whole repositories that are kept on this machine a
   UNIQUE (folder, path)
 ) STRICT;`
 
-// version09 came with 0.7.4.
+// version09 came with 0.7.5.
 const version09 = `
 CREATE TABLE signs ( -- jobs elsewhere that call an address when they are done
   id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, -- the address itself is shown once and never kept
