@@ -12,6 +12,8 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"maps"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -337,4 +339,66 @@ func TestPasskeyWhenRequired(t *testing.T) {
 	if u := owner.want(200, "", "GET", "/users", nil).items()[0].(obj); u["twoFactor"] != true {
 		t.Errorf("list of people: %v", u)
 	}
+}
+
+// People name their keys, so that they can tell them apart.
+func TestPasskeyNames(t *testing.T) {
+	e := newEnv(t)
+	p := e.addUser("ayse", core.RoleViewer)
+	c := e.login(p).at(webHost)
+	add := func(name any, status int, code string) string {
+		t.Helper()
+		r := c.want(200, "", "POST", "/me/passkeys/start", nil)
+		in := obj{"ticket": r.str("ticket"), "passkey": newFinger(t, nil).create(r.str("challenge"))}
+		if name != nil {
+			in["name"] = name
+		}
+		got := c.want(status, code, "POST", "/me/passkeys", in)
+		if status != 200 { // nothing was used up: the same answer of the device counts with a better name
+			in["name"] = "Phone"
+			got = c.want(200, "", "POST", "/me/passkeys", in)
+		}
+		return got.body["item"].(obj)["id"].(string)
+	}
+	names := func() (all []string) {
+		for _, k := range c.want(200, "", "GET", "/me/passkeys", nil).items() {
+			all = append(all, k.(obj)["name"].(string))
+		}
+		slices.Sort(all) // those made in the same millisecond come in any order
+		return all
+	}
+	item := func(id string) obj {
+		all := c.want(200, "", "GET", "/me/passkeys", nil).items()
+		return all[slices.IndexFunc(all, func(k any) bool { return k.(obj)["id"] == id })].(obj)
+	}
+
+	add(nil, 200, "")
+	first := names()[0]
+	id := add("  ", 200, "")
+	add(" iCloud ", 200, "")
+	add(strings.Repeat("a", 61), 400, "bad_name")
+	if got := names(); !slices.Equal(got, []string{first, first + " 2", "Phone", "iCloud"}) {
+		t.Fatalf("%q", got)
+	}
+
+	path, told := "/me/passkeys/"+id, e.post.count(core.EventAccountChanged)
+	c.want(200, "", "PATCH", path, obj{"name": "Work laptop"})
+	if d := e.detail("auth.passkey_change"); d["device"] != "Work laptop" || d["oldName"] != first+" 2" || d["alone"] != true {
+		t.Errorf("activity: %v", d)
+	}
+	if e.post.count(core.EventAccountChanged) != told {
+		t.Error("a mail about a new name")
+	}
+	c.want(200, "", "PATCH", path, obj{"alone": false})
+	k := item(id)
+	if k["name"] != "Work laptop" || k["alone"] != false {
+		t.Errorf("what was not sent must stay: %v", k)
+	}
+	c.want(200, "", "PATCH", path, obj{"name": "Laptop"})
+	if k = item(id); k["name"] != "Laptop" || k["alone"] != false {
+		t.Errorf("a new name must not change how it is used: %v", k)
+	}
+	c.want(400, "bad_name", "PATCH", path, obj{"name": " "})
+	c.want(400, "bad_name", "PATCH", path, obj{"name": "a\u202eb"})
+	e.login(e.addUser("mert", core.RoleAdmin)).want(404, "not_found", "PATCH", path, obj{"name": "mine"})
 }

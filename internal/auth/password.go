@@ -171,7 +171,7 @@ func (s *Service) changePassword(ctx context.Context, tx *sql.Tx, userID, hash, 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM password_resets WHERE user_id = ?`, userID); err != nil {
 		return err
 	}
-	// Whoever had the old password may have added a fingerprint of their own. It stays, but only as the second step.
+	// Whoever had the old password may have added a passkey of their own. It stays, but only as the second step.
 	_, err = tx.ExecContext(ctx, `UPDATE passkeys SET alone = 0 WHERE user_id = ?`, userID)
 	return err
 }

@@ -1,4 +1,4 @@
-// Fingerprint, face or security key (WebAuthn). The server sends and gets binary parts as base64url text.
+// Passkeys: fingerprint, face, PIN or security key (WebAuthn). The server sends and gets binary parts as base64url text.
 import { t } from './i18n.js';
 
 const text = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');

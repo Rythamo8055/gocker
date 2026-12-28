@@ -86,26 +86,27 @@ export default async function settings({ params, signal, refresh }) {
       : h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Connect your account there, and one click brings you in here. Two-step sign-in stays as it is.', 'Oradaki hesabınızı bağlayın, buraya tek tıkla girin. İki adımlı giriş olduğu gibi kalır.')), h('div', null, btn(t('Connect', 'Bağla'), async () => { location.assign((await post('/me/oidc/start')).url); }, { icon: 'key' })));
   }
 
-  // where says why this page cannot ask for a fingerprint, and leads to the address that can.
+  // where says why this page cannot ask for a passkey, and leads to the address that can.
   function where() {
     return !possible() && h('p', { class: 'small muted' }, elsewhere()
-      ? around(t('Browsers allow fingerprints only under a name, not under a number. Open the panel here instead: {0}', 'Tarayıcılar parmak izine yalnızca adla açılan adreslerde izin verir, rakamla açılanlarda vermez. Paneli buradan açın: {0}'), h('a', { href: elsewhere() }, 'localhost'))
-      : t('To use your fingerprint, open the panel on an https address or on localhost.', 'Parmak izinizi kullanmak için paneli https adresinden ya da localhost üzerinden açın.'));
+      ? around(t('Browsers allow passkeys only under a name, not under a number. Open the panel here instead: {0}', 'Tarayıcılar geçiş anahtarına yalnızca adla açılan adreslerde izin verir, rakamla açılanlarda vermez. Paneli buradan açın: {0}'), h('a', { href: elsewhere() }, 'localhost'))
+      : t('To use a passkey, open the panel on an https address or on localhost.', 'Geçiş anahtarı kullanmak için paneli https adresinden ya da localhost üzerinden açın.'));
   }
 
   function secondOff() {
-    return h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Sign in with your fingerprint or your face, without typing your password. Or confirm after your password with a short code from your phone. Either way, somebody who steals your password still cannot get in.', 'Parolanızı yazmadan, parmak izinizle ya da yüzünüzle girin. Ya da parolanızdan sonra telefonunuzdaki kısa bir kodla onaylayın. İki durumda da parolanızı çalan biri giremez.')),
-      h('div', { class: 'row' }, possible() && btn(t('Use my fingerprint', 'Parmak izimi kullan'), addKey, { kind: 'primary', icon: 'finger' }), btn(t('Use an authenticator app', 'Doğrulama uygulaması kullan'), enable, { kind: possible() ? '' : 'primary', icon: 'phone' })), where());
+    return h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Sign in with a passkey, that is with your fingerprint, your face or the PIN of your device, without typing your password. Or confirm after your password with a short code from your phone. Either way, somebody who steals your password still cannot get in.', 'Parolanızı yazmadan bir geçiş anahtarıyla girin: parmak iziniz, yüzünüz ya da cihazınızın PIN koduyla. Ya da parolanızdan sonra telefonunuzdaki kısa bir kodla onaylayın. İki durumda da parolanızı çalan biri giremez.')),
+      h('div', { class: 'row' }, possible() && btn(t('Use a passkey', 'Geçiş anahtarı kullan'), addKey, { kind: 'primary', icon: 'finger' }), btn(t('Use an authenticator app', 'Doğrulama uygulaması kullan'), enable, { kind: possible() ? '' : 'primary', icon: 'phone' })), where());
   }
 
   function secondOn(me, keys) {
     const alone = async (k) => { await patch('/me/passkeys/' + k.id, { alone: !k.alone }); refresh(); };
+    const rename = (k) => dialog(t('Rename {0}', '{0} adını değiştir', k.name), (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async ({ name }) => { await patch('/me/passkeys/' + k.id, { name }); close(); toast(t('Saved', 'Kaydedildi')); refresh(); } }, keyName({ value: k.name, required: true })));
     const remove = async (k) => { if (await confirm(t('Remove {0}?', '{0} kaldırılsın mı?', k.name), t('You can no longer sign in with it. Your other ways stay.', 'Onunla artık giriş yapamazsınız. Diğer yollarınız kalır.'), t('Remove', 'Kaldır'), { danger: true })) { await del('/me/passkeys/' + k.id); refresh(); } };
     const way = (i, name, about, action) => h('div', { style: 'padding-inline:0' }, icon(i), h('div', { class: 'grow' }, h('strong', null, name), h('div', { class: 'small muted break' }, about)), action);
     return h('div', { class: 'stack' }, status('ok', t('On: your password alone is not enough to get in', 'Açık: yalnızca parolanızla girilemez')),
       h('div', { class: 'list' }, me.twoFactorApp && way('phone', t('Authenticator app', 'Doğrulama uygulaması'), t('A code of 6 digits from your phone', 'Telefonunuzdaki 6 haneli kod')),
-        keys.map((k) => way('finger', k.name, [k.alone ? t('enough by itself, no password needed', 'tek başına yeter, parola gerekmez') : t('asked for after your password', 'parolanızdan sonra istenir'), t('works at {0}', 'çalıştığı adres: {0}', k.host), t('added {0}', 'eklendi: {0}', ago(k.createdAt)), k.lastUsedAt > 0 && t('last used {0}', 'son kullanım: {0}', ago(k.lastUsedAt))].filter(Boolean).join(' · '), [btn(k.alone ? t('Ask for the password too', 'Parolayı da iste') : t('Sign in without the password', 'Parolasız giriş yap'), () => alone(k), { kind: 's quiet' }), (keys.length > 1 || me.twoFactorApp) && btn('', () => remove(k), { icon: 'trash', kind: 's quiet icon', aria: t('Remove', 'Kaldır') })]))),
-      h('div', { class: 'row' }, possible() && btn(t('Add a fingerprint', 'Parmak izi ekle'), addKey, { kind: 's', icon: 'finger' }), !me.twoFactorApp && btn(t('Add an authenticator app', 'Doğrulama uygulaması ekle'), enable, { kind: 's', icon: 'phone' }), btn(t('New recovery codes', 'Yeni kurtarma kodları'), async () => codes((await post('/me/2fa/recovery')).recoveryCodes), { kind: 's' }), btn(t('Turn off', 'Kapat'), turnOff, { kind: 's quiet' })), where());
+        keys.map((k) => way('finger', k.name, [k.alone ? t('enough by itself, no password needed', 'tek başına yeter, parola gerekmez') : t('asked for after your password', 'parolanızdan sonra istenir'), t('works at {0}', 'çalıştığı adres: {0}', k.host), t('added {0}', 'eklendi: {0}', ago(k.createdAt)), k.lastUsedAt > 0 && t('last used {0}', 'son kullanım: {0}', ago(k.lastUsedAt))].filter(Boolean).join(' · '), [btn('', () => rename(k), { icon: 'pen', kind: 's quiet icon', aria: t('Rename {0}', '{0} adını değiştir', k.name) }), btn(k.alone ? t('Ask for the password too', 'Parolayı da iste') : t('Sign in without the password', 'Parolasız giriş yap'), () => alone(k), { kind: 's quiet' }), (keys.length > 1 || me.twoFactorApp) && btn('', () => remove(k), { icon: 'trash', kind: 's quiet icon', aria: t('Remove', 'Kaldır') })]))),
+      h('div', { class: 'row' }, possible() && btn(t('Add a passkey', 'Geçiş anahtarı ekle'), addKey, { kind: 's', icon: 'finger' }), !me.twoFactorApp && btn(t('Add an authenticator app', 'Doğrulama uygulaması ekle'), enable, { kind: 's', icon: 'phone' }), btn(t('New recovery codes', 'Yeni kurtarma kodları'), async () => codes((await post('/me/2fa/recovery')).recoveryCodes), { kind: 's' }), btn(t('Turn off', 'Kapat'), turnOff, { kind: 's quiet' })), where());
   }
 
   async function turnOff() {
@@ -116,19 +117,22 @@ export default async function settings({ params, signal, refresh }) {
       const f = form({ danger: true, label: t('Turn off', 'Kapat'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: (v) => send({ code: v.code.trim() }) }, field('code', w.app ? t('Code from your app', 'Uygulamanızdaki kod') : t('Recovery code', 'Kurtarma kodu'), { autocomplete: 'one-time-code' }));
       if (!key) return f;
       const finger = async () => { const passkey = await use(w.passkey); try { await send({ ticket: w.ticket, passkey }); } catch (e) { w = await post('/me/2fa/ask'); throw e; } }; // a ticket works once
-      return h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Confirm that it is you. Then your password alone is enough again.', 'Siz olduğunuzu onaylayın. Sonra yeniden yalnızca parolanız yeterli olur.')), h('div', null, btn(t('Confirm with my fingerprint', 'Parmak izimle onayla'), finger, { kind: 'primary danger', icon: 'finger' })),
+      return h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Confirm that it is you. Then your password alone is enough again.', 'Siz olduğunuzu onaylayın. Sonra yeniden yalnızca parolanız yeterli olur.')), h('div', null, btn(t('Confirm with a passkey', 'Geçiş anahtarıyla onayla'), finger, { kind: 'primary danger', icon: 'finger' })),
         h('details', null, h('summary', null, w.app ? t('Type a code instead', 'Bunun yerine kod yaz') : t('Use a recovery code instead', 'Bunun yerine kurtarma kodu kullan')), f));
     });
   }
 
+  function keyName(o) { return field('name', t('Name', 'Ad'), { maxlength: 60, autocomplete: 'off', ...o }); }
+
   // The question to the server comes before the dialog: browsers want the click right before they ask for the finger.
   async function addKey() {
     let s = await post('/me/passkeys/start');
-    const got = await dialog(t('Add your fingerprint', 'Parmak izinizi ekleyin'), (close) => [
-      h('p', { class: 'muted' }, t('Your device now asks for your fingerprint, your face or its PIN. They never leave the device: Gocker only gets a key that fits to it.', 'Cihazınız şimdi parmak izinizi, yüzünüzü ya da PIN kodunu isteyecek. Bunlar cihazdan hiç çıkmaz: Gocker yalnızca ona uyan bir anahtar alır.')),
+    const got = await dialog(t('Add a passkey', 'Geçiş anahtarı ekle'), (close) => [
+      h('p', { class: 'muted' }, t('Your device or your password manager keeps the passkey. It now asks for your fingerprint, your face or a PIN. Gocker never sees them: it only gets a key that fits to the passkey.', 'Geçiş anahtarını cihazınız ya da parola yöneticiniz saklar. Şimdi parmak izinizi, yüzünüzü ya da bir PIN isteyecek. Gocker bunları hiç görmez: yalnızca geçiş anahtarına uyan bir anahtar alır.')),
       h('p', { class: 'muted' }, t('Then you sign in here without typing your password. Gocker still asks for the password before important steps.', 'Sonra buraya parolanızı yazmadan girersiniz. Önemli işlemlerden önce Gocker parolanızı yine sorar.')),
       note('info', t('It works only when you open the panel at {0}. Under another address you need a code.', 'Yalnızca paneli {0} adresinden açtığınızda çalışır. Başka bir adreste kod gerekir.', s.host)),
-      h('div', { class: 'dlg-foot' }, btn(t('Cancel', 'Vazgeç'), () => close()), btn(t('Continue', 'Devam'), async () => { const passkey = await create(s); try { close(await post('/me/passkeys', { ticket: s.ticket, passkey })); } catch (e) { s = await post('/me/passkeys/start'); throw e; } }, { kind: 'primary', icon: 'finger' }))]);
+      form({ label: t('Continue', 'Devam'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: async ({ name }) => { const passkey = await create(s); try { close(await post('/me/passkeys', { ticket: s.ticket, passkey, name })); } catch (e) { s = await post('/me/passkeys/start'); throw e; } } },
+        keyName({ help: t('So that you can tell it apart later, for example iCloud, Google or your phone. Without a name it is called after your browser.', 'Sonra ayırt edebilmeniz için, örneğin iCloud, Google ya da telefonunuz. Ad yazmazsanız tarayıcınızın adını alır.') }))]);
     if (got) await added(got.recoveryCodes);
   }
 
@@ -150,7 +154,7 @@ export default async function settings({ params, signal, refresh }) {
   }
 
   function codes(list) {
-    return dialog(t('Keep these recovery codes', 'Bu kurtarma kodlarını saklayın'), (close) => [note('warn', t('When you cannot use your fingerprint or your phone, each of these lets you in once. They are shown only now.', 'Parmak izinizi ya da telefonunuzu kullanamadığınızda her biri bir kez girmenizi sağlar. Yalnızca şimdi gösterilir.')), h('pre', { class: 'log', style: 'min-height:0;columns:2' }, list.join('\n')), h('div', { class: 'dlg-foot' }, btn(t('Copy', 'Kopyala'), () => copy(list.join('\n')), { icon: 'copy' }), btn(t('I saved them', 'Sakladım'), () => close(true), { kind: 'primary' }))], { sticky: true });
+    return dialog(t('Keep these recovery codes', 'Bu kurtarma kodlarını saklayın'), (close) => [note('warn', t('When you cannot use your passkey or your phone, each of these lets you in once. They are shown only now.', 'Geçiş anahtarınızı ya da telefonunuzu kullanamadığınızda her biri bir kez girmenizi sağlar. Yalnızca şimdi gösterilir.')), h('pre', { class: 'log', style: 'min-height:0;columns:2' }, list.join('\n')), h('div', { class: 'dlg-foot' }, btn(t('Copy', 'Kopyala'), () => copy(list.join('\n')), { icon: 'copy' }), btn(t('I saved them', 'Sakladım'), () => close(true), { kind: 'primary' }))], { sticky: true });
   }
 
   async function sessions() {

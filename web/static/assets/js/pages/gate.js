@@ -125,7 +125,7 @@ async function login(box, { swap, done }) {
   fill(box, title(t('Sign in', 'Giriş yapın')), f);
   box.querySelector('input').focus();
   const { name, only, passkey } = await get('/auth/oidc', { quiet: true }).catch(() => ({}));
-  if (passkey && possible()) f.after(h('div', { class: 'gate-or' }, t('or', 'ya da')), btn(t('Sign in with my fingerprint', 'Parmak izimle gir'), async () => {
+  if (passkey && possible()) f.after(h('div', { class: 'gate-or' }, t('or', 'ya da')), btn(t('Sign in with a passkey', 'Geçiş anahtarıyla gir'), async () => {
     const r = await post('/auth/passkey/start', null, { quiet: true });
     await post('/auth/passkey', { ticket: r.ticket, passkey: await use(r) }, { quiet: true });
     done();
@@ -133,7 +133,7 @@ async function login(box, { swap, done }) {
   if (!name) return;
   const go = btn(t('Continue with {0}', '{0} ile devam et', name), async () => { location.assign((await post('/auth/oidc/start', null, { quiet: true })).url); }, { icon: 'key', kind: only ? 'primary' : '' });
   if (!only) return box.append(h('div', { class: 'gate-or' }, t('or', 'ya da')), go);
-  const own = [...box.children].slice(1); // the form, and the fingerprint when there is one
+  const own = [...box.children].slice(1); // the form, and the passkey button when there is one
   fill(box, title(t('Sign in', 'Giriş yapın'), t('Here you sign in with your company account.', 'Buraya şirket hesabınızla girersiniz.')), h('div', null, go), h('details', { open: !!f.elements.email.value }, h('summary', null, t('I am an owner and use my password', 'Sahibim ve parolamı kullanacağım')), own));
 }
 
@@ -153,15 +153,15 @@ function second(box, w, done, swap) {
   const over = () => btn(t('Start over', 'Baştan başla'), () => { stop.abort(); swap('login'); }, { kind: 'quiet' });
   const f = form({ label: t('Continue', 'Devam'), extra: !key && over(), onsubmit: async (v) => { stop.abort(); await post('/auth/login/2fa', { ticket: w.ticket, code: v.code.trim() }, { quiet: true }); done(); } },
     h('div', { class: 'code-inputs' }, field('code', w.app ? t('Code', 'Kod') : t('Recovery code', 'Kurtarma kodu'), { autocomplete: 'one-time-code', inputmode: 'text', maxlength: 24, help: w.app && t('Lost your phone? Type one of your recovery codes instead.', 'Telefonunuz yanınızda değil mi? Kurtarma kodlarınızdan birini yazın.'), oninput: (e) => { if (/^\d{6}$/.test(e.target.value)) f.requestSubmit(); } })));
-  const away = !key && w.elsewhere?.length > 0 && note('info', t('Your fingerprint only works where you added it: {0}', 'Parmak iziniz yalnızca eklediğiniz adreste çalışır: {0}', w.elsewhere.join(', ')));
+  const away = !key && w.elsewhere?.length > 0 && note('info', t('Your passkey only works where you added it: {0}', 'Geçiş anahtarınız yalnızca eklediğiniz adreste çalışır: {0}', w.elsewhere.join(', ')));
   if (!key) {
     fill(box, title(t('One more step', 'Bir adım daha'), w.app ? t('Open your authenticator app and type the 6-digit code.', 'Doğrulama uygulamanızı açıp 6 haneli kodu yazın.') : t('Type one of your recovery codes.', 'Kurtarma kodlarınızdan birini yazın.')), away, f);
     box.querySelector('input').focus();
     return;
   }
   const enter = async () => { stop.abort(); stop = new AbortController(); await post('/auth/login/2fa', { ticket: w.ticket, passkey: await use(key, stop.signal) }, { quiet: true }); done(); };
-  const b = btn(t('Use my fingerprint', 'Parmak izimi kullan'), enter, { kind: 'primary', icon: 'finger' });
-  fill(box, title(t('One more step', 'Bir adım daha'), t('Confirm with your fingerprint, your face or your security key.', 'Parmak iziniz, yüzünüz ya da güvenlik anahtarınızla onaylayın.')), h('div', { class: 'row' }, b, over()),
+  const b = btn(t('Use a passkey', 'Geçiş anahtarı kullan'), enter, { kind: 'primary', icon: 'finger' });
+  fill(box, title(t('One more step', 'Bir adım daha'), t('Confirm with your passkey: your fingerprint, your face, a PIN or a security key.', 'Geçiş anahtarınızla onaylayın: parmak izi, yüz, PIN ya da güvenlik anahtarı.')), h('div', { class: 'row' }, b, over()),
     h('details', null, h('summary', null, w.app ? t('Type a code instead', 'Bunun yerine kod yaz') : t('Use a recovery code instead', 'Bunun yerine kurtarma kodu kullan')), f));
   b.focus();
   run(b, () => enter().catch((e) => { if (e.status) throw e; })); // asked right away; when the browser does not want that, the button is there

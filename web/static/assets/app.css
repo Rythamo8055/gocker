@@ -111,7 +111,7 @@ a.card:hover, button.card:hover { border-color: var(--line-strong); box-shadow: 
 @media (max-width: 560px) { .hero { grid-template-columns: 1fr; padding: 1.3rem 1.3rem 0; } .hero > div { padding-bottom: 0; } .hero img { justify-self: end; width: 150px; } }
 
 /* status */
-.status { display: inline-flex; align-items: center; gap: .45rem; font-size: .87rem; font-weight: 580; white-space: nowrap; color: var(--ink-2); } .status::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.status { display: inline-flex; align-items: center; gap: .45rem; font-size: .87rem; font-weight: 580; white-space: nowrap; color: var(--ink-2); } .stack > .status { white-space: normal; } .status::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
 .status.ok { color: var(--ok); } .status.ok::before { background: var(--ok); } .status.warn { color: var(--warn); } .status.warn::before { background: var(--warn); } .status.bad { color: var(--bad); } .status.bad::before { background: var(--bad); }
 .status.busy { color: var(--info); } .status.busy::before { background: none; border: 2.5px solid var(--info); border-right-color: transparent; width: 12px; height: 12px; animation: spin .9s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }

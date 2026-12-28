@@ -105,32 +105,60 @@ func (s *Service) postKeyLogin(c *gin.Context) {
 	s.signIn(c, p, byKeyAlone)
 }
 
-// patchPasskey decides whether a key also works without the password.
+// patchPasskey decides whether a key also works without the password, and what it is called. What was not sent stays.
 func (s *Service) patchPasskey(c *gin.Context) {
 	var in struct {
-		Alone bool `json:"alone"`
+		Alone *bool   `json:"alone"`
+		Name  *string `json:"name"`
 	}
 	if !httpx.Bind(c, &in) {
 		return
 	}
+	if in.Name != nil {
+		name, err := validKeyName(*in.Name)
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		in.Name = &name
+	}
 	u, ctx := httpx.User(c), context.WithoutCancel(c.Request.Context())
-	var name string
+	var was, is passkey
 	err := s.store.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.caller(ctx, tx, u); err != nil {
 			return err
 		}
-		err := tx.QueryRowContext(ctx, `UPDATE passkeys SET alone = ? WHERE id = ? AND user_id = ? RETURNING name`, in.Alone, c.Param("id"), u.UserID).Scan(&name)
+		err := tx.QueryRowContext(ctx, `SELECT id, name, alone FROM passkeys WHERE id = ? AND user_id = ?`, c.Param("id"), u.UserID).Scan(&was.ID, &was.Name, &was.Alone)
 		if errors.Is(err, sql.ErrNoRows) {
 			return core.ErrNotFound
 		}
+		if err != nil {
+			return err
+		}
+		if is = was; in.Alone != nil {
+			is.Alone = *in.Alone
+		}
+		if in.Name != nil {
+			is.Name = *in.Name
+		}
+		if is == was {
+			return nil
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE passkeys SET name = ?, alone = ? WHERE id = ?`, is.Name, is.Alone, is.ID)
 		return err
 	})
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	s.recordOwn(ctx, u, "auth.passkey_change", map[string]any{"device": name, "alone": in.Alone})
-	if in.Alone {
+	if is != was {
+		detail := map[string]any{"device": is.Name, "alone": is.Alone}
+		if is.Name != was.Name {
+			detail["oldName"] = was.Name
+		}
+		s.recordOwn(ctx, u, "auth.passkey_change", detail)
+	}
+	if is.Alone && !was.Alone {
 		s.tellKeyAdded(ctx, u.UserID)
 	}
 	httpx.OK(c, nil)

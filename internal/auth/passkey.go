@@ -7,6 +7,8 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -18,11 +20,12 @@ import (
 // maxPasskeys is per person.
 const maxPasskeys = 10
 
-// passkey lets somebody sign in with their fingerprint, their face or a security key: after the password, or alone. The
-// secret half never leaves their device, and the device checks who uses it, so alone it is still two things in one. It works only under the name of the panel it was made for.
+// passkey lets somebody sign in with their fingerprint, their face, a PIN or a security key: after the password, or alone.
+// The secret half stays with their device or password manager, which checks who uses it, so alone it is still two things in
+// one. It works only under the name of the panel it was made for.
 type passkey struct {
 	ID         string `json:"id"`
-	Name       string `json:"name"` // the browser it was made with
+	Name       string `json:"name"` // what the person called it, or the browser it was made with
 	Host       string `json:"host"`
 	CreatedAt  int64  `json:"createdAt"`
 	LastUsedAt int64  `json:"lastUsedAt"`
@@ -141,13 +144,34 @@ func (s *Service) postPasskeyStart(c *gin.Context) {
 	httpx.OK(c, gin.H{"ticket": ticket, "challenge": challengeOf(ticket), "host": host, "user": gin.H{"id": p.id, "name": p.email, "displayName": p.name}, "ids": credentials(keys, host)})
 }
 
+func validKeyName(s string) (string, error) {
+	return validLine("name", s, 60, core.T("Write a name of 1 to 60 characters, for example where this passkey is kept.", "1 ile 60 karakter arasında bir ad yazın; örneğin geçiş anahtarının nerede durduğunu."))
+}
+
+// freeName numbers a name that another key of this person already has, so that people can tell them apart.
+func freeName(name string, keys []passkey) string {
+	free := name
+	for i := 2; slices.ContainsFunc(keys, func(k passkey) bool { return k.Name == free }); i++ {
+		free = name + " " + strconv.Itoa(i)
+	}
+	return free
+}
+
 func (s *Service) postPasskey(c *gin.Context) {
 	var in struct {
 		Ticket  string `json:"ticket"`
 		Passkey proof  `json:"passkey"`
+		Name    string `json:"name"`
 	}
 	if !httpx.Bind(c, &in) {
 		return
+	}
+	if in.Name = strings.TrimSpace(in.Name); in.Name != "" { // before the ticket is used up
+		var err error
+		if in.Name, err = validKeyName(in.Name); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
 	}
 	u, ctx := httpx.User(c), context.WithoutCancel(c.Request.Context())
 	if t, ok := s.tickets.use(forNewKey, in.Ticket); !ok || t.userID != u.UserID || !s.tickets.redeem(in.Ticket) {
@@ -160,7 +184,7 @@ func (s *Service) postPasskey(c *gin.Context) {
 		httpx.Fail(c, errPasskeyNew.With(err))
 		return
 	}
-	k := passkey{ID: core.NewID("pky"), Name: deviceName(c.Request.UserAgent()), Host: keyHost(q.host), CreatedAt: s.now().UnixMilli(), Alone: true, credential: in.Passkey.ID}
+	k := passkey{ID: core.NewID("pky"), Name: in.Name, Host: keyHost(q.host), CreatedAt: s.now().UnixMilli(), Alone: true, credential: in.Passkey.ID}
 	codes := []string{}
 	err = s.store.Tx(ctx, func(tx *sql.Tx) error {
 		if _, err := s.caller(ctx, tx, u); err != nil {
@@ -176,6 +200,9 @@ func (s *Service) postPasskey(c *gin.Context) {
 		}
 		if len(keys) >= maxPasskeys {
 			return errPasskeyLimit
+		}
+		if k.Name == "" {
+			k.Name = freeName(deviceName(c.Request.UserAgent()), keys)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO passkeys (id, user_id, credential_id, public_key, sign_count, host, name, created_at, alone) VALUES (?,?,?,?,?,?,?,?,1)`,
 			k.ID, p.id, k.credential, der, count, k.Host, k.Name, k.CreatedAt); store.IsUnique(err) {
@@ -253,24 +280,24 @@ func (s *Service) postTwoFactorAsk(c *gin.Context) {
 
 // wrongKey leaves a trace of a key that did not fit: whoever tries one already has the password.
 func (s *Service) wrongKey(ctx context.Context, who *core.Principal, err error) {
-	slog.Warn("a fingerprint or security key was refused", "user", who.UserID, "err", err)
+	slog.Warn("a passkey was refused", "user", who.UserID, "err", err)
 	s.recordOwn(ctx, who, "auth.login_failed", map[string]any{"method": byPasskey})
 }
 
 func (s *Service) tellTwoFactorOn(ctx context.Context, userID string) {
 	s.tellAccount(ctx, userID, core.T("Two-step sign-in is on", "İki adımlı giriş açıldı"),
-		core.T("From now on signing in to your Gocker account needs a second step after the password: your fingerprint or a code from your phone. Keep your recovery codes in a safe place.",
-			"Bundan sonra Gocker hesabınıza girerken paroladan sonra ikinci bir adım istenecek: parmak iziniz ya da telefonunuzdaki kod. Kurtarma kodlarınızı güvenli bir yerde saklayın."))
+		core.T("From now on signing in to your Gocker account needs a second step after the password: a passkey or a code from your phone. Keep your recovery codes in a safe place.",
+			"Bundan sonra Gocker hesabınıza girerken paroladan sonra ikinci bir adım istenecek: geçiş anahtarınız ya da telefonunuzdaki kod. Kurtarma kodlarınızı güvenli bir yerde saklayın."))
 }
 
 func (s *Service) tellKeyAdded(ctx context.Context, userID string) {
-	s.tellAccount(ctx, userID, core.T("Sign in with your fingerprint", "Parmak izinizle giriş"),
-		core.T("A fingerprint, a face or a security key was added to your Gocker account. It can sign in without the password. The password alone is no longer enough, so keep your recovery codes in a safe place.\n\nIf this was not you, change your password now and remove it on your account page.",
-			"Gocker hesabınıza bir parmak izi, yüz ya da güvenlik anahtarı eklendi. Onunla parola yazmadan girilebilir. Yalnızca parola artık yetmez; bu yüzden kurtarma kodlarınızı güvenli bir yerde saklayın.\n\nBunu siz yapmadıysanız parolanızı hemen değiştirin ve onu hesap sayfanızdan kaldırın."))
+	s.tellAccount(ctx, userID, core.T("Sign in with a passkey", "Geçiş anahtarıyla giriş"),
+		core.T("A passkey was added to your Gocker account. It can sign in without the password. The password alone is no longer enough, so keep your recovery codes in a safe place.\n\nIf this was not you, change your password now and remove it on your account page.",
+			"Gocker hesabınıza bir geçiş anahtarı eklendi. Onunla parola yazmadan girilebilir. Yalnızca parola artık yetmez; bu yüzden kurtarma kodlarınızı güvenli bir yerde saklayın.\n\nBunu siz yapmadıysanız parolanızı hemen değiştirin ve onu hesap sayfanızdan kaldırın."))
 }
 
 func (s *Service) tellWayAdded(ctx context.Context, userID string) {
 	s.tellAccount(ctx, userID, core.T("Another way to pass the second step", "İkinci adım için yeni bir yol eklendi"),
-		core.T("A fingerprint, a security key or an authenticator app was added to your Gocker account.\n\nIf this was not you, change your password now and remove it on your account page.",
-			"Gocker hesabınıza bir parmak izi, güvenlik anahtarı ya da doğrulama uygulaması eklendi.\n\nBunu siz yapmadıysanız parolanızı hemen değiştirin ve onu hesap sayfanızdan kaldırın."))
+		core.T("A passkey or an authenticator app was added to your Gocker account.\n\nIf this was not you, change your password now and remove it on your account page.",
+			"Gocker hesabınıza bir geçiş anahtarı ya da doğrulama uygulaması eklendi.\n\nBunu siz yapmadıysanız parolanızı hemen değiştirin ve onu hesap sayfanızdan kaldırın."))
 }

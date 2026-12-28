@@ -42,7 +42,7 @@ Sessions that began at the provider end after 12 hours. Taking somebody away the
 
 The directory of a company can do that by itself with SCIM 2.0 (RFC 7644) under `/api/v1/scim/v2`, with the key as `Authorization: Bearer …`. It knows `GET /ServiceProviderConfig`, `GET /Users` (also with `filter=userName eq "ada@example.com"`), `GET /Users/:id`, `POST /Users`, and `PUT`, `PATCH` and `DELETE /Users/:id`. `userName`, or else the primary e-mail, has to be an e-mail address. A new account gets the role of its invitation, or else that of the settings. Of later changes only `active` counts, and only when it is sent: false ends the sessions, stops the tokens and drops the open invitations of that person, true opens the account again if the directory had closed it. `DELETE` closes too, nothing is deleted. Owners answer 403. `GET /Groups` is always empty: roles come from the groups at the sign-in.
 
-Passkeys (fingerprint, face, security key) work by WebAuthn with user verification: alone in place of password and code (`alone`), or as a second step after the password. A session that began with a passkey alone has not confirmed the password. Every new password turns `alone` off for all passkeys of the person. A passkey works only at the host name it was made for; browsers refuse addresses made of numbers and, except on localhost, plain http. All binary parts are base64url text without padding. `Ask`: `{challenge, host, ids: [string]}` for `navigator.credentials.get`. `Proof`: `{id, clientData, authData, signature}`; for a new key `{id, clientData, authData, publicKey}` with the public key as SPKI (ES256 or RS256).
+Passkeys (fingerprint, face, PIN, security key) work by WebAuthn with user verification: alone in place of password and code (`alone`), or as a second step after the password. A session that began with a passkey alone has not confirmed the password. Every new password turns `alone` off for all passkeys of the person. A passkey works only at the host name it was made for; browsers refuse addresses made of numbers and, except on localhost, plain http. All binary parts are base64url text without padding. `Ask`: `{challenge, host, ids: [string]}` for `navigator.credentials.get`. `Proof`: `{id, clientData, authData, signature}`; for a new key `{id, clientData, authData, publicKey}` with the public key as SPKI (ES256 or RS256).
 
 | Route | Body → answer |
 |---|---|
@@ -53,10 +53,10 @@ Passkeys (fingerprint, face, security key) work by WebAuthn with user verificati
 | `POST /me/2fa/enable` *confirm* | `{code}` → `{recoveryCodes: [string]}` (10, shown once; empty when another second step was already set up, the old codes stay) |
 | `POST /me/2fa/ask` | → `{ticket, app, passkey, elsewhere}` as in the answer of the sign-in, for `/me/2fa/disable` |
 | `POST /me/2fa/disable` *confirm* | `{code}` or `{ticket, passkey: Proof}` → `{}`; removes the authenticator app, every passkey and the recovery codes |
-| `GET /me/passkeys` | → `{items: [{id, name, host, createdAt, lastUsedAt, alone}]}`; `name` is e.g. "Chrome · macOS" |
-| `PATCH /me/passkeys/:id` *confirm* | `{alone: bool}` → `{}`; whether it is enough without the password |
+| `GET /me/passkeys` | → `{items: [{id, name, host, createdAt, lastUsedAt, alone}]}`; `name` is what the person called it, else the browser it was made with, e.g. "Chrome · macOS" |
+| `PATCH /me/passkeys/:id` *confirm* | `{alone?: bool, name?: string}` → `{}`; whether it is enough without the password, and what it is called (up to 60 characters). What is not sent stays. 400 `bad_name` |
 | `POST /me/passkeys/start` *confirm* | → `{ticket, challenge, host, user: {id, name, displayName}, ids}` for `navigator.credentials.create`; the ticket works once, for five minutes. 409 `passkey_address`, 409 `too_many_passkeys` (10) |
-| `POST /me/passkeys` *confirm* | `{ticket, passkey: Proof}` → `{item, recoveryCodes: [string]}`; codes only with the first second step. 409 `passkey_known` |
+| `POST /me/passkeys` *confirm* | `{ticket, passkey: Proof, name?: string}` → `{item, recoveryCodes: [string]}`; codes only with the first second step. Without `name` it is called after the browser. 400 `bad_name`, 409 `passkey_known` |
 | `DELETE /me/passkeys/:id` *confirm* | → `{}`; 409 `last_way` for the only second step |
 | `POST /me/2fa/recovery` *confirm* | → `{recoveryCodes: [string]}` |
 | `GET /me/oidc` | → `{name, connected: bool, email, createdAt, lastUsedAt, onlyWay: bool}`; `onlyWay` when it cannot be disconnected; `name` is `""` when the panel has no sign-in provider |

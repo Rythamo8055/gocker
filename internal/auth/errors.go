@@ -30,11 +30,11 @@ var (
 	errTwoFactorStart = core.Conflict("two_factor_not_started", core.T("Scan the QR code first, then type the code from your phone.", "Önce QR kodu okutun, sonra telefonunuzdaki kodu yazın."))
 
 	errPasskey        = core.Bad("", "passkey_refused", core.T("That did not work. Try again, or type a code instead.", "Olmadı. Yeniden deneyin ya da bunun yerine bir kod yazın."))
-	errPasskeyAlone   = core.Bad("", "passkey_refused", core.T("Gocker does not know this fingerprint or key. Sign in with your password.", "Gocker bu parmak izini ya da anahtarı tanımıyor. Parolanızla girin."))
-	errPasskeySecond  = &core.Error{Status: 403, Code: "passkey_second_step", Message: core.T("This fingerprint only works after your password. You can change that on your account page.", "Bu parmak izi yalnızca parolanızdan sonra çalışır. Bunu hesap sayfanızda değiştirebilirsiniz.")}
+	errPasskeyAlone   = core.Bad("", "passkey_refused", core.T("Gocker does not know this passkey. Sign in with your password.", "Gocker bu geçiş anahtarını tanımıyor. Parolanızla girin."))
+	errPasskeySecond  = &core.Error{Status: 403, Code: "passkey_second_step", Message: core.T("This passkey only works after your password. You can change that on your account page.", "Bu geçiş anahtarı yalnızca parolanızdan sonra çalışır. Bunu hesap sayfanızda değiştirebilirsiniz.")}
 	errPasskeyNew     = core.Bad("", "passkey_refused", core.T("The answer of your device could not be used. Please try again, or use an authenticator app.", "Cihazınızın yanıtı kullanılamadı. Yeniden deneyin ya da bir doğrulama uygulaması kullanın."))
 	errPasskeyLate    = core.Bad("", "ticket_expired", core.T("That took too long. Please try again.", "Bu işlem çok uzun sürdü. Lütfen yeniden deneyin."))
-	errPasskeyAddress = core.Conflict("passkey_address", core.T("Browsers allow fingerprints only on an https address or on localhost, not on an address made of numbers.", "Tarayıcılar parmak izine yalnızca https adreslerinde ya da localhost üzerinde izin verir, rakamlardan oluşan adreslerde izin vermez."))
+	errPasskeyAddress = core.Conflict("passkey_address", core.T("Browsers allow passkeys only on an https address or on localhost, not on an address made of numbers.", "Tarayıcılar geçiş anahtarına yalnızca https adreslerinde ya da localhost üzerinde izin verir, rakamlardan oluşan adreslerde izin vermez."))
 	errPasskeyLimit   = core.Conflict("too_many_passkeys", core.T("You already have 10 of them. Remove one you no longer use.", "Zaten 10 tane var. Artık kullanmadığınız birini kaldırın."))
 	errPasskeyTwice   = core.Conflict("passkey_known", core.T("This device is already added.", "Bu cihaz zaten ekli."))
 	errPasskeyLast    = core.Conflict("last_way", core.T("This is your only second step. Add another way first, or turn two-step sign-in off.", "Bu sizin tek ikinci adımınız. Önce başka bir yol ekleyin ya da iki adımlı girişi kapatın."))

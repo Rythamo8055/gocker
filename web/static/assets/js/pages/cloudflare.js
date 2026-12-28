@@ -56,7 +56,7 @@ export default function cloudflare(c, refresh) {
   function ownName(p) {
     const set = (on) => lead((replace) => put('/cloudflare/panel', { on, replace })).then((r) => { if (r) { toast(t('Saved', 'Kaydedildi')); refresh(); } });
     return card(t('The panel under a private name', 'Özel adla panel'), h('div', { class: 'stack' },
-      h('p', { class: 'muted' }, t('{0} can lead to the private address {1}. Only devices in your private network get there, but with a real certificate: no browser warning, and sign-in with a fingerprint works.', '{0}, {1} özel adresine götürebilir. Oraya yalnızca özel ağınızdaki cihazlar ulaşır, ama gerçek bir sertifikayla: tarayıcı uyarı vermez, parmak iziyle giriş çalışır.', p.name, p.address || '…')),
+      h('p', { class: 'muted' }, t('{0} can lead to the private address {1}. Only devices in your private network get there, but with a real certificate: no browser warning, and sign-in with a passkey works.', '{0}, {1} özel adresine götürebilir. Oraya yalnızca özel ağınızdaki cihazlar ulaşır, ama gerçek bir sertifikayla: tarayıcı uyarı vermez, geçiş anahtarıyla giriş çalışır.', p.name, p.address || '…')),
       p.on && (p.secure ? h('div', null, status('ok', t('Works', 'Çalışıyor')), ' ', h('a', { href: 'https://' + p.name, class: 'break' }, 'https://' + p.name)) : status('busy', t('Waiting for the certificate', 'Sertifika bekleniyor'))),
       !p.address && note('warn', t('Set up private access first.', 'Önce özel erişimi kurun.')),
       h('div', { class: 'row' }, p.on ? btn(t('Turn off', 'Kapat'), () => set(false), { kind: 's' }) : btn(t('Turn on', 'Aç'), () => set(true), { kind: 'primary', disabled: !p.address }))));
