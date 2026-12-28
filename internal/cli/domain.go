@@ -22,6 +22,9 @@ func (s *session) domain(ctx context.Context, in input) error {
 	if in.has("remove") && len(in.words) == 2 {
 		return misused("Write the name either after the app or after --remove.", "Adı ya uygulamadan sonra ya da --remove seçeneğinden sonra yazın.")
 	}
+	if in.has("json") && (in.has("remove") || len(in.words) == 2) {
+		return misused("--json only works when nothing is changed.", "--json yalnızca bir şey değiştirmeden bakarken kullanılır.")
+	}
 	app, err := s.findApp(ctx, in.words[0])
 	if err != nil {
 		return err
