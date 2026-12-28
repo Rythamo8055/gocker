@@ -90,9 +90,10 @@ func TestNewerVersionThatDoesNotWorkIsTakenBack(t *testing.T) {
 	if d.Status != core.DeployFailed || !strings.Contains(d.Error.EN, textDataReturns.EN) || now.Image != "nginx:1" || now.CurrentID != before {
 		t.Fatalf("%s %q, image %s", d.Status, d.Error.EN, now.Image)
 	}
-	if !slices.Equal(r.restored, []string{"bak_" + r.a.ID + " user_1"}) || r.told() != 1 {
-		t.Errorf("put back %q, %d messages", r.restored, r.told())
+	if !slices.Equal(r.restored, []string{"bak_" + r.a.ID + " user_1"}) {
+		t.Errorf("put back %q", r.restored)
 	}
+	r.until("the message", func() bool { return r.told() == 1 }) // it is sent after the note is gone
 }
 
 func TestNewerVersionThatNeverStartedLeavesTheData(t *testing.T) {
