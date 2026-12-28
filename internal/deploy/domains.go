@@ -93,7 +93,11 @@ func (s *Service) listDomains(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
+	stars := []string{}
 	for i := range ds {
+		if s.canGoStraight(app, ds[i]) {
+			stars = append(stars, ds[i].ID)
+		}
 		ds[i] = domainFor(p, ds[i])
 	}
 	own, others, err := s.pathsOf(c.Request.Context(), p, app)
@@ -102,7 +106,7 @@ func (s *Service) listDomains(c *gin.Context) {
 		return
 	}
 	zones := s.zones(p)
-	out := gin.H{"items": append(ds, own...), "paths": others, "zones": zones, "tunnels": s.tunnels(zones), "recordIps": []string{}}
+	out := gin.H{"items": append(ds, own...), "paths": others, "zones": zones, "tunnels": s.tunnels(zones), "recordIps": []string{}, "stars": stars}
 	if len(zones) > 0 {
 		out["recordIps"] = append([]string{}, s.recordIPs(c.Request.Context(), app, s.direct(app))...)
 	}
@@ -115,14 +119,15 @@ func (s *Service) addDomain(c *gin.Context) {
 		return
 	}
 	b := struct {
-		Host    string `json:"host"`
-		HTTPS   bool   `json:"https"`
-		Service string `json:"service"` // of a compose app; empty for the one that answers the visitors
-		Port    int    `json:"port"`
-		Via     string `json:"via"`     // "record" or "tunnel" to have Gocker make the name lead here
-		Replace bool   `json:"replace"` // what the name leads to now
-		Path    string `json:"path"`    // may also stand in Host: only this part of a name that an app has already
-		Strip   bool   `json:"strip"`
+		Host     string `json:"host"`
+		HTTPS    bool   `json:"https"`
+		Service  string `json:"service"` // of a compose app; empty for the one that answers the visitors
+		Port     int    `json:"port"`
+		Via      string `json:"via"`     // "record" or "tunnel" to have Gocker make the name lead here
+		Replace  bool   `json:"replace"` // what the name leads to now
+		Path     string `json:"path"`    // may also stand in Host: only this part of a name that an app has already
+		Strip    bool   `json:"strip"`
+		Straight bool   `json:"straight"` // for a name with a star, see straight.go
 	}{HTTPS: true}
 	if !httpx.Bind(c, &b) {
 		return
@@ -139,7 +144,7 @@ func (s *Service) addDomain(c *gin.Context) {
 		httpx.OK(c, gin.H{"item": domainFor(p, d)})
 		return
 	}
-	d, err := s.attach(c.Request.Context(), p, app, core.Domain{Host: b.Host, HTTPS: b.HTTPS || b.Via == core.ViaTunnel, Service: b.Service, Port: b.Port, Via: b.Via}, b.Replace)
+	d, err := s.attach(c.Request.Context(), p, app, core.Domain{Host: b.Host, HTTPS: b.HTTPS || b.Via == core.ViaTunnel, Service: b.Service, Port: b.Port, Via: b.Via, Straight: b.Straight}, b.Replace)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -236,6 +241,12 @@ func (s *Service) newDomain(ctx context.Context, app core.App, want core.Domain)
 	}
 	if core.IsStar(host) && want.HTTPS && want.Via != core.ViaTunnel && !s.provable(host) && s.kept(host) == nil {
 		return d, errStarSecure
+	}
+	if want.Straight {
+		want.Host = host
+		if err := s.mayGoStraight(app, want); err != nil {
+			return d, err
+		}
 	}
 	taken := errTaken()
 	// Browsers send a cookie to every port of a name, so an app under a name of the panel would get its sessions.
@@ -348,9 +359,7 @@ func (s *Service) checkDNSOf(ctx context.Context, app core.App, d core.Domain) d
 		own = func(context.Context) []string { return s.o.Fronts.Addresses(app.ServerID) }
 	}
 	rest, star := strings.CutPrefix(host, "*.")
-	if star { // nobody can look up a star, only one of the names it stands for
-		host = "gocker-check." + rest
-	}
+	host = sample(host)
 	r := s.lookUp(ctx, host, own)
 	if star && !r.OK && !r.unknown && len(r.Found) == 0 && len(r.Expected) > 0 {
 		r.Message = core.Tf("The names under %s do not lead anywhere yet. At your domain provider, create a record of type %s with the name %s and the value %s. It can take up to a few hours to show up.",
@@ -369,9 +378,9 @@ func (s *Service) awaitLock(app core.App, d core.Domain) {
 	if !s.straight(app, d) || !d.HTTPS {
 		return
 	}
-	probe := d.Host
-	if rest, star := strings.CutPrefix(probe, "*.") ; star { // nobody can open a star directly, only a sample name under it
-		probe = "gocker-check." + rest
+	if core.IsStar(d.Host) {
+		s.awaitStar(app, d)
+		return
 	}
 	for _, wait := range []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute} {
 		select {
@@ -379,7 +388,7 @@ func (s *Service) awaitLock(app core.App, d core.Domain) {
 		case <-s.base.Done():
 			return
 		}
-		if answersSafely(s.base, probe) || s.withOwn(s.base, probe) {
+		if answersSafely(s.base, d.Host) || s.withOwn(s.base, d.Host) {
 			s.setDomain(s.base, d.Host, domainActive, core.Text{})
 			return
 		}

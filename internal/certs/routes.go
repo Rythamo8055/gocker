@@ -132,6 +132,9 @@ func (s *Service) delete(c *gin.Context) {
 	i := slices.IndexFunc(all, func(r *row) bool { return r.id == id })
 	err := error(core.ErrNotFound)
 	if i >= 0 {
+		err = s.replaceable(ctx, all, i)
+	}
+	if err == nil {
 		if _, err = s.st.DB.ExecContext(ctx, `DELETE FROM certificates WHERE id=?`, id); err == nil {
 			err = s.load(context.WithoutCancel(ctx))
 		}
@@ -144,6 +147,20 @@ func (s *Service) delete(c *gin.Context) {
 	s.o.Audit.Record(ctx, httpx.User(c), "certificate.remove", "settings", "certificates", map[string]any{"names": all[i].names})
 	s.Changed(ctx)
 	httpx.OK(c, nil)
+}
+
+// replaceable refuses to remove a certificate while a server uses it for a name with a star. It could not get another.
+func (s *Service) replaceable(ctx context.Context, all []*row, i int) error {
+	covers := func(r *row, host string) bool { return r.cert != nil && r.cert.Leaf.VerifyHostname(host) == nil }
+	names, err := s.Needed(ctx, func(host string) bool {
+		return covers(all[i], host) && !slices.ContainsFunc(all, func(r *row) bool { return r != all[i] && covers(r, host) && s.now().Before(r.cert.Leaf.NotAfter) })
+	})
+	if err != nil || len(names) == 0 {
+		return err
+	}
+	return core.Conflict("certificate_needed", core.Tf(
+		"Visitors of %s go straight to a server that uses this certificate and cannot get another one. Switch “Straight to the server” off there first, or add the new certificate.",
+		"%s ziyaretçileri doğrudan bu sertifikayı kullanan ve başkasını alamayan bir sunucuya gidiyor. Önce orada “Doğrudan sunucuya” seçeneğini kapatın ya da yeni sertifikayı ekleyin.", strings.Join(names, ", ")))
 }
 
 func (s *Service) putAuthority(c *gin.Context) {

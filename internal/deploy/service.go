@@ -105,13 +105,14 @@ const (
 
 // Service is the deploy engine and its part of the API.
 type Service struct {
-	o        Options
-	st       *store.Store
-	tm       timing
-	memTotal uint64 // bytes, 0 = unknown
-	now      func() time.Time
-	readLock func(ctx context.Context, host string) (lock, error)
-	withOwn  func(ctx context.Context, host string) bool // answersWithOwn
+	o             Options
+	st            *store.Store
+	tm            timing
+	memTotal      uint64 // bytes, 0 = unknown
+	now           func() time.Time
+	readLock      func(ctx context.Context, host string) (lock, error)
+	withOwn       func(ctx context.Context, host string) bool               // answersWithOwn
+	serverAnswers func(ctx context.Context, app core.App, host string) bool // answersThere
 
 	base  context.Context // ends when Run does; everything in the background hangs on it
 	stop  context.CancelFunc
@@ -197,7 +198,7 @@ func New(o Options) *Service {
 
 		routeStale: true, // the proxy knows nothing yet
 	}
-	s.withOwn = s.answersWithOwn
+	s.withOwn, s.serverAnswers = s.answersWithOwn, s.answersThere
 	if o.HealthTimeout > 0 {
 		s.tm.health = o.HealthTimeout
 	}
@@ -371,6 +372,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.POST("/apps/:id/domains", s.addDomain)
 	api.POST("/apps/:id/domains/ip", s.addIPName)
 	api.DELETE("/apps/:id/domains/:domainId", s.deleteDomain)
+	api.POST("/apps/:id/domains/:domainId/straight", s.setStraight)
 	api.POST("/apps/:id/domains/:domainId/check", s.checkDomain)
 	api.GET("/apps/:id/ports", s.listOpenings)
 	api.POST("/apps/:id/ports", httpx.Need(core.CapNetwork), s.o.Confirm, s.addOpening)

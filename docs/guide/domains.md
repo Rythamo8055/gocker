@@ -21,6 +21,15 @@ If you made this record by hand, it leads to the panel's machine. Apps on a serv
 
 An app can also answer under `*.example.com`, so every customer can have a name of their own.
 
+### A star that leads straight to a server
+
+Visitors of `*.example.com` come through the panel's machine, also when the app runs on a server that receives its other visitors itself. To let them go there directly, press **Straight to the server** beside the name. The sites then stay online while the panel's machine is off.
+
+- The button is there when the app runs on one other server only, that server receives its visitors itself, and you added a [certificate of your own](#a-certificate-of-your-own) for the name. A server cannot get one for a star by itself.
+- The DNS record of the star has to lead to that server. Gocker says so first, and names the apps that live on the same record and would stop working. Records Gocker made itself, it changes itself.
+- Renew the certificate in time. When it ends, the name does not go back to the panel by itself, because its record leads to the server.
+- Before you move the app or give it copies on other machines, switch this off and lead the record back.
+
 ### Two apps under one name
 
 A path of a name can lead to another app, such as `shop.example.com/api`. Open the app that should answer there and type the name together with the path under **Add your domain**. The name itself has to belong to an app already. The longest path that fits wins.

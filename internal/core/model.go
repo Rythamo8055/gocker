@@ -252,11 +252,11 @@ type Domain struct {
 	AppID     string `json:"appId"`
 	Host      string `json:"host"` // lower case, punycode
 	HTTPS     bool   `json:"https"`
-	Service   string `json:"service"` // of a compose app, "" for the one that answers the visitors
-	Port      int    `json:"port"`    // of Service
-	Via       string `json:"via"`     // how the name leads here: "" somebody else sees to it, or one of the Via constants
-	Straight  bool   `json:"straight,omitempty"` // a name with a star may go straight to the app's server with its own certificate
-	Status    string `json:"status"`  // pending, active, error
+	Service   string `json:"service"`  // of a compose app, "" for the one that answers the visitors
+	Port      int    `json:"port"`     // of Service
+	Via       string `json:"via"`      // how the name leads here: "" somebody else sees to it, or one of the Via constants
+	Straight  bool   `json:"straight"` // a name with a star may go straight to the app's server with its own certificate
+	Status    string `json:"status"`   // pending, active, error
 	LastError string `json:"lastError"`
 	CreatedAt int64  `json:"createdAt"`
 

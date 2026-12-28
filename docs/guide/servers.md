@@ -35,7 +35,7 @@ Gocker looks at the disk, the memory and the processor of every server, and warn
 
 Open the app and choose **Move to another machine**. It goes there with its data and stands still while the data is copied. The old data is kept until you delete it.
 
-Visitors can go straight to that server, or keep coming through the panel's machine.
+Visitors can go straight to that server, or keep coming through the panel's machine. For a name with a star, such as `*.example.com`, you decide that [at the name itself](domains.md#a-star-that-leads-straight-to-a-server).
 
 ### When visitors go straight to a server
 

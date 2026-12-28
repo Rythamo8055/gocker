@@ -662,12 +662,5 @@ func (s *Service) answersWithOwn(ctx context.Context, host string) bool {
 	if own == nil {
 		return false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-	conn, err := (&tls.Dialer{Config: &tls.Config{ServerName: host, InsecureSkipVerify: true}}).DialContext(ctx, "tcp", net.JoinHostPort(host, "443")) // only compared
-	if err != nil {
-		return false
-	}
-	defer conn.Close()
-	return conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Equal(own.Leaf)
+	return showsOwn(ctx, host, host, own)
 }

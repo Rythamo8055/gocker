@@ -336,7 +336,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		WebClosed: security.WebClosed, Confirm: auth.RequireConfirm(), Person: auth.RequirePerson(), Company: people.Provider,
 	})
 	git.SetDeployer(apps)
-	keep.TryAuthority = front.TryAuthority
+	keep.TryAuthority, keep.Needed = front.TryAuthority, apps.NeedCertificate
 	keep.Changed = func(ctx context.Context) { front.CertsChanged(); apps.Reroute(ctx) }
 	keep.Moved = func(ctx context.Context) { front.AuthorityChanged(); apps.Reroute(ctx) }
 	machines.Changed, machines.Where, visits.Aside = apps.Reroute, apps.Where, apps.Aside

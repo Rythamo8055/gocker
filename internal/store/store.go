@@ -57,7 +57,6 @@ CREATE TABLE app_compose ( -- compose files that no repository holds; they can h
 ALTER TABLE domains ADD COLUMN service TEXT NOT NULL DEFAULT ''; -- of such an app, '' = the one that answers the visitors
 ALTER TABLE domains ADD COLUMN port INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE domains ADD COLUMN via TEXT NOT NULL DEFAULT ''; -- 'record' = a DNS record we made, 'tunnel' = the permanent tunnel
-ALTER TABLE domains ADD COLUMN straight INTEGER NOT NULL DEFAULT 0; -- 1 = a name with a star goes straight to the app's server
 CREATE TABLE left_behind ( -- data of an app that stayed on a machine when the app moved away
   app_id TEXT NOT NULL, server_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (app_id, server_id)
 ) STRICT;
@@ -426,7 +425,8 @@ ALTER TABLE apps ADD COLUMN ends_told INTEGER NOT NULL DEFAULT 0; -- when it was
 // version10 came with 0.7.6.
 const version10 = `
 ALTER TABLE deployments ADD COLUMN holes TEXT NOT NULL DEFAULT '{}'; -- core.Text: urgent holes found before it went live
-ALTER TABLE deployments ADD COLUMN holes_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live all the same`
+ALTER TABLE deployments ADD COLUMN holes_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live all the same
+ALTER TABLE domains ADD COLUMN straight INTEGER NOT NULL DEFAULT 0; -- 1 = a name with a star goes straight to the app's server`
 
 var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10}
 

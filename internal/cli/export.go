@@ -317,6 +317,9 @@ func domainOf(d core.Domain) appfile.Domain {
 	if out.Via = d.Via; !d.HTTPS {
 		out.HTTPS = new(bool)
 	}
+	if d.Straight {
+		out.Straight = &d.Straight
+	}
 	return out
 }
 

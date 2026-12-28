@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -527,6 +528,18 @@ func (s *Store) DeleteOpening(ctx context.Context, appID, id string) error {
 	}
 	if n, err := r.RowsAffected(); err != nil || n == 0 {
 		return NotFound(sql.ErrNoRows)
+	}
+	return nil
+}
+
+// SetStraight says whether the visitors of a name with a star go straight to the server of its app.
+func (s *Store) SetStraight(ctx context.Context, appID, id string, on bool) error {
+	r, err := s.DB.ExecContext(ctx, `UPDATE domains SET straight=?, status='pending', last_error='' WHERE id=? AND app_id=?`, on, id, appID)
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, error(core.ErrNotFound))
 	}
 	return nil
 }

@@ -60,7 +60,7 @@ func (s *Service) checkLocks() {
 }
 
 func (s *Service) checkLock(d core.Domain) {
-	l, err := s.readLock(s.base, d.Host)
+	l, err := s.readLock(s.base, sample(d.Host))
 	if s.base.Err() != nil {
 		return
 	}
@@ -82,6 +82,9 @@ func (s *Service) checkLock(d core.Domain) {
 		severity = core.SeverityWarning
 		why = core.Tf("The server has not renewed this certificate, and it ends on %s. After that browsers warn every visitor. Check that the name leads to the server and that its ports 80 and 443 are open.",
 			"Sunucu bu sertifikayı yenilemedi ve süresi %s tarihinde bitiyor. Sonrasında tarayıcılar her ziyaretçiyi uyarır. Adın sunucuya götürdüğünü ve sunucunun 80 ile 443 portlarının açık olduğunu kontrol edin.", l.until.UTC().Format(time.DateOnly))
+	}
+	if core.IsStar(d.Host) && severity != "" { // the server cannot get one for a star, and people have to bring the next one
+		why = textStarEnded
 	}
 	before := ""
 	s.changeDomain(s.base, d.Host, func(now string) (string, core.Text) {

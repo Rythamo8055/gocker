@@ -53,6 +53,8 @@ type Service struct {
 	Changed      func(ctx context.Context)                         // other certificates count from now on
 	Moved        func(ctx context.Context)                         // another authority does
 	TryAuthority func(ctx context.Context, a core.Authority) error // signs up there
+	// Needed lists the names that would be without any when the one that covers these goes.
+	Needed func(ctx context.Context, covers func(host string) bool) ([]string, error)
 
 	mu        sync.Mutex // held while something is changed
 	all       atomic.Pointer[[]*row]
@@ -75,6 +77,7 @@ type row struct {
 func New(o Options) (*Service, error) {
 	s := &Service{o: o, st: o.Store, wake: make(chan struct{}, 1), now: func() time.Time { return time.Now().Round(0) }}
 	s.Changed, s.Moved = func(context.Context) {}, func(context.Context) {}
+	s.Needed = func(context.Context, func(string) bool) ([]string, error) { return nil, nil }
 	if err := s.load(context.Background()); err != nil {
 		return nil, err
 	}

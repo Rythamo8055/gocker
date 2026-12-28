@@ -76,6 +76,8 @@ apps:
       - shop.example.com
       - host: old.example.com
         https: false
+      - host: "*.example.com"
+        straight: true               # visitors go straight to the app's server; needs a certificate of your own
       - host: www.example.com/shop   # only this path; the name belongs to another app
         strip: true                  # the app does not get to see the path
     access:
