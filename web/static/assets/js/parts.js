@@ -134,7 +134,7 @@ export const traffic = (points, o, network, disk) => [
   [network, t('Network traffic over time', 'Zamana göre ağ trafiği'), t('in', 'gelen'), 'netRx', t('out', 'giden'), 'netTx'],
   [disk, t('Disk traffic over time', 'Zamana göre disk trafiği'), t('read', 'okunan'), 'diskRead', t('written', 'yazılan'), 'diskWrite'],
 ].filter(([, , , a, , b]) => points.some((p) => p[a] || p[b])).map(([title, label, one, a, two, b]) =>
-  card(title, chart(points, [{ label: one, get: (p) => p[a] }, { label: two, color: 2, get: (p) => p[b] }], { ...o, min: 10240, format: (v) => bytes(v) + '/s', label })));
+  card(title, chart(points, [{ label: one, get: (p) => p[a] }, { label: two, color: 2, get: (p) => p[b] }], { ...o, min: 10240, format: (v) => bytes(v, '/s'), label })));
 
 // Another panel on this machine: pages/takeover.js converts the whole server.
 export const panelName = (panel) => ({ coolify: 'Coolify', dokploy: 'Dokploy', kamal: 'Kamal' })[panel] || panel;

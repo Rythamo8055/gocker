@@ -9,6 +9,7 @@ import (
 	"embed"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,8 +21,11 @@ type Language struct {
 	Name string // what its speakers call it
 }
 
+// Main is how many languages lie here as files that people read and change. All begins with them.
+const Main = 9
+
 // All is every language, the main one first.
-var All = []Language{
+var All = append([]Language{
 	{"en", "English"},
 	{"de", "Deutsch"},
 	{"es", "Español"},
@@ -31,9 +35,9 @@ var All = []Language{
 	{"zh", "简体中文"},
 	{"ja", "日本語"},
 	{"ko", "한국어"},
-}
+}, more()...)
 
-//go:embed *.json
+//go:embed *.json packed
 var files embed.FS
 
 // Raw returns the file of a language, or nil for the ones that stand in the code.
@@ -41,10 +45,19 @@ func Raw(code string) []byte {
 	if Match(code) != code || code == "" {
 		return nil
 	}
-	b, err := files.ReadFile(code + ".json")
+	if b, err := files.ReadFile(code + ".json"); err == nil {
+		return b
+	}
+	b, err := files.ReadFile("packed/" + code + ".gz")
 	if err != nil {
+		return nil // English and Turkish
+	}
+	book, err := Unpack(b, Keys())
+	if err != nil {
+		slog.Error("a language cannot be unpacked", "language", code, "err", err)
 		return nil
 	}
+	b, _ = json.Marshal(book)
 	return b
 }
 
@@ -82,17 +95,23 @@ func Lookup(code, english string) string {
 
 // Match returns the code for a language tag such as "pt-BR", "zh_CN.UTF-8" or "DE", or "" when Gocker does not speak it.
 func Match(tag string) string {
-	base := strings.ToLower(tag)
-	if i := strings.IndexAny(base, "-_.@"); i >= 0 {
+	base := strings.ReplaceAll(strings.ToLower(tag), "_", "-")
+	if i := strings.IndexAny(base, ".@"); i >= 0 {
 		base = base[:i]
 	}
-	for _, l := range All {
-		if l.Code == base {
-			return l.Code
+	for base != "" { // zh-hant-tw, zh-hant, zh
+		for _, code := range []string{base, others[base]} {
+			if i := slices.IndexFunc(All, func(l Language) bool { return l.Code == code }); i >= 0 {
+				return All[i].Code
+			}
 		}
+		base = base[:max(strings.LastIndex(base, "-"), 0)]
 	}
 	return ""
 }
+
+// others are tags that mean one of our languages.
+var others = map[string]string{"zh-tw": "zh-hant", "zh-hk": "zh-hant", "zh-mo": "zh-hant", "iw": "he", "in": "id", "ji": "yi", "no": "nb", "tl": "fil"}
 
 // Accept picks a language from the Accept-Language headers of a browser: the one it ranks highest, else English.
 func Accept(headers []string) string {

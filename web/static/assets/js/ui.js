@@ -1,5 +1,5 @@
 // Small building blocks. Text always goes in as text nodes, so data from the server can never become markup.
-import { t, tx, rtl } from './i18n.js';
+import { t, tx, rtl, tag, lang, LANGS } from './i18n.js';
 import { icon } from './icons.js';
 
 export function h(tag, props, ...children) {
@@ -140,6 +140,29 @@ export function keepFocus(box) {
 }
 
 // themeToggle switches between light and dark. Every copy on the page stays in step.
+// pickLang lets people find their language by its own name, its English one or its name in the language of the page.
+const pickLang = () => dialog(t('Language', 'Dil'), (close) => {
+  const inWords = (l) => { try { return new Intl.DisplayNames(l, { type: 'language', fallback: 'none' }); } catch { return { of: () => '' }; } };
+  const here = inWords(tag()), english = inWords(['en']), plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const rows = LANGS.map(([code, name]) => {
+    const other = here.of(code) || english.of(code) || '';
+    return [plain([name, other, english.of(code), code].join(' ')), h('button', { type: 'button', class: 'choice', 'aria-current': code === lang() ? 'true' : undefined, onclick: () => close(code) }, h('span', null, h('strong', { lang: code, dir: 'auto' }, name), other && plain(other) !== plain(name) && h('span', null, other)))];
+  });
+  const none = h('p', { class: 'muted', role: 'status', hidden: true }, t('No language found', 'Dil bulunamadı'));
+  const find = (e) => { const want = plain(e.target.value.trim()); let n = 0; for (const [text, row] of rows) { row.hidden = !text.includes(want); n += !row.hidden; } none.hidden = n > 0; };
+  return [h('input', { class: 'input', type: 'search', 'aria-label': t('Search', 'Ara'), placeholder: t('Search', 'Ara'), autofocus: true, oninput: find }), h('div', { class: 'choices langs' }, rows.map(([, row]) => row)), none];
+});
+// langPick is a plain list while there are few languages, and one with a search when there are many. onpick gets the code.
+export function langPick(cls, onpick) {
+  if (LANGS.length <= 12) return h('select', { class: cls, 'aria-label': t('Language', 'Dil'), onchange: (e) => onpick(e.target.value) }, LANGS.map(([v, l]) => h('option', { value: v, lang: v, selected: v === lang() }, l)));
+  const name = (code) => LANGS.find(([v]) => v === code)?.[1];
+  const b = h('button', { type: 'button', class: cls + ' lang-many', 'aria-haspopup': 'dialog', 'aria-label': t('Language', 'Dil') + ': ' + name(lang()), onclick: async () => { const code = await pickLang(); if (!code) return; b.textContent = name(code); onpick(code); } }, name(lang()));
+  return b;
+}
+export function langField() {
+  const value = h('input', { type: 'hidden', name: 'locale', value: lang() });
+  return h('div', { class: 'field' }, h('span', { class: 'legend', 'aria-hidden': 'true' }, t('Language', 'Dil')), langPick('input', (code) => { value.value = code; }), value);
+}
 export function themeToggle() {
   const b = h('button', { type: 'button', class: 'btn quiet icon theme-toggle', onclick: () => { window.gockerTheme.set(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); document.querySelectorAll('.theme-toggle').forEach((x) => x.draw()); } });
   b.draw = () => { const dark = document.documentElement.dataset.theme === 'dark', label = dark ? t('Switch to light', 'Açık görünüme geç') : t('Switch to dark', 'Koyu görünüme geç'); b.setAttribute('aria-label', label); b.title = label; fill(b, icon(dark ? 'sun' : 'moon')); };

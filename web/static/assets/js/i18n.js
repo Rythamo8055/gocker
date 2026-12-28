@@ -10,7 +10,7 @@ export const lang = () => locale;
 export const rtl = () => RTL.includes(locale);
 // setLang changes the language of everything that is drawn from now on.
 export async function setLang(l) {
-  if (!TAGS[l]) l = 'en';
+  if (!LANGS.some(([code]) => code === l)) l = 'en';
   let next = {};
   if (l !== 'en' && l !== 'tr') {
     try {
@@ -20,7 +20,7 @@ export async function setLang(l) {
   }
   locale = l;
   book = next;
-  document.documentElement.lang = TAGS[l];
+  document.documentElement.lang = TAGS[l] || l;
   document.documentElement.dir = rtl() ? 'rtl' : 'ltr';
   try { localStorage.setItem('gocker.locale', l); } catch { /* not kept */ }
 }
@@ -37,14 +37,15 @@ export function tx(text) {
   return put(book[text.key] || text.key, text.args?.map((a) => (typeof a === 'object' ? tx(a) : a)));
 }
 
-const tag = () => TAGS[locale];
+export const tag = () => [TAGS[locale] || locale, 'en-GB']; // the second one where a browser does not know the first
 export const num = (n, digits = 0) => new Intl.NumberFormat(tag(), { maximumFractionDigits: digits }).format(n);
 export const percent = (n) => new Intl.NumberFormat(tag(), { style: 'percent', maximumFractionDigits: n < 10 ? 1 : 0 }).format(n / 100);
-export function bytes(n) {
+// bytes writes a size; after stands right behind the unit, such as /s.
+export function bytes(n, after = '') {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0;
   while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
-  const text = num(n, n < 10 && i > 1 ? 1 : 0) + ' ' + units[i];
+  const text = num(n, n < 10 && i > 1 ? 1 : 0) + ' ' + units[i] + after;
   return rtl() ? '\u2066' + text + '\u2069' : text; // keeps the number before its unit
 }
 export const dateTime = (ms) => new Intl.DateTimeFormat(tag(), { dateStyle: 'medium', timeStyle: 'short' }).format(ms);
@@ -69,6 +70,10 @@ export function duration(ms) {
   return unit(s / 86400, 'day', 'long');
 }
 
+try {
+  const r = await fetch('/assets/lang/index.json'); // languages beyond the main ones
+  if (r.ok) LANGS.push(...await r.json());
+} catch { /* the main ones are here */ }
 let kept = 'en';
 try { kept = localStorage.getItem('gocker.locale') || 'en'; } catch { /* storage is off */ }
 await setLang(kept);

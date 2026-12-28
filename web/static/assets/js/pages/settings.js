@@ -1,7 +1,7 @@
 // The person's own account, and panel-wide settings.
 import { get, post, put, patch, del } from '../api.js';
-import { t, tx, ago, around, dateTime, setLang, lang, LANGS } from '../i18n.js';
-import { h, fill, btn, card, meter, head, note, form, field, check, choices, tabs, dialog, confirm, copy, status, toast, command } from '../ui.js';
+import { t, tx, ago, around, dateTime, setLang } from '../i18n.js';
+import { h, fill, btn, card, meter, head, note, form, field, check, choices, tabs, dialog, confirm, copy, status, toast, command, langField } from '../ui.js';
 import { icon } from '../icons.js';
 import { state, can, reloadMe, roleName, signOut } from '../main.js';
 import { engineBox } from '../engine.js';
@@ -73,7 +73,7 @@ export default async function settings({ params, signal, refresh }) {
       card(t('Two-step sign-in', 'İki adımlı giriş'), me.twoFactor ? secondOn(me, keys) : secondOff()),
       link.name && card(t('Sign in with {0}', '{0} ile giriş', link.name), linked(link)),
       h('div', { class: 'grid two' },
-        card(t('About you', 'Bilgileriniz'), form({ onsubmit: async (v) => { await patch('/me', { name: v.name, locale: v.locale }); window.gockerTheme.set(v.theme); await setLang(v.locale); location.reload(); } }, field('name', t('Name', 'Ad'), { value: me.name, maxlength: 80, autocomplete: 'name' }), h('div', { class: 'cols' }, field('locale', t('Language', 'Dil'), { value: lang(), options: LANGS }), field('theme', t('Look', 'Görünüm'), { value: window.gockerTheme.get(), options: [['light', t('Light', 'Açık')], ['dark', t('Dark', 'Koyu')], ['system', t('Like my device', 'Cihazım gibi')]] })), h('p', { class: 'small muted' }, `${me.email} · ${roleName(me)}`))),
+        card(t('About you', 'Bilgileriniz'), form({ onsubmit: async (v) => { await patch('/me', { name: v.name, locale: v.locale }); window.gockerTheme.set(v.theme); await setLang(v.locale); location.reload(); } }, field('name', t('Name', 'Ad'), { value: me.name, maxlength: 80, autocomplete: 'name' }), h('div', { class: 'cols' }, langField(), field('theme', t('Look', 'Görünüm'), { value: window.gockerTheme.get(), options: [['light', t('Light', 'Açık')], ['dark', t('Dark', 'Koyu')], ['system', t('Like my device', 'Cihazım gibi')]] })), h('p', { class: 'small muted' }, `${me.email} · ${roleName(me)}`))),
         card(me.hasPassword ? t('Change password', 'Parola değiştir') : t('Choose a password', 'Parola belirle'), !me.hasPassword && h('p', { class: 'muted' }, t('You sign in with your company account and need none. With a password you can also get in when that does not work, unless your panel only allows the company account.', 'Şirket hesabınızla giriyorsunuz, parola gerekmez. Parolanız olursa o çalışmadığında da girebilirsiniz; paneliniz yalnızca şirket hesabına izin veriyorsa bu geçerli değildir.')), form({ onsubmit: async (v, f) => { await post('/me/password', { current: v.current || '', password: v.password }); f.reset(); if (!me.hasPassword) { await reloadMe(); refresh(); } toast(t('Password changed. Your other devices were signed out.', 'Parola değişti. Diğer cihazlarınızdaki oturumlar kapatıldı.')); } }, me.hasPassword && field('current', t('Current password', 'Şimdiki parola'), { type: 'password', autocomplete: 'current-password' }), passwordField('password', t('New password', 'Yeni parola'), () => ({ email: me.email, name: me.name }))))),
       h('div', null, btn(t('Sign out', 'Çıkış yap'), signOut, { icon: 'out' })));
   }

@@ -223,3 +223,4 @@ code, .mono { unicode-bidi: isolate; }
 @media (max-width: 860px) { [dir="rtl"] #app:not(.menu-open) .side { transform: translateX(102%); } }
 [dir="rtl"] .turn { transform: scaleX(-1); }
 [dir="rtl"] :is(select.input, select.lang-pick) { background-position: left .8rem center; }
+.lang-many { text-align: start; } .langs { max-height: min(56dvh, 30rem); overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); } .langs .choice { padding: .6rem .8rem; } .langs [aria-current] { border-color: var(--navy); }

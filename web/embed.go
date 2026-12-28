@@ -102,6 +102,9 @@ func (h *handler) load(name string) (*file, error) {
 }
 
 func (h *handler) read(name string) ([]byte, error) {
+	if name == "assets/lang/index.json" { // what the page does not know by itself
+		return lang.Index(), nil
+	}
 	if code, ok := strings.CutPrefix(name, "assets/lang/"); ok {
 		if raw := lang.Raw(strings.TrimSuffix(code, ".json")); raw != nil {
 			return raw, nil

@@ -1,7 +1,7 @@
 // Everything before the panel: first setup, sign-in, forgotten password, invitations.
 import { get, post, upload } from '../api.js';
-import { t, tx, lang, setLang, LANGS, bytes, percent, ago, dateTime } from '../i18n.js';
-import { h, fill, btn, form, field, note, status, themeToggle, run } from '../ui.js';
+import { t, tx, lang, setLang, bytes, percent, ago, dateTime } from '../i18n.js';
+import { h, fill, btn, form, field, note, status, themeToggle, langPick, run } from '../ui.js';
 import { possible, use } from '../passkey.js';
 import { askStartup } from './startup.js';
 
@@ -12,7 +12,7 @@ export function show(root, kind, token, query, done) {
   document.title = 'Gocker';
   fill(root, h('div', { class: 'gate' },
     h('div', { class: 'gate-art' }, h('img', { src: '/assets/img/gocker.svg', alt: t('The Gocker gopher standing on its whale', "Balinasının üstünde duran Gocker gopher'ı") }), h('p', null, t('Your apps, on your own machine, without the hard parts.', 'Uygulamalarınız kendi makinenizde, zor kısımları olmadan.'))),
-    h('main', { class: 'gate-form' }, h('div', null, h('div', { class: 'gate-top' }, h('strong', null, 'Gocker'), h('div', { class: 'row', style: 'gap:.2rem' }, h('select', { class: 'lang-pick', 'aria-label': t('Language', 'Dil'), onchange: async (e) => { await setLang(e.target.value); again(); root.querySelector('.lang-pick').focus(); } }, LANGS.map(([v, l]) => h('option', { value: v, lang: v, selected: v === lang() }, l))), themeToggle())), box))));
+    h('main', { class: 'gate-form' }, h('div', null, h('div', { class: 'gate-top' }, h('strong', null, 'Gocker'), h('div', { class: 'row', style: 'gap:.2rem' }, langPick('lang-pick', async (l) => { await setLang(l); again(); root.querySelector('.lang-pick').focus(); }), themeToggle())), box))));
   ({ setup, login, forgot, reset, invite, oidc })[kind](box, { token, query, swap, done }).catch((e) => fill(box, note('bad', e.message), btn(t('Go to sign-in', 'Girişe git'), () => swap('login'))));
 }
 
