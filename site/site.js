@@ -20,6 +20,17 @@ if (parts.size) {
   };
   addEventListener('scroll', show, { passive: true }); show();
 }
+// The search of the documentation. Its index is only loaded when somebody opens it: with the button, / or Ctrl+K (⌘K).
+const finder = document.querySelector('.find');
+if (finder && window.HTMLDialogElement) {
+  const search = () => import('./search.js').then((m) => m.open()).catch((e) => { console.warn('The search did not load:', e); finder.querySelector('span').textContent = 'Try again'; });
+  finder.hidden = false;
+  finder.onclick = search;
+  addEventListener('keydown', (e) => {
+    const typing = e.target.closest?.('input, textarea, select, [contenteditable]');
+    if ((e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) || (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey)) { e.preventDefault(); search(); }
+  });
+}
 // The tunnel on the front page becomes three-dimensional when somebody comes near it. Where that does not work, the flat one stays.
 const tunnel = document.querySelector('.tunnel');
 if (tunnel && window.WebGL2RenderingContext) {

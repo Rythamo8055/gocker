@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the documentation pages of gocker.org.
 
-    python3 scripts/site.py          writes site/docs/
+    python3 scripts/site.py          writes site/docs/ and site/search-index.js
     python3 scripts/site.py --check  only says whether they are up to date
 
 The texts are the Markdown files in docs/guide, plus docs/APP-FILE.md and docs/BENCHMARK.md. It needs nothing but
@@ -218,6 +218,7 @@ def top(title, lead, crumb, label, paint):
       <a href="/#features">Features</a>
       <a href="/docs/" aria-current="{'page' if not crumb else 'true'}">Docs</a>
     </div>
+    <button class="find" type="button" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search</span></button>
     <a class="nav-gh" href="https://github.com/boracomet/gocker">GitHub</a>
   </nav>
   <div class="docs-title wrap">
@@ -270,6 +271,17 @@ def crumbs(*steps):
     return {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "item": URL + p} for i, (n, p) in enumerate(steps)]}
 
 
+def sections(page, body):
+    """What the search looks through: a part of a page for every heading, as [address, page, heading, text]."""
+    plain = lambda x: " ".join(html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"</(?:p|li|h\d|t[hdr]|pre|figure)>", " ", x))).split())
+    body = re.sub(r"<thead>.*?</thead>", "", body)
+    pieces = re.split(r'<h[23] id="([^"]+)">(.*?)</h[23]>', body)
+    out = [[page.path, page.title, "", " ".join([page.description, plain(pieces[0])]).strip()]]
+    for i in range(1, len(pieces), 3):
+        out.append([f"{page.path}#{pieces[i]}", page.title, plain(pieces[i + 1]), plain(pieces[i + 2])])
+    return out
+
+
 def build():
     order = [n for _, names in MENU for n in names]
     group = {n: g for g, names in MENU for n in names}
@@ -304,6 +316,8 @@ def build():
   </article>
   <nav class="docs-parts" aria-label="On this page"><b>On this page</b><ul>{contents}</ul></nav>
 </main>""", FOOT])
+    index = [row for n in order for row in sections(pages[n], bodies[n])]
+    files["search-index.js"] = "// Made by scripts/site.py from the pages: address, page, heading, text.\nexport default [\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in index) + "\n];\n"
     lead = "Short guides in plain words. Start with the first one, or go straight to what you need."
     cards = "".join(
         f'<section><h2 id="{slug(g)}">{g}</h2><ul>' + "".join(f'<li><a href="{pages[n].path}"><b>{html.escape(pages[n].title)}</b><span>{html.escape(pages[n].description)}</span></a></li>' for n in names) + "</ul></section>"
