@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -201,6 +202,60 @@ func TestRemoteAfterTheMachineIsLost(t *testing.T) {
 	w.ok("POST", "/backups/remote/copies/"+made.ID+"/fetch", "", nil)
 	if back := w.fetched(made.ID); back.Status != statusDone || back.AppID != "app_a" || back.CreatedAt/1000 != made.CreatedAt/1000 {
 		t.Fatalf("%+v, made at %d", back, made.CreatedAt)
+	}
+}
+
+func TestFetchedBackupOwnership(t *testing.T) {
+	for _, state := range []string{"fetch", "interrupted", "previously finished"} {
+		t.Run(state, func(t *testing.T) {
+			w := newWorld(t)
+			w.app("app_a", core.StateStopped, two())
+			w.app("app_b", core.StateStopped, two())
+			if state == "fetch" {
+				storage(t, w, "")
+			}
+			made := w.make(`{"kind":"app","appId":"app_b"}`)
+			if state == "fetch" {
+				w.copies(allSent(1))
+				w.exec(`UPDATE remote_copies SET app_id='app_a' WHERE id=?`, made.ID)
+				w.ok("DELETE", "/backups/"+made.ID, "", nil)
+				w.ok("POST", "/backups/remote/copies/"+made.ID+"/fetch", "", nil)
+				w.fetched(made.ID)
+			} else {
+				// Model records left by an earlier version with an incorrect catalog assignment.
+				r, err := w.s.record(t.Context(), made.ID)
+				must(t, err)
+				r.From = textFetched
+				if state == "interrupted" {
+					r.Status = statusRunning
+				}
+				sentences, err := r.sentences()
+				must(t, err)
+				w.exec(`UPDATE backups SET app_id='app_a', status=?, error=? WHERE id=?`, r.Status, sentences, r.ID)
+				if state == "interrupted" {
+					w.s.recoverJobs(t.Context())
+				}
+			}
+			r, err := w.s.record(t.Context(), made.ID)
+			must(t, err)
+			if r.Status != statusDone {
+				t.Fatalf("backup did not finish: %s", r.Status)
+			}
+			if state != "previously finished" && (r.AppID != "" || r.Note.EN != errOthersCopy.Message.EN) {
+				t.Fatalf("backup not restricted: app=%q, note=%+v", r.AppID, r.Note)
+			}
+			status, code, _, _ := w.call("keeper", "GET", "/backups/"+made.ID+"/download", "", true)
+			if state == "previously finished" {
+				if status != http.StatusConflict || code != errOthersCopy.Code {
+					t.Fatalf("legacy backup: download returned %d %s", status, code)
+				}
+			} else {
+				if status != http.StatusNotFound {
+					t.Fatalf("restricted backup: download returned %d %s", status, code)
+				}
+				w.download(made.ID) // still available to the owner
+			}
+		})
 	}
 }
 

@@ -98,6 +98,29 @@ func (s *Service) openBackup(r record) (*os.File, error) {
 	if r.Status != statusDone {
 		return nil, errNotReady
 	}
+	f, err := s.openBackupFile(r)
+	if err != nil {
+		return nil, err
+	}
+	// Older versions could finish a fetch with an app ID taken from the storage filename.
+	if r.Kind == kindApp && r.From.EN == textFetched.EN && r.AppID != "" {
+		m, err := peek(f, kindApp)
+		if err == nil && (m.App == nil || m.App.ID != r.AppID) {
+			err = errOthersCopy
+		}
+		if err == nil {
+			_, err = f.Seek(0, io.SeekStart)
+		}
+		if err != nil {
+			_ = f.Close()
+			return nil, err
+		}
+	}
+	return f, nil
+}
+
+// openBackupFile also lets recovery validate an archive before publishing its record.
+func (s *Service) openBackupFile(r record) (*os.File, error) {
 	root, err := s.openFolder()
 	if err != nil {
 		return nil, err
