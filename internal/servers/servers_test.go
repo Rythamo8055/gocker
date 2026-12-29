@@ -616,6 +616,35 @@ func TestFrontConfig(t *testing.T) {
 	}
 }
 
+func TestFrontConfigOrdersPlainBeforeWildcard(t *testing.T) {
+	raw := string(frontConfig([]core.Route{
+		{AppID: "star", Inside: "111111111111:80", Hosts: []core.RouteHost{
+			{Host: "*.example.com", HTTPS: true},
+			{Host: "*.example.com"},
+		}},
+		{AppID: "shop", Inside: "222222222222:80", Hosts: []core.RouteHost{
+			{Host: "shop.example.com", HTTPS: true},
+			{Host: "shop.example.com"},
+		}},
+	}, "", nil))
+	if strings.Index(raw, `"host":["shop.example.com"]`) > strings.Index(raw, `"host":["*.example.com"]`) {
+		t.Fatalf("plain host must come before wildcard host: %s", raw)
+	}
+	if strings.LastIndex(raw, `"host":["shop.example.com"]`) > strings.LastIndex(raw, `"host":["*.example.com"]`) {
+		t.Fatalf("plain host must come before wildcard host on both :80 and :443: %s", raw)
+	}
+	// Also verify when both plain and wildcard belong to the same route.
+	same := string(frontConfig([]core.Route{
+		{AppID: "both", Inside: "333333333333:80", Hosts: []core.RouteHost{
+			{Host: "*.example.org", HTTPS: true},
+			{Host: "app.example.org", HTTPS: true},
+		}},
+	}, "", nil))
+	if strings.Index(same, `"host":["app.example.org"]`) > strings.Index(same, `"host":["*.example.org"]`) {
+		t.Fatalf("same-route plain host must come before wildcard host: %s", same)
+	}
+}
+
 // A server that receives its visitors itself gets the certificates people brought along for its names, and asks the
 // authority that was chosen for all others.
 func TestFrontTrust(t *testing.T) {

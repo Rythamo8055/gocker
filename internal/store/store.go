@@ -57,6 +57,7 @@ CREATE TABLE app_compose ( -- compose files that no repository holds; they can h
 ALTER TABLE domains ADD COLUMN service TEXT NOT NULL DEFAULT ''; -- of such an app, '' = the one that answers the visitors
 ALTER TABLE domains ADD COLUMN port INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE domains ADD COLUMN via TEXT NOT NULL DEFAULT ''; -- 'record' = a DNS record we made, 'tunnel' = the permanent tunnel
+ALTER TABLE domains ADD COLUMN straight INTEGER NOT NULL DEFAULT 0; -- 1 = a name with a star goes straight to the app's server
 CREATE TABLE left_behind ( -- data of an app that stayed on a machine when the app moved away
   app_id TEXT NOT NULL, server_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (app_id, server_id)
 ) STRICT;

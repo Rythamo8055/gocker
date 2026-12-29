@@ -631,10 +631,16 @@ func (s *Service) fronted(app core.App) bool {
 	return app.ServerID != "" && s.o.Fronts != nil && s.o.Fronts.Direct(app.ServerID)
 }
 
-// straight tells that for the visitors of one name. Those of the tunnel arrive here, wherever the app runs, and so do
-// those of a name with a star: only Gocker can get the certificate for it.
+// straight tells that for the visitors of one name. Those of the tunnel arrive here, wherever the app runs. A name with
+// a star goes straight only when the owner switched that on, it uses https, and a certificate of their own covers it.
 func (s *Service) straight(app core.App, d core.Domain) bool {
-	return d.Via != core.ViaTunnel && !core.IsStar(d.Host) && s.direct(app)
+	if d.Via == core.ViaTunnel || !s.direct(app) {
+		return false
+	}
+	if core.IsStar(d.Host) {
+		return d.HTTPS && d.Straight && s.kept(d.Host) != nil
+	}
+	return true
 }
 
 // answersSafely opens an encrypted connection the way a browser does.

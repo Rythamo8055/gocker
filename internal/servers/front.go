@@ -130,7 +130,7 @@ func (s *Service) publish(ctx context.Context, v *server) {
 // frontConfig writes the table as a configuration for Caddy, empty when there is no name in it. shut is who does not get
 // through, nil without any protection.
 func frontConfig(routes []core.Route, email string, shut *core.Shut, with ...trust) []byte {
-	var plain, secure []object
+	var plain, plainStar, secure, secureStar []object
 	var below []core.RouteHost // paths with an app of their own
 	apart := map[string][]object{}
 	log := shut != nil && (shut.Watch || shut.Count)
@@ -139,16 +139,21 @@ func frontConfig(routes []core.Route, email string, shut *core.Shut, with ...tru
 		d = door{log: true, near: shut.Near}
 	}
 	for _, r := range routes {
-		var p, sec []string
+		var p, pStar, sec, secStar []string
 		for _, h := range r.Hosts {
 			if h.Path != "" {
 				below = append(below, h)
 				apart[h.Host+h.Path] = append(stripped(h), guarded(r.Guard, noticed(r, counted(r, handler(r), log)), d.of(r))...)
 				continue
 			}
-			if h.HTTPS {
+			switch {
+			case h.HTTPS && core.IsStar(h.Host):
+				secStar = append(secStar, h.Host)
+			case h.HTTPS:
 				sec = append(sec, h.Host)
-			} else {
+			case core.IsStar(h.Host):
+				pStar = append(pStar, h.Host)
+			default:
 				p = append(p, h.Host)
 			}
 		}
@@ -156,10 +161,19 @@ func frontConfig(routes []core.Route, email string, shut *core.Shut, with ...tru
 		if len(p) > 0 {
 			plain = append(plain, object{"match": []object{{"host": p}}, "handle": handle, "terminal": true})
 		}
+		if len(pStar) > 0 {
+			plainStar = append(plainStar, object{"match": []object{{"host": pStar}}, "handle": handle, "terminal": true})
+		}
 		if len(sec) > 0 {
 			secure = append(secure, object{"match": []object{{"host": sec}}, "handle": handle, "terminal": true})
 		}
+		if len(secStar) > 0 {
+			secureStar = append(secureStar, object{"match": []object{{"host": secStar}}, "handle": handle, "terminal": true})
+		}
 	}
+	// Plain names must come before names with a star so the first matching route never shadows a specific app.
+	plain = append(plain, plainStar...)
+	secure = append(secure, secureStar...)
 	if len(plain)+len(secure) == 0 {
 		return []byte{}
 	}
