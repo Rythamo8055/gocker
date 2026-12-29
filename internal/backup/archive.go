@@ -19,6 +19,22 @@ import (
 
 const copyBuffer = 128 << 10
 
+// Gocker's tar headers need at most a short PAX record for a long name or large file size.
+// Allow room for that record, the regular header, padding, and the end markers.
+const archiveFraming = 4 << 10
+
+var errArchiveBudget = errors.New("backup archive read budget exceeded")
+
+type archiveBudget struct{ io.LimitedReader }
+
+func (b *archiveBudget) Read(p []byte) (int, error) {
+	// tar.Next can interpret EOF as a valid end of archive, so exhaustion must be a distinct error.
+	if len(p) != 0 && b.N == 0 {
+		return 0, errArchiveBudget
+	}
+	return b.LimitedReader.Read(p)
+}
+
 // pack writes a complete archive. Every file of the manifest is read from open and closed again; done, when
 // it is not nil, is called after each of them so its space can be given back early.
 func pack(ctx context.Context, w io.Writer, m manifest, open func(i int) (io.ReadCloser, error), done func(i int)) error {
@@ -72,8 +88,10 @@ func unpack(ctx context.Context, r io.Reader, kind string, accept func(*manifest
 	if err != nil {
 		return nil, damaged(ctx, err)
 	}
-	tr := tar.NewReader(gz)
-	m, err := readManifest(tr)
+	defer gz.Close()
+	budget := &archiveBudget{io.LimitedReader{R: ctxReader{ctx, gz}}}
+	tr := tar.NewReader(budget)
+	m, err := readManifest(tr, budget)
 	if err != nil {
 		return nil, damaged(ctx, err)
 	}
@@ -86,6 +104,7 @@ func unpack(ctx context.Context, r io.Reader, kind string, accept func(*manifest
 		}
 	}
 	for _, f := range m.Files {
+		budget.N = archiveFraming
 		h, err := tr.Next()
 		if err != nil {
 			return nil, damaged(ctx, err)
@@ -93,6 +112,7 @@ func unpack(ctx context.Context, r io.Reader, kind string, accept func(*manifest
 		if h.Name != f.Name || h.Typeflag != tar.TypeReg || h.Size != f.Size || isSparse(h) {
 			return nil, errDamaged.With(fmt.Errorf("unexpected entry %q", h.Name))
 		}
+		budget.N = f.Size
 		content := checked(tr, f)
 		if err := take(f, content); err != nil {
 			return nil, damaged(ctx, err)
@@ -101,6 +121,7 @@ func unpack(ctx context.Context, r io.Reader, kind string, accept func(*manifest
 			return nil, damaged(ctx, err)
 		}
 	}
+	budget.N = archiveFraming
 	if h, err := tr.Next(); err == nil {
 		return nil, errDamaged.With(fmt.Errorf("extra entry %q", h.Name))
 	} else if err != io.EOF {
@@ -113,7 +134,8 @@ func unpack(ctx context.Context, r io.Reader, kind string, accept func(*manifest
 	return m, nil
 }
 
-func readManifest(tr *tar.Reader) (*manifest, error) {
+func readManifest(tr *tar.Reader, budget *archiveBudget) (*manifest, error) {
+	budget.N = archiveFraming
 	h, err := tr.Next()
 	if err != nil {
 		return nil, err
@@ -121,8 +143,13 @@ func readManifest(tr *tar.Reader) (*manifest, error) {
 	if h.Name != manifestName || h.Typeflag != tar.TypeReg || h.Size > maxManifest || isSparse(h) {
 		return nil, fmt.Errorf("the first entry is %q", h.Name)
 	}
+	budget.N = h.Size
 	var m manifest
 	if err := json.NewDecoder(tr).Decode(&m); err != nil {
+		return nil, err
+	}
+	// Finish the manifest within its own allowance so the next tar header only needs framing bytes.
+	if _, err := io.Copy(io.Discard, tr); err != nil {
 		return nil, err
 	}
 	return &m, nil
@@ -134,7 +161,9 @@ func peek(r io.Reader, kind string) (*manifest, error) {
 	if err != nil {
 		return nil, errDamaged.With(err)
 	}
-	m, err := readManifest(tar.NewReader(gz))
+	defer gz.Close()
+	budget := &archiveBudget{io.LimitedReader{R: gz}}
+	m, err := readManifest(tar.NewReader(budget), budget)
 	if err != nil {
 		return nil, errDamaged.With(err)
 	}
