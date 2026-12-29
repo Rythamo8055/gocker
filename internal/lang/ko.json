@@ -2060,7 +2060,7 @@
 "It is online.": "온라인에 올라갔어요.",
 "It is ready. Somebody who manages the app decides in the panel whether it goes live.": "준비됐어요. 게시할지는 앱을 관리하는 사람이 패널에서 정해요.",
 "It is sent to your own panel only. Left out: node_modules, .git, the .env file and everything your .gitignore names.": "내 패널에만 보내요. 제외되는 것: node_modules, .git, .env 파일, 그리고 .gitignore에 적힌 모든 것.",
-"It is shown only now. Keep it like a password.": "지금만 보여줘요. 비밀번호처럼 보관하세요.",
+"This is shown only once. Keep it as you would a password.": "한 번만 보여 드려요. 비밀번호처럼 보관하세요.",
 "It is shown only once.": "한 번만 보여 드려요.",
 "It is stopped in the old panel right now.": "지금은 이전 패널에서 멈춰 있어요.",
 "It is stopped right now.": "지금은 멈춰 있어요.",

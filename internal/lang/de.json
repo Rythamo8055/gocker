@@ -2060,7 +2060,7 @@
 "It is online.": "Sie ist online.",
 "It is ready. Somebody who manages the app decides in the panel whether it goes live.": "Sie ist bereit. Wer die App verwaltet, entscheidet im Panel, ob sie online geht.",
 "It is sent to your own panel only. Left out: node_modules, .git, the .env file and everything your .gitignore names.": "Gesendet wird nur an Ihr eigenes Panel. Ausgelassen werden: node_modules, .git, die .env-Datei und alles, was Ihre .gitignore nennt.",
-"It is shown only now. Keep it like a password.": "Sie wird nur jetzt angezeigt. Bewahren Sie sie wie ein Passwort auf.",
+"This is shown only once. Keep it as you would a password.": "Das wird nur einmal angezeigt. Bewahren Sie es wie ein Passwort auf.",
 "It is shown only once.": "Er wird nur einmal angezeigt.",
 "It is stopped in the old panel right now.": "Sie ist im alten Panel gerade gestoppt.",
 "It is stopped right now.": "Sie ist gerade gestoppt.",

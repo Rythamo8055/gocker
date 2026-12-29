@@ -2060,7 +2060,7 @@
 "It is online.": "已经上线了。",
 "It is ready. Somebody who manages the app decides in the panel whether it goes live.": "已准备就绪。是否上线由管理该应用的人在面板中决定。",
 "It is sent to your own panel only. Left out: node_modules, .git, the .env file and everything your .gitignore names.": "只会发送到您自己的面板。不包含：node_modules、.git、.env 文件以及您的 .gitignore 列出的所有内容。",
-"It is shown only now. Keep it like a password.": "它只在此刻显示。请像保管密码一样保管它。",
+"This is shown only once. Keep it as you would a password.": "它只显示这一次。请像保管密码一样保管它。",
 "It is shown only once.": "它只显示这一次。",
 "It is stopped in the old panel right now.": "它目前在旧面板中处于停止状态。",
 "It is stopped right now.": "它现在处于停止状态。",

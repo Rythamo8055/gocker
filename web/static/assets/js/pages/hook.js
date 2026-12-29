@@ -31,7 +31,7 @@ export async function hookCard(a, signal) {
   function show(made) {
     const url = made.url || location.origin + made.path, commit = git && !a.tagPattern;
     return dialog(t('The address of this app', 'Bu uygulamanın adresi'), () => h('div', { class: 'stack' },
-      note('warn', t('It is shown only now. Keep it like a password.', 'Yalnızca şimdi gösterilir. Bir parola gibi saklayın.')),
+      note('warn', t('This is shown only once. Keep it as you would a password.', 'Yalnızca bir kez gösterilir. Bir parola gibi saklayın.')),
       command(url, t('Address', 'Adres')),
       command(`curl -fsS -X POST "${url}"`, t('To try it out. This publishes the app.', 'Denemek için. Bu, uygulamayı yayınlar.')),
       command(`- name: Publish\n  run: curl -fsS -X POST "$DEPLOY_URL${commit ? '?commit=$GITHUB_SHA' : ''}"\n  env:\n    DEPLOY_URL: \${{ secrets.GOCKER_DEPLOY_URL }}`, t('For GitHub Actions, as the last step. Save the address there as the secret GOCKER_DEPLOY_URL.', 'GitHub Actions için, son adım olarak. Adresi orada GOCKER_DEPLOY_URL adlı gizli değer olarak kaydedin.')),
