@@ -44,6 +44,9 @@ func TestVisitorWakesASleepingApp(t *testing.T) {
 	if w := ask(p, "GET", at, func(r *http.Request) { r.AddCookie(c) }); w.Code != 503 || w.Header().Get(asleepHeader) == "" || wakes != 0 || d.LastUse() != before {
 		t.Fatalf("own check: %d %v, woken %d times", w.Code, w.Header(), wakes)
 	}
+	for !time.Now().After(before) { // the clock of Windows moves in steps
+		time.Sleep(time.Millisecond)
+	}
 	send := httptest.NewRequest("POST", at, strings.NewReader("order"))
 	send.RemoteAddr = "203.0.113.9:4711"
 	w := httptest.NewRecorder()
@@ -52,7 +55,7 @@ func TestVisitorWakesASleepingApp(t *testing.T) {
 		t.Fatalf("%d %q, woken %d times, arrived %d times", w.Code, w.Body, wakes, got.Load())
 	}
 	if d.InUse() || !d.LastUse().After(before) {
-		t.Error("the visit was not counted")
+		t.Errorf("the visit was not counted: in use %v, from %v to %v", d.InUse(), before, d.LastUse())
 	}
 	if w := ask(p, "GET", at, func(r *http.Request) { r.AddCookie(c) }); w.Code != 200 || w.Header().Get(asleepHeader) != "" {
 		t.Errorf("own check while it is awake: %d", w.Code)
