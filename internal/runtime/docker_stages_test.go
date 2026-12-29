@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bytes"
+	"context"
 	"io"
 	"slices"
 	"strings"
@@ -55,8 +56,12 @@ func TestFindStages(t *testing.T) {
 func TestBuildRefreshesBaseImages(t *testing.T) {
 	f := newFakeEngine(t)
 	d := f.driver(t.TempDir())
+	d.opts.Logins = func(context.Context) []Login {
+		return []Login{{"docker.io", "hubber", "hubpass"}}
+	}
 	f.images[appImage], f.buildReply, f.pullStream = ownImage(panelOf(t, d), "app_1"), `{"stream":"ok\n"}`, `{"status":"Pull complete"}`
-	src := writeFiles(t, t.TempDir(), map[string]string{"Dockerfile": "FROM node:24 AS a\nRUN x\nFROM scratch\nCOPY --from=a /x /x\n"})
+	const base = "example-docker.io/team/node"
+	src := writeFiles(t, t.TempDir(), map[string]string{"Dockerfile": "FROM " + base + ":24 AS a\nRUN x\nFROM scratch\nCOPY --from=a /x /x\n"})
 	r := core.BuildRequest{App: core.App{ID: "app_1", Slug: "blog", BuildMethod: core.BuildDockerfile}, DeploymentID: "dep_1", Number: 3, Dir: src}
 	build := func(id, sum string) string {
 		t.Helper()
@@ -68,7 +73,10 @@ func TestBuildRefreshesBaseImages(t *testing.T) {
 		if a, b := slices.Index(f.calls, "POST /images/create"), slices.Index(f.calls, "POST /build"); a < 0 || a > b {
 			t.Errorf("did not look for a newer base image first: %q", f.calls)
 		}
-		return "node@sha256:" + f.pullSum
+		if f.headers["POST /images/create"].Get("X-Registry-Auth") != "" {
+			t.Error("base image refresh sent registry authentication for an unsaved registry")
+		}
+		return base + "@sha256:" + f.pullSum
 	}
 	first := build("a", "aa")
 	f.inUse = first // a version that is still kept was built on it
