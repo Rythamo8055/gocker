@@ -87,9 +87,10 @@ func TestComposeDomains(t *testing.T) {
 	b.live(app.ID)
 	other := page(t, 200)
 	b.drv.with(func() { b.drv.inst[app.ID].Ports["api:9000"] = other })
-	d, err := b.newDomain(ctx, app, core.Domain{Host: "api.example.com", Service: "api", Port: 9000})
+	owner := &core.Principal{Caps: []core.Cap{core.CapAll}}
+	d, err := b.newDomain(ctx, owner, app, core.Domain{Host: "api.example.com", Service: "api", Port: 9000})
 	b.must(err)
-	if _, err = b.newDomain(ctx, app, core.Domain{Host: "www.example.com", Service: "web", Port: 80}); err != nil {
+	if _, err = b.newDomain(ctx, owner, app, core.Domain{Host: "www.example.com", Service: "web", Port: 80}); err != nil {
 		t.Fatal(err)
 	}
 	b.openPart(ctx, app.ID, d)

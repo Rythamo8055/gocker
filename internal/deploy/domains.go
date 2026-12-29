@@ -166,7 +166,7 @@ func (s *Service) attach(ctx context.Context, p *core.Principal, app core.App, w
 }
 
 func (s *Service) give(ctx context.Context, p *core.Principal, app core.App, want core.Domain, replace bool) (core.Domain, error) {
-	d, err := s.newDomain(ctx, app, want)
+	d, err := s.newDomain(ctx, p, app, want)
 	if err == nil && d.Via != "" {
 		if err = s.lead(ctx, app, d, replace); err != nil {
 			if !isCode(err, "record_exists") { // it broke off, so something may be there
@@ -227,7 +227,7 @@ func (s *Service) panelName(host string) bool {
 	})
 }
 
-func (s *Service) newDomain(ctx context.Context, app core.App, want core.Domain) (core.Domain, error) {
+func (s *Service) newDomain(ctx context.Context, p *core.Principal, app core.App, want core.Domain) (core.Domain, error) {
 	var d core.Domain
 	if err := checkPart(app, &want); err != nil {
 		return d, err
@@ -265,7 +265,13 @@ func (s *Service) newDomain(ctx context.Context, app core.App, want core.Domain)
 		return d, core.Conflict("too_many_domains", core.Tf("An app can have at most %d names.", "Bir uygulamanın en fazla %d adı olabilir.", maxDomains))
 	}
 	d = core.Domain{ID: core.NewID("dom"), AppID: app.ID, Host: host, HTTPS: want.HTTPS, Status: domainPending, CreatedAt: core.Now(), Service: want.Service, Port: want.Port, Via: want.Via, Straight: want.Straight}
-	if err := s.st.AddDomain(ctx, d); store.IsUnique(err) {
+	// The proxy prefers an exact name. Changing where it leads also needs manage access to the wildcard.
+	if err := s.st.ReserveDomain(ctx, d, func(root core.App) error {
+		if p.LevelOn(root) < core.LevelManage {
+			return taken
+		}
+		return nil
+	}); store.IsUnique(err) {
 		return d, taken
 	} else if store.IsForeignKey(err) {
 		return d, core.ErrNotFound.With(err)

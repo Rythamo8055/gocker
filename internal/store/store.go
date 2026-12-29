@@ -554,7 +554,11 @@ func seedRoles(ctx context.Context, tx *sql.Tx) error {
 
 // Tx runs fn in a write transaction and rolls back when it returns an error.
 func (s *Store) Tx(ctx context.Context, fn func(tx *sql.Tx) error) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
+	return s.tx(ctx, nil, fn)
+}
+
+func (s *Store) tx(ctx context.Context, opts *sql.TxOptions, fn func(tx *sql.Tx) error) error {
+	tx, err := s.DB.BeginTx(ctx, opts)
 	if err != nil {
 		return err
 	}

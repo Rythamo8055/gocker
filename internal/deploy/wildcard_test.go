@@ -106,3 +106,32 @@ func TestWildcardStraightRouting(t *testing.T) {
 		t.Fatal("multi-server app must not go straight")
 	}
 }
+
+func TestExactNameRequiresManageOnCoveringWildcard(t *testing.T) {
+	w := newWeb(t)
+	w.o.LookupHost = func(context.Context, string) ([]string, error) { return nil, nil }
+	root := w.addApp(nil, nil, nil)
+	dest := w.addApp(nil, nil, nil)
+	rootDomains := "/apps/" + root.ID + "/domains"
+	destDomains := "/apps/" + dest.ID + "/domains"
+	w.people["destination-manager"] = &core.Principal{Grants: []core.Grant{
+		{Kind: core.GrantApp, TargetID: root.ID, Level: core.LevelUse},
+		{Kind: core.GrantApp, TargetID: dest.ID, Level: core.LevelManage},
+	}}
+	w.people["both-manager"] = &core.Principal{Grants: append(
+		grants(core.GrantApp, root.ID, core.LevelManage), grants(core.GrantApp, dest.ID, core.LevelManage)...)}
+	w.ok("owner", "POST", rootDomains, `{"host":"*.example.com","https":false}`)
+
+	exact := `{"host":"https://Shop.Example.com./","https":false}`
+	if status, code, _ := w.call("destination-manager", "POST", destDomains, exact); status != 409 || code != "domain_taken" {
+		t.Fatalf("covered name without wildcard manage: got %d %s, want 409 domain_taken", status, code)
+	}
+	if domains, err := w.st.Domains(bg, dest.ID); err != nil || len(domains) != 0 {
+		t.Fatalf("denied name must not be reserved: %v, %v", domains, err)
+	}
+	// The wildcard covers one label, so it leaves the apex and deeper names available.
+	w.ok("destination-manager", "POST", destDomains, `{"host":"example.com","https":false}`)
+	w.ok("destination-manager", "POST", destDomains, `{"host":"deep.shop.example.com","https":false}`)
+	w.ok("both-manager", "POST", destDomains, exact)
+	w.ok("both-manager", "POST", rootDomains, `{"host":"own.example.com","https":false}`)
+}
