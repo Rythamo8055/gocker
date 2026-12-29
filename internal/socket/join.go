@@ -29,13 +29,17 @@ func (c *Conn) Join(ctx context.Context, to net.Conn, pulse time.Duration, may f
 	defer cancel()
 	defer to.Close()
 	var moved atomic.Int64
-	var held atomic.Bool // to takes nothing at the moment
+	var held atomic.Bool    // to takes nothing at the moment
+	var refused atomic.Bool // may has said no
 	go func() {
 		_, _ = io.Copy(writer(func(p []byte) (int, error) {
 			err := c.Write(ctx, websocket.MessageBinary, p)
 			moved.Add(1)
 			return len(p), err
 		}), to)
+		if refused.Load() { // the goodbye below says why
+			return
+		}
 		_ = c.Ping(ctx) // is answered when the other side has taken in everything before it
 		_ = c.Close(websocket.StatusNormalClosure, "")
 	}()
@@ -64,6 +68,7 @@ func (c *Conn) Join(ctx context.Context, to net.Conn, pulse time.Duration, may f
 		case <-tick.C:
 		}
 		if may != nil && !may() {
+			refused.Store(true)
 			_ = to.Close() // first, because the goodbye can take seconds
 			_ = c.Close(websocket.StatusPolicyViolation, errMayNot.Error())
 			return errMayNot
