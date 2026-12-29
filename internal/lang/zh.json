@@ -818,6 +818,7 @@
 "Choose calm, normal or strict.": "请选择宽松、普通或严格。",
 "Choose each app, project or repository once, with one of: view, use, manage.": "每个应用、项目或仓库只选一次，并指定以下之一：查看、使用、管理。",
 "Choose either a password or an account, not both.": "请选择密码或账户，不能同时选择两者。",
+"Choose either an app or a server.": "请选择应用或服务器，两者只能选一个。",
 "Choose how the app runs: in a container or directly on the machine.": "请选择应用的运行方式：在容器中，或直接在机器上。",
 "Choose how you reach the panel": "选择访问面板的方式",
 "Choose on GitHub": "在 GitHub 上选择",

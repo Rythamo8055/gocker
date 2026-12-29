@@ -818,6 +818,7 @@
 "Choose calm, normal or strict.": "느슨하게, 보통, 엄격하게 중에서 고르세요.",
 "Choose each app, project or repository once, with one of: view, use, manage.": "앱, 프로젝트, 저장소는 한 번씩만 고르고, view, use, manage 중 하나를 지정하세요.",
 "Choose either a password or an account, not both.": "비밀번호나 계정 중 하나만 고르세요. 둘 다는 안 돼요.",
+"Choose either an app or a server.": "앱과 서버 중 하나만 선택하세요.",
 "Choose how the app runs: in a container or directly on the machine.": "앱을 어떻게 실행할지 고르세요: 컨테이너에서 또는 컴퓨터에서 직접.",
 "Choose how you reach the panel": "패널에 접속할 방법 고르기",
 "Choose on GitHub": "GitHub에서 선택",

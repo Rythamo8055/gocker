@@ -818,6 +818,7 @@
 "Choose calm, normal or strict.": "「ゆるめ」「標準」「厳しめ」から選んでください。",
 "Choose each app, project or repository once, with one of: view, use, manage.": "各アプリ、プロジェクト、リポジトリは一度だけ指定し、view、use、manageのいずれかを選んでください。",
 "Choose either a password or an account, not both.": "パスワードかアカウントのどちらか1つだけを選んでください。",
+"Choose either an app or a server.": "アプリかサーバーのどちらか一方を選んでください。",
 "Choose how the app runs: in a container or directly on the machine.": "アプリの実行方法を選んでください：コンテナ内か、マシン上で直接。",
 "Choose how you reach the panel": "パネルへの接続方法を選ぶ",
 "Choose on GitHub": "GitHubで選ぶ",

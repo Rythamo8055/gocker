@@ -818,6 +818,7 @@
 "Choose calm, normal or strict.": "Choisissez souple, normale ou stricte.",
 "Choose each app, project or repository once, with one of: view, use, manage.": "Choisissez chaque application, projet ou dépôt une seule fois, avec l’une de ces valeurs : view, use, manage.",
 "Choose either a password or an account, not both.": "Choisissez soit un mot de passe, soit un compte, pas les deux.",
+"Choose either an app or a server.": "Choisissez soit une application, soit un serveur.",
 "Choose how the app runs: in a container or directly on the machine.": "Choisissez comment l’application tourne : dans un conteneur ou directement sur la machine.",
 "Choose how you reach the panel": "Choisissez comment accéder au panneau",
 "Choose on GitHub": "Choisir sur GitHub",

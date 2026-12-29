@@ -77,7 +77,7 @@ type ticket struct {
 	user, session string
 	app           *core.App // nil is a machine
 	service       string    // of that app
-	server        string    // which one, "" is this one
+	server        string    // only for machines; "" is this one
 	until         time.Time
 }
 
@@ -166,8 +166,12 @@ func (s *Service) ticket(c *gin.Context) {
 	if !httpx.Bind(c, &in) {
 		return
 	}
+	if in.AppID != "" && in.Server != "" {
+		httpx.Fail(c, core.Bad("server", "one_of_two", core.T("Choose either an app or a server.", "Bir uygulama veya sunucu seçin.")))
+		return
+	}
 	ctx, p := c.Request.Context(), httpx.User(c)
-	t := ticket{server: in.Server, service: in.Service, user: p.UserID, session: p.SessionID, until: time.Now().Add(ticketLife)}
+	t := ticket{user: p.UserID, session: p.SessionID, until: time.Now().Add(ticketLife)}
 	err := func() error {
 		if in.AppID == "" {
 			if !p.Can(core.CapAll) {
@@ -177,6 +181,7 @@ func (s *Service) ticket(c *gin.Context) {
 				if s.o.Servers == nil || s.o.Servers.Name(in.Server) == "" {
 					return core.ErrNotFound
 				}
+				t.server = in.Server
 				return nil
 			}
 			on, err := s.allowed(ctx)
@@ -204,7 +209,7 @@ func (s *Service) ticket(c *gin.Context) {
 		}
 		defer done()
 		_, err = s.instance(ctx, a)
-		t.app = &a
+		t.app, t.service = &a, in.Service
 		return err
 	}()
 	if err != nil {
@@ -328,7 +333,33 @@ func (s *Service) serve(c *gin.Context) {
 		return
 	}
 	defer s.leave(t.user)
-	if t.app != nil {
+	if !httpx.Still(c) {
+		finish(-1, errRights)
+		return
+	}
+	if t.app == nil {
+		if !p.Can(core.CapAll) {
+			finish(-1, core.ErrForbidden)
+			return
+		}
+	} else {
+		a, err := s.o.Store.App(ctx, t.app.ID)
+		if err == nil {
+			err = mayOpen(p, a)
+		}
+		if err != nil {
+			finish(-1, err)
+			return
+		}
+		if _, ok := s.o.Drivers.Get(a.Place()).(core.Execer); !ok {
+			finish(-1, errNoContainer)
+			return
+		}
+		if t.service != "" && a.Driver != core.DriverCompose {
+			finish(-1, core.ErrNotFound)
+			return
+		}
+		t.app = &a
 		httpx.StillOn(c, s.o.Store.App, t.app.ID, func(a core.App) bool { return mayOpen(p, a) == nil })
 	}
 
@@ -391,10 +422,11 @@ func (s *Service) serve(c *gin.Context) {
 	}
 	log := func(what string, more map[string]any) {
 		kind := "app"
-		if t.server != "" {
-			kind = "server"
-		} else if t.app == nil {
+		if t.app == nil {
 			kind = "settings"
+			if t.server != "" {
+				kind = "server"
+			}
 		}
 		detail := map[string]any{"name": name}
 		for k, v := range more {
@@ -428,10 +460,10 @@ var (
 func isKnown(err error) bool { var e *core.Error; return errors.As(err, &e) }
 
 func (s *Service) shell(ctx context.Context, t ticket, spec core.ExecSpec) (int, error) {
-	if t.server != "" {
-		return s.o.Servers.Shell(ctx, t.server, spec)
-	}
 	if t.app == nil {
+		if t.server != "" {
+			return s.o.Servers.Shell(ctx, t.server, spec)
+		}
 		if on, err := s.allowed(ctx); err != nil {
 			return -1, err
 		} else if !on {
