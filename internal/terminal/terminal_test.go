@@ -231,6 +231,9 @@ func TestWhoMayOpenWhat(t *testing.T) {
 	want("a", 403, "")
 	w.who.Grants[0].Level = core.LevelManage
 	want("a", 200, "")
+	if code, out := w.post("POST", "/terminal/tickets", `{"appId":"a","server":"far"}`); code != http.StatusBadRequest || out["ticket"] != nil {
+		t.Errorf("conflicting terminal targets: %d %v", code, out)
+	}
 	if code, _ := w.post("PUT", "/terminal", `{"machine":true}`); code != 403 {
 		t.Error("somebody without the right switched on the terminal of the machine")
 	}
@@ -244,6 +247,35 @@ func TestWhoMayOpenWhat(t *testing.T) {
 	if c, _, err := websocket.Dial(t.Context(), w.srv.URL+"/terminal/ws", &websocket.DialOptions{HTTPHeader: h}); err == nil {
 		_ = c.CloseNow()
 		t.Error("a page of another site may connect")
+	}
+}
+
+func TestMachineTicketRequiresCurrentAuthority(t *testing.T) {
+	for name, body := range map[string]string{"local": `{}`, "remote": `{"server":"far"}`} {
+		t.Run(name, func(t *testing.T) {
+			w := setup(t)
+			w.s.o.Servers = chatty{text: "remote"}
+			w.s.machine = func(context.Context, core.ExecSpec) (int, error) { return 3, nil }
+			if code, out := w.post("PUT", "/terminal", `{"machine":true}`); code != http.StatusOK {
+				t.Fatal(code, out)
+			}
+			issue := func() string {
+				t.Helper()
+				code, out := w.post("POST", "/terminal/tickets", body)
+				if code != http.StatusOK {
+					t.Fatal(code, out)
+				}
+				return out["ticket"].(string)
+			}
+			if _, b := w.until(w.open(issue()), ""); b == nil || b.Code != 3 || b.End != "" {
+				t.Fatalf("machine terminal for an administrator: %+v", b)
+			}
+			tk := issue()
+			w.who = &core.Principal{UserID: "u", SessionID: "s", Locale: "en"}
+			if _, b := w.until(w.open(tk), ""); b == nil || b.Code != -1 || b.End != core.ErrForbidden.Message.In("en") {
+				t.Errorf("machine terminal after losing authority: %+v", b)
+			}
+		})
 	}
 }
 
