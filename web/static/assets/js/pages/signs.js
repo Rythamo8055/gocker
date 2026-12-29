@@ -27,7 +27,7 @@ export async function signsCard({ signal, refresh }) {
   const show = (made) => {
     const url = made.url || location.origin + made.path;
     return dialog(t('The address of this job', 'Bu işin adresi'), () => h('div', { class: 'stack' },
-      note('warn', t('It is shown only now. Keep it like a password.', 'Yalnızca şimdi gösterilir. Bir parola gibi saklayın.')),
+      note('warn', t('This is shown only once. Keep it as you would a password.', 'Yalnızca bir kez gösterilir. Bir parola gibi saklayın.')),
       command(url, t('Address', 'Adres')),
       command(`your-command && curl -fsS -m 10 "${url}"`, t('The job calls it only when all went well:', 'İş, yalnızca her şey yolunda gittiyse onu çağırır:')),
       command(`curl -fsS -m 10 "${url}/fail"`, t('To say at once that something went wrong:', 'Bir şeyin ters gittiğini hemen bildirmek için:')),

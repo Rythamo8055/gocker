@@ -2060,7 +2060,7 @@
 "It is online.": "公開されました。",
 "It is ready. Somebody who manages the app decides in the panel whether it goes live.": "準備ができました。公開するかどうかは、アプリを管理する人がパネルで決めます。",
 "It is sent to your own panel only. Left out: node_modules, .git, the .env file and everything your .gitignore names.": "送信先はご自身のパネルだけです。除外されるもの：node_modules、.git、.envファイル、.gitignoreに書かれているものすべて。",
-"It is shown only now. Keep it like a password.": "表示されるのは今だけです。パスワードと同じように保管してください。",
+"This is shown only once. Keep it as you would a password.": "表示されるのは今回だけです。パスワードと同じように保管してください。",
 "It is shown only once.": "表示されるのは一度だけです。",
 "It is stopped in the old panel right now.": "今は古いパネルで止まっています。",
 "It is stopped right now.": "今は停止しています。",
