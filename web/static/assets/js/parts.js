@@ -3,6 +3,7 @@ import { get } from './api.js';
 import { t, tx, ago, duration, around, bytes } from './i18n.js';
 import { h, fill, btn, status, dialog, toast, note, form, field, check, card, chart } from './ui.js';
 import { icon } from './icons.js';
+import { coded } from './code.js';
 
 export const appState = (a) => a.unchecked && a.state === 'running' ? status('warn', t('Cannot be checked', 'Kontrol edilemiyor')) : status(...({
   running: ['ok', t('Running', 'Çalışıyor')], stopped: ['', t('Stopped', 'Durduruldu')], sleeping: ['', t('Sleeping', 'Uyuyor')], deploying: ['busy', t('Publishing', 'Yayınlanıyor')],
@@ -62,8 +63,8 @@ export function envEditor(items = [], stored = false, building = false, shared =
   };
   items.forEach((v) => row(v, stored));
   const paste = () => dialog(t('Paste a .env file', '.env dosyası yapıştırın'), (close) => {
-    const area = h('textarea', { class: 'input mono', rows: 10, placeholder: 'API_KEY=…\nDEBUG=false', 'aria-label': '.env' });
-    return [h('p', { class: 'muted' }, t('One NAME=value per line. They are kept secret, except names such as VITE_… or NEXT_PUBLIC_…, which end up in public pages anyway.', 'Her satıra bir AD=değer. Gizli tutulurlar; yalnızca VITE_… ya da NEXT_PUBLIC_… gibi adlar gizlenmez, çünkü onlar zaten herkese açık sayfalara yazılır.')), area, h('div', { class: 'dlg-foot' }, btn(t('Add them', 'Ekle'), () => close(area.value), { kind: 'primary' }))];
+    const area = h('textarea', { class: 'input mono', rows: 10, placeholder: 'API_KEY=…\nDEBUG=false', 'aria-label': '.env', spellcheck: 'false', autocapitalize: 'off' });
+    return [h('p', { class: 'muted' }, t('One NAME=value per line. They are kept secret, except names such as VITE_… or NEXT_PUBLIC_…, which end up in public pages anyway.', 'Her satıra bir AD=değer. Gizli tutulurlar; yalnızca VITE_… ya da NEXT_PUBLIC_… gibi adlar gizlenmez, çünkü onlar zaten herkese açık sayfalara yazılır.')), coded(h('div', { class: 'field' }, area), 'env'), h('div', { class: 'dlg-foot' }, btn(t('Add them', 'Ekle'), () => close(area.value), { kind: 'primary' }))];
   }).then((text) => { for (const v of envFrom(text || '')) { [...rows.children].find((r) => r.read().key === v.key)?.remove(); row(v); } });
   const choose = () => dialog(t('Use a shared variable', 'Ortak değişken kullan'), (close) => form({ footClass: 'dlg-foot', label: t('Add', 'Ekle'), cancel: () => close(), onsubmit: (v) => close(v.shared) },
     field('shared', t('Shared variable', 'Ortak değişken'), { options: shared.map((v) => [v.key, v.key]), help: t('The app gets it under the same name; you can change the name afterwards.', 'Uygulama onu aynı adla alır; adı sonra değiştirebilirsiniz.') }))).then((key) => { const v = shared.find((x) => x.key === key); if (v) row({ key, secret: v.secret, shared: key }); });

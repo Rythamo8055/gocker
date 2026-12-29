@@ -5,6 +5,7 @@ import { h, fill, btn, card, head, note, form, field, check, choices, confirm, d
 import { icon } from '../icons.js';
 import { can, go } from '../main.js';
 import { appState, deployState, deployTitle, deployMeta, isBusy, envEditor, publishError, noPort, publicOnly, readOnly, certTerms, portProblems, traffic, serviceFields, trustBox, partState, foldersFrom, folderVariable } from '../parts.js';
+import { coded } from '../code.js';
 import { watchApps } from './home.js';
 import { codeScan } from './codescan.js';
 import { visits } from './visits.js';
@@ -449,7 +450,7 @@ export default async function app({ params, signal, refresh }) {
   async function fileCard(msg) {
     if (a.source !== 'compose') return null;
     const { text } = await get(`/apps/${id}/compose`, { signal }).catch((e) => ({ text: null, e }));
-    const area = field('text', 'compose.yaml', { rows: 18, mono: true, value: text || '', disabled: locked || text === null });
+    const area = coded(field('text', 'compose.yaml', { rows: 18, mono: true, value: text || '', disabled: locked || text === null }), 'yaml');
     return card(t('Compose file', 'Compose dosyası'), h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, kin ? t('Gocker uses this copy. The file in the folder {0} is not changed.', 'Gocker bu kopyayı kullanır. {0} klasöründeki dosya değişmez.', a.compose.folder) : t('What runs, and which folders are kept. Stored encrypted.', 'Neyin çalışacağı ve hangi klasörlerin saklanacağı burada yazar. Şifreli saklanır.')),
       locked || text === null ? h('div', { class: 'stack' }, area, locked && lockedNote()) : form({ names: { composeText: 'text' }, onsubmit: async (v) => { const r = await put(`/apps/${id}/compose`, { text: v.text }); toast(t('Saved', 'Kaydedildi')); if (r.needsDeploy) needsPublish(msg); } }, area));
   }

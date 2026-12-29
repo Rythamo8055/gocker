@@ -138,6 +138,11 @@ a.card:hover, button.card:hover { border-color: var(--line-strong); box-shadow: 
 select.input, select.lang-pick { appearance: none; background-image: var(--arrow); background-repeat: no-repeat; background-position: right .8rem center; background-size: 16px; padding-inline-end: 2.4rem; text-overflow: ellipsis; cursor: pointer; } select.lang-pick { background-position-x: right .5rem; padding-inline-end: 1.8rem; }
 @media (forced-colors: active) { select.input, select.lang-pick { appearance: auto; background-image: none; } }
 textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; } .input.mono { font-size: .9rem; }
+.code { position: relative; display: grid; } .code > * { grid-area: 1 / 1; margin: 0; min-width: 0; font-size: .9rem; line-height: 1.5; tab-size: 8; white-space: pre; letter-spacing: 0; }
+.code > pre.input { position: absolute; inset: 0; overflow: hidden; border-color: transparent; padding-bottom: 2rem; pointer-events: none; } .code > textarea.input { position: relative; background: transparent; color: transparent; caret-color: var(--ink); overflow: auto; } .code > textarea::selection { background: color-mix(in srgb, var(--sea) 35%, transparent); color: transparent; }
+.code.plain > pre, .code.plain > textarea.input { color: var(--ink); } .code:has(textarea:disabled) > pre { background: var(--sunken); } .code .line { display: block; min-width: max-content; padding-inline-end: 2rem; } .code .wrong { background: var(--bad-bg); box-shadow: inset 2px 0 var(--bad); }
+.c-key { color: var(--info); } .c-str { color: var(--ok); } .c-num, .c-var, .c-str .c-var { color: var(--warn); } .c-rem { color: var(--ink-3); font-style: italic; }
+@media (forced-colors: active) { .code > pre { display: none; } .code > textarea.input { color: FieldText; } }
 .with-btn { display: flex; gap: .5rem; } .with-btn .input { flex: 1; min-width: 0; }
 .check { display: flex; gap: .7rem; align-items: flex-start; cursor: pointer; } .check input { width: 20px; height: 20px; margin: .1rem 0 0; accent-color: var(--navy); flex: none; } .check .help { display: block; color: var(--ink-2); font-size: .87rem; }
 .pick { width: 20px; height: 20px; margin: 0; accent-color: var(--navy); flex: none; } .pickall { display: flex; gap: .9rem; align-items: center; padding-inline: calc(1.25rem + 1px); cursor: pointer; }
@@ -175,7 +180,7 @@ textarea.input { min-height: 110px; resize: vertical; line-height: 1.5; } .input
 .drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; min-height: 13rem; padding: 1.6rem 1.25rem; border: 2px dashed var(--line-strong); border-radius: var(--r); text-align: center; } .drop > svg { width: 34px; height: 34px; color: var(--sea); } .drop > .row { justify-content: center; } .drop > p { max-width: 52ch; } .drop.over { border-color: var(--navy); background: var(--tint); } .drop > .meter { width: min(100%, 20rem); }
 .meter { height: 7px; border-radius: 9px; background: var(--sunken); overflow: hidden; } .meter > i { display: block; height: 100%; border-radius: inherit; background: var(--sea); transition: width .3s; } .meter.ok > i { background: var(--ok); } .meter.warn > i { background: var(--warn); } .meter.bad > i { background: var(--bad); }
 .code-inputs input { font: 600 1.5rem/1 var(--mono); letter-spacing: .35em; text-align: center; }
-details > summary { cursor: pointer; font-weight: 580; color: var(--ink-2); padding: .25rem 0; } details[open] > summary { margin-bottom: .8rem; }
+details > summary { cursor: pointer; font-weight: 580; color: var(--ink-2); padding: .25rem 0; } details[open] > summary { margin-bottom: .8rem; } :where(details > :not(summary) + *) { margin-top: .8rem; }
 
 .env-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; align-items: center; gap: .6rem; }
 @media (max-width: 560px) { .env-row { grid-template-columns: minmax(0, 1fr) auto; padding-bottom: .8rem; border-bottom: 1px solid var(--line); } .env-row > :nth-child(-n+2) { grid-column: 1 / -1; } }

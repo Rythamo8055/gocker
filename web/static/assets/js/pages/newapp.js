@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { state, can, go } from '../main.js';
 import { engineBox } from '../engine.js';
 import { envEditor, envFrom, noPort, publicOnly, serviceFields, trustBox, foldersFrom } from '../parts.js';
+import { coded } from '../code.js';
 import { sender, codeNotes } from '../send.js';
 import { newAddress } from './address.js';
 import { allProjects, environmentField, limitFields } from './projects.js';
@@ -114,9 +115,9 @@ export default async function newapp({ query, signal, refresh }) {
   // A project of several containers: from a pasted file, or one that runs already.
   function compose(kept = {}) {
     const found = h('div');
-    fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card' }, h('h2', null, t('A compose file', 'Bir compose dosyası')), form({ class: 'narrow', label: t('Next', 'İleri'), onsubmit: async (v) => describe(v.composeText, await post('/compose/read', { text: v.composeText }), v) },
+    fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card' }, h('h2', null, t('A compose file', 'Bir compose dosyası')), form({ label: t('Next', 'İleri'), onsubmit: async (v) => describe(v.composeText, await post('/compose/read', { text: v.composeText }), v) },
       h('p', { class: 'muted' }, t('Paste the content of your compose.yaml or docker-compose.yml. If it lies in a repository, choose “My own code” instead; then new code goes online by itself.', 'compose.yaml ya da docker-compose.yml dosyanızın içeriğini yapıştırın. Dosya bir depodaysa bunun yerine “Kendi kodum”u seçin; o zaman yeni kod kendiliğinden yayına çıkar.')),
-      field('composeText', 'compose.yaml', { rows: 14, mono: true, value: kept.composeText, placeholder: 'services:\n  web:\n    image: nginx:1.29\n    ports: ["80:80"]' }), machine(kept.serverId))), found);
+      coded(field('composeText', 'compose.yaml', { rows: 14, mono: true, value: kept.composeText, placeholder: 'services:\n  web:\n    image: nginx:1.29\n    ports: ["80:80"]' }), 'yaml'), machine(kept.serverId))), found);
     const place = body.querySelector('[name=serverId]');
     if (!from.process) return;
     const look = async () => {
