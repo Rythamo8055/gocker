@@ -140,6 +140,20 @@ func (s *Service) patchGuard(c *gin.Context) {
 			return
 		}
 	}
+	var from, blocked []netip.Prefix
+	var err error
+	if b.From != nil {
+		if from, err = networks("from", *b.From); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
+	if b.Blocked != nil {
+		if blocked, err = networks("blocked", *b.Blocked); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
 	ctx := c.Request.Context()
 	s.saving.Lock()
 	defer s.saving.Unlock()
@@ -170,16 +184,10 @@ func (s *Service) patchGuard(c *gin.Context) {
 	}
 	set(&g.Both, b.Both)
 	if b.From != nil {
-		if g.From, err = networks("from", *b.From); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
+		g.From = from
 	}
 	if b.Blocked != nil {
-		if g.Blocked, err = networks("blocked", *b.Blocked); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
+		g.Blocked = blocked
 	}
 	if b.Open != nil {
 		if g.Open, err = openPages(*b.Open); err != nil {
@@ -280,6 +288,7 @@ func newLock(password string) (*core.Lock, error) {
 // networks reads addresses as people write them: alone, or a whole network.
 func networks(field string, in []string) ([]netip.Prefix, error) {
 	var out []netip.Prefix
+	seen := make(map[netip.Prefix]struct{})
 	for _, text := range in {
 		if text = strings.TrimSpace(text); text == "" {
 			continue
@@ -297,12 +306,15 @@ func networks(field string, in []string) ([]netip.Prefix, error) {
 		if p.Bits() == 0 {
 			return nil, core.Bad(field, "everybody", core.Tf("“%s” means every address there is.", "“%s” bütün adresler demektir.", cut(text, 60)))
 		}
-		if p = p.Masked(); !slices.Contains(out, p) {
-			out = append(out, p)
+		p = p.Masked()
+		if _, ok := seen[p]; ok {
+			continue
 		}
-	}
-	if len(out) > maxNetworks {
-		return nil, core.Bad(field, "too_many", core.Tf("At most %d addresses.", "En fazla %d adres.", maxNetworks))
+		if len(out) == maxNetworks {
+			return nil, core.Bad(field, "too_many", core.Tf("At most %d addresses.", "En fazla %d adres.", maxNetworks))
+		}
+		seen[p] = struct{}{}
+		out = append(out, p)
 	}
 	return out, nil
 }

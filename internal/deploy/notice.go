@@ -1,6 +1,7 @@
 package deploy
 
 import (
+	"net/netip"
 	"strings"
 	"unicode/utf8"
 
@@ -59,6 +60,14 @@ func (s *Service) patchNotice(c *gin.Context) {
 	if !httpx.Bind(c, &b) {
 		return
 	}
+	var from []netip.Prefix
+	if b.From != nil {
+		var err error
+		if from, err = networks("from", *b.From); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
 	ctx := c.Request.Context()
 	s.saving.Lock()
 	defer s.saving.Unlock()
@@ -89,10 +98,7 @@ func (s *Service) patchNotice(c *gin.Context) {
 		}
 	}
 	if b.From != nil {
-		if n.From, err = networks("from", *b.From); err != nil {
-			httpx.Fail(c, err)
-			return
-		}
+		n.From = from
 	}
 	if err := s.st.SetNotice(ctx, app.ID, n); err != nil {
 		httpx.Fail(c, err)

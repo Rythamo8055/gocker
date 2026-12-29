@@ -3,6 +3,8 @@ package deploy
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,26 @@ import (
 
 	"github.com/boracomet/gocker/internal/core"
 )
+
+func TestNetworksLimit(t *testing.T) {
+	in := []string{"192.0.2.1/24", "192.0.2.2/24"}
+	for i := 1; i < maxNetworks; i++ {
+		in = append(in, fmt.Sprintf("198.51.100.%d", i))
+	}
+	got, err := networks("from", in)
+	if err != nil || len(got) != maxNetworks {
+		t.Fatalf("expected %d distinct networks, got %d (%v)", maxNetworks, len(got), err)
+	}
+	if first := got[0].String(); first != "192.0.2.0/24" {
+		t.Errorf("first network = %s, want 192.0.2.0/24", first)
+	}
+	// Once the unique limit is exceeded, later entries are no longer parsed.
+	got, err = networks("from", append(in, "203.0.113.1", "invalid"))
+	var bad *core.Error
+	if got != nil || !errors.As(err, &bad) || bad.Code != "too_many" {
+		t.Fatalf("expected too_many and no networks, got %v (%v)", got, err)
+	}
+}
 
 func (w *web) guardOf(appID string) *core.Guard {
 	w.t.Helper()
