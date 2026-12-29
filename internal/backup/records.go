@@ -139,8 +139,8 @@ func (s *Service) settle(ctx context.Context, r *record) error {
 	if err != nil {
 		return err
 	}
-	return s.durably(ctx, `UPDATE backups SET size=?, sha256=?, status=?, error=?, finished_at=? WHERE id=? AND status='running'`,
-		r.Size, r.SHA256, r.Status, text, s.now().UnixMilli(), r.ID)
+	return s.durably(ctx, `UPDATE backups SET app_id=?, size=?, sha256=?, status=?, error=?, finished_at=? WHERE id=? AND status='running'`,
+		r.AppID, r.Size, r.SHA256, r.Status, text, s.now().UnixMilli(), r.ID)
 }
 
 // setNote replaces the sentence next to a finished backup.

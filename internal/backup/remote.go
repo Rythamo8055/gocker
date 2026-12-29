@@ -596,10 +596,22 @@ func (s *Service) fetch(ctx context.Context, c sent, r *record) error {
 	}
 	// The same reading as after a crash: from its first to its last byte.
 	m, err := s.read(context.WithoutCancel(ctx), r)
-	if err == nil && m.App != nil && r.AppID == "" {
-		r.AppID = m.App.ID
+	if err == nil {
+		bindFetchedApp(r, m)
 	}
 	return err
+}
+
+// bindFetchedApp keeps a copy with conflicting ownership available only to full-access users.
+func bindFetchedApp(r *record, m *manifest) {
+	if r.Kind != kindApp {
+		return
+	}
+	if r.AppID != "" && r.AppID != m.App.ID {
+		r.AppID, r.Note = "", errOthersCopy.Message
+		return
+	}
+	r.AppID = m.App.ID
 }
 
 // openNow reads the copy that was just sent once a month, when somebody wants that.

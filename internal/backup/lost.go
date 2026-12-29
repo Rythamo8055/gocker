@@ -35,8 +35,8 @@ var (
 		"There is no copy of a panel in this place. Check the bucket and the folder.",
 		"Burada bir panel kopyası yok. Alanı (bucket) ve klasörü kontrol edin."))
 	errOthersCopy = core.Conflict("others_copy", core.T(
-		"The copy with this app's name belongs to an app of another panel. Bring its data back by hand, on the page of the backups.",
-		"Bu uygulamanın adını taşıyan kopya başka bir panelin uygulamasına ait. Verisini yedekler sayfasından elle geri getirin."))
+		"The app in this copy does not match the app listed for it in storage.",
+		"Bu kopyadaki uygulama, depolamada bu kopya için listelenen uygulamayla eşleşmiyor."))
 )
 
 func (s *Service) lostRoutes(open *gin.RouterGroup) {
@@ -323,9 +323,7 @@ func (s *Service) bringBack(ctx context.Context, v sent, r *record) error {
 	bg := context.WithoutCancel(ctx)
 	if err == nil {
 		r.Status = statusDone
-		if err = s.settle(bg, r); err == nil {
-			_, err = s.st.DB.ExecContext(bg, `UPDATE backups SET app_id=? WHERE id=?`, r.AppID, r.ID)
-		}
+		err = s.settle(bg, r)
 	}
 	if err != nil {
 		slog.Warn("backup: copy not brought back", "backup", v.ID, "err", err)
@@ -339,6 +337,9 @@ func (s *Service) bringBack(ctx context.Context, v sent, r *record) error {
 func (s *Service) bringLost(ctx context.Context, a *arrival, id string, app core.App) error {
 	switch old, err := s.record(ctx, id); {
 	case err == nil && old.Status == statusDone:
+		if old.AppID != app.ID {
+			return errOthersCopy
+		}
 		return nil
 	case err == nil:
 		if err := s.forget(ctx, id); err != nil {
@@ -361,7 +362,7 @@ func (s *Service) bringLost(ctx context.Context, a *arrival, id string, app core
 		return err
 	}
 	defer s.hold(id)()
-	r := &record{ID: v.ID, Kind: v.Kind, File: v.File, Status: statusRunning, From: textFetched, CreatedAt: v.CreatedAt} // the file says whose it is
+	r := &record{ID: v.ID, Kind: v.Kind, AppID: app.ID, File: v.File, Status: statusRunning, From: textFetched, CreatedAt: v.CreatedAt}
 	if err := s.insert(ctx, *r); err != nil {
 		return err
 	}
@@ -371,7 +372,7 @@ func (s *Service) bringLost(ctx context.Context, a *arrival, id string, app core
 	if r.AppID != app.ID {
 		logIf("file not removed", s.removeFile(*r), "backup", r.ID)
 		logIf("entry not removed", s.forget(ctx, r.ID), "backup", r.ID)
-		return errOtherApp
+		return errOthersCopy
 	}
 	return nil
 }

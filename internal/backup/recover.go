@@ -73,13 +73,16 @@ func (s *Service) interrupted(ctx context.Context, r record) {
 // adoptRunning keeps a backup that was complete although nobody wrote that down any more. A file gets its final name
 // only once all of it is on the disk.
 func (s *Service) adoptRunning(ctx context.Context, r record) {
-	_, err := s.read(ctx, &r)
+	m, err := s.read(ctx, &r)
 	switch {
 	case ctx.Err() != nil:
 	case err != nil:
 		slog.Warn("backup: interrupted backup is not usable", "backup", r.ID, "err", err)
 		s.interrupted(ctx, r)
 	default:
+		if r.From.EN == textFetched.EN {
+			bindFetchedApp(&r, m)
+		}
 		r.Status = statusDone
 		if err := s.settle(ctx, &r); err != nil {
 			logIf("finished backup not marked", err, "backup", r.ID)
@@ -91,9 +94,7 @@ func (s *Service) adoptRunning(ctx context.Context, r record) {
 
 // read checks the file of a backup from its start to its end and fills in the size and the checksum.
 func (s *Service) read(ctx context.Context, r *record) (*manifest, error) {
-	done := *r
-	done.Status = statusDone
-	f, err := s.openBackup(done)
+	f, err := s.openBackupFile(*r)
 	if err != nil {
 		return nil, err
 	}
