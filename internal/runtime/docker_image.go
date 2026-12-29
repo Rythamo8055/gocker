@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/lazyre"
@@ -182,10 +183,23 @@ func (d *Docker) pullImage(ctx context.Context, e *engine, ref string, log io.Wr
 		log = io.Discard
 	}
 	name, tag := splitImage(ref)
-	res, err := e.post(ctx, "/images/create", url.Values{"fromImage": {name}, "tag": {tag}}, d.withLogin(ctx, name))
-	if err == nil {
-		err = progress(res.Body, log)
-		res.Body.Close()
+	var err error
+	for try := 0; ; try++ {
+		var res *http.Response
+		res, err = e.post(ctx, "/images/create", url.Values{"fromImage": {name}, "tag": {tag}}, d.withLogin(ctx, name))
+		if err == nil {
+			err = progress(res.Body, log)
+			res.Body.Close()
+		}
+		if try == len(pullAgain) || !hiccup(err) {
+			break
+		}
+		fmt.Fprintln(log, "The registry did not answer properly. Trying again in a moment.")
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pullAgain[try]):
+		}
 	}
 	if err == nil {
 		return nil
@@ -210,6 +224,21 @@ func (d *Docker) pullImage(ctx context.Context, e *engine, ref string, log io.Wr
 		return errImageMissing.With(err)
 	}
 	return errPullFailed.With(err)
+}
+
+// pullAgain is how long to wait before each new try after a hiccup.
+var pullAgain = []time.Duration{3 * time.Second, 10 * time.Second}
+
+// hiccup reports whether the registry itself stumbled, which is often over in a few seconds. What it says about the
+// image, the sign-in or the limit stays the same the next time.
+func hiccup(err error) bool {
+	var a *apiError
+	if !errors.As(err, &a) || tooMany(a.Message) {
+		return false
+	}
+	m := strings.ToLower(a.Message)
+	return slices.ContainsFunc([]string{"500 internal server error", "502 bad gateway", "503 service unavailable", "504 gateway time", "connection reset by peer", "tls handshake timeout"},
+		func(s string) bool { return strings.Contains(m, s) })
 }
 
 // tooMany reports whether a registry said that somebody downloads too much. Engines hand its answer on in several ways.

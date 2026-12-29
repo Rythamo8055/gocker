@@ -261,6 +261,45 @@ func TestDockerPull(t *testing.T) {
 	}
 }
 
+// A registry that stumbles is asked again, one that gives a clear answer is not.
+func TestPullAgain(t *testing.T) {
+	defer func(old []time.Duration) { pullAgain = old }(pullAgain)
+	pullAgain = []time.Duration{time.Millisecond, time.Millisecond}
+	const bad = "unknown: failed to copy: httpReadSeeker: failed open: unexpected status from GET request to https://registry-1.docker.io/v2/library/nginx/manifests/sha256:fc: 502 Bad Gateway"
+	for name, c := range map[string]struct {
+		fails []string
+		asked int
+		code  string
+	}{
+		"works the second time": {[]string{bad}, 2, ""},
+		"works the third time":  {[]string{bad, "read tcp: connection reset by peer"}, 3, ""},
+		"does not recover":      {[]string{bad, bad, bad}, 3, "pull_failed"},
+		"no such image":         {[]string{"manifest unknown"}, 1, "image_not_found"},
+		"the limit":             {[]string{"429 Too Many Requests, 503 Service Unavailable"}, 1, "registry_limit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeEngine(t)
+			d := f.driver(t.TempDir())
+			f.pullStream, f.pullFails = "{}", c.fails
+			_, err := d.Pull(bg, "nginx:1.29", nil)
+			if c.code != "" {
+				wantCode(t, err, c.code)
+			} else if err != nil {
+				t.Error(err)
+			}
+			asked := 0
+			for _, call := range f.calls {
+				if call == "POST /images/create" {
+					asked++
+				}
+			}
+			if asked != c.asked {
+				t.Errorf("asked %d times, want %d", asked, c.asked)
+			}
+		})
+	}
+}
+
 // The docker command only ends with a number; why is in the last lines it prints.
 func TestLimitWatch(t *testing.T) {
 	const npm = "#9 12.1 npm error 429 Too Many Requests - GET https://registry.npmjs.org/react\n"

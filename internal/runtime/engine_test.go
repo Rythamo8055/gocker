@@ -48,6 +48,7 @@ type fakeEngine struct {
 	configs         map[string]string // files put there one by one: "0644 /path" and their content
 	putError        string
 	pullStream      string
+	pullFails       []string // what the registry says before it works again
 	buildReply      string
 	built           []byte
 	startError      string
@@ -299,6 +300,11 @@ func (f *fakeEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(200, map[string]string{"Status": "Login Succeeded"})
 	case path == "/images/create":
+		if len(f.pullFails) > 0 {
+			reply(500, map[string]string{"message": f.pullFails[0]})
+			f.pullFails = f.pullFails[1:]
+			return
+		}
 		if strings.HasPrefix(f.pullStream, "{") {
 			io.WriteString(w, f.pullStream)
 			if !strings.Contains(f.pullStream, "errorDetail") {
