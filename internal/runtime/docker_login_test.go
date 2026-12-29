@@ -18,6 +18,8 @@ func TestRegistryOf(t *testing.T) {
 	for name, want := range map[string]string{
 		"nginx": "docker.io", "me/app": "docker.io", "docker.io/me/app": "docker.io", "index.docker.io/me/app": "docker.io",
 		"GHCR.io/me/app": "ghcr.io", "localhost/app": "localhost", "10.0.0.5:5000/app": "10.0.0.5:5000", "registry.example.com/a/b": "registry.example.com",
+		"Registry-1.Docker.io/me/app": "docker.io", "docker.io:5000/me/app": "docker.io:5000",
+		"example-docker.io/me/app": "example-docker.io", "REGISTRY/me/app": "registry",
 	} {
 		if got := registryOf(name); got != want {
 			t.Errorf("%s: %s, want %s", name, got, want)
@@ -29,14 +31,25 @@ func TestSignInsGoOnlyWhereTheyBelong(t *testing.T) {
 	f := newFakeEngine(t)
 	d := f.driver("")
 	d.opts.Logins = func(context.Context) []Login {
-		return []Login{{"docker.io", "hubber", "hubpass"}, {"ghcr.io", "me", "ghpass"}}
+		return []Login{{"docker.io", "hubber", "hubpass"}, {"ghcr.io", "me", "ghpass"}, {"private-docker.io", "me", "privatepass"}}
 	}
 	f.pullStream = `{"status":"Pull complete"}`
-	for name, want := range map[string]string{"ghcr.io/me/app:1": "ghpass", "me/app:1": "hubpass", "quay.io/me/app:1": ""} {
+	for name, want := range map[string]string{
+		"ghcr.io/me/app:1": "ghpass", "me/app:1": "hubpass", "quay.io/me/app:1": "",
+		"index.docker.io/me/app:1": "hubpass", "registry-1.docker.io/me/app:1": "hubpass",
+		"example-docker.io/me/app:1": "", "private-docker.io/me/app:1": "privatepass", "REGISTRY/me/app:1": "",
+	} {
 		if _, err := d.Pull(bg, name, io.Discard); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		raw, _ := base64.URLEncoding.DecodeString(f.headers["POST /images/create"].Get("X-Registry-Auth"))
+		header := f.headers["POST /images/create"].Get("X-Registry-Auth")
+		if want == "" {
+			if header != "" {
+				t.Errorf("%s: sent registry authentication for an unsaved registry", name)
+			}
+			continue
+		}
+		raw, _ := base64.URLEncoding.DecodeString(header)
 		var got map[string]string
 		_ = json.Unmarshal(raw, &got)
 		if got["password"] != want {

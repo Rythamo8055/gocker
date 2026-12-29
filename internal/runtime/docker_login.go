@@ -33,10 +33,16 @@ func (l Login) auth() map[string]string {
 // registryOf is the host an image comes from: its first part, when that looks like one.
 func registryOf(name string) string {
 	first, _, more := strings.Cut(name, "/")
-	if !more || !strings.ContainsAny(first, ".:") && first != "localhost" || strings.HasSuffix(first, "docker.io") {
+	host := strings.ToLower(first)
+	// Docker also treats an uppercase first component as a registry, even without a dot or port.
+	if !more || (host == first && host != "localhost" && !strings.ContainsAny(host, ".:")) {
 		return "docker.io"
 	}
-	return strings.ToLower(first)
+	switch host {
+	case "index.docker.io", "registry-1.docker.io":
+		return "docker.io"
+	}
+	return host
 }
 
 func (d *Docker) logins(ctx context.Context) []Login {
