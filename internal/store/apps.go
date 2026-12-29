@@ -546,7 +546,35 @@ func (s *Store) SetStraight(ctx context.Context, appID, id string, on bool) erro
 
 // AddDomain inserts a domain. A host that is already used gives an error IsUnique recognises.
 func (s *Store) AddDomain(ctx context.Context, d core.Domain) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via, d.Straight)
+	return insertDomain(ctx, s.DB.ExecContext, d)
+}
+
+// ReserveDomain checks the covering wildcard's app and inserts d in the same write transaction.
+func (s *Store) ReserveDomain(ctx context.Context, d core.Domain, check func(core.App) error) error {
+	star := core.StarOf(d.Host)
+	if star == "" {
+		return s.AddDomain(ctx, d)
+	}
+	var opts *sql.TxOptions
+	if s.pg {
+		// Take a fresh snapshot after waiting for the write lock.
+		opts = &sql.TxOptions{Isolation: sql.LevelReadCommitted}
+	}
+	return s.tx(ctx, opts, func(tx *sql.Tx) error {
+		app, err := scanApp(tx.QueryRowContext(ctx, `SELECT `+appCols+` FROM apps WHERE id=(SELECT app_id FROM domains WHERE host=?)`, star))
+		if err == nil {
+			if err := check(app); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		return insertDomain(ctx, tx.ExecContext, d)
+	})
+}
+
+func insertDomain(ctx context.Context, exec func(context.Context, string, ...any) (sql.Result, error), d core.Domain) error {
+	_, err := exec(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via, d.Straight)
 	return err
 }
 
