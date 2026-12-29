@@ -128,6 +128,9 @@ func (s *Service) setStraight(c *gin.Context) {
 	}
 	s.o.Audit.Record(ctx, p, "domain.straight", "app", app.ID, map[string]any{"name": app.Name, "host": d.Host, "on": b.On})
 	s.applyRoutes(ctx)
+	now := d // the checks below go on with d while this is sent
+	now.Status, now.LastError = domainPending, ""
+	plan.Done, plan.Item = true, domainFor(p, now)
 	if d.Via != "" {
 		s.leadAgain(app)
 	}
@@ -139,8 +142,6 @@ func (s *Service) setStraight(c *gin.Context) {
 			s.awaitShared(app, d)
 		}
 	})
-	d.Status, d.LastError = domainPending, ""
-	plan.Done, plan.Item = true, domainFor(p, d)
 	httpx.OK(c, plan)
 }
 
