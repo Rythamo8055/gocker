@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"runtime"
 	"slices"
@@ -88,4 +89,23 @@ func (s *Service) patchMe(c *gin.Context) {
 		s.recordOwn(ctx, u, "user.update", changed)
 	}
 	httpx.OK(c, gin.H{"user": s.view(p)})
+}
+
+// Languages lists what people chose.
+func (s *Service) Languages(ctx context.Context) (list []string) {
+	rows, err := s.store.DB.QueryContext(ctx, `SELECT DISTINCT locale FROM users`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var l string
+		if rows.Scan(&l) == nil {
+			list = append(list, l)
+		}
+	}
+	if rows.Err() != nil {
+		return nil
+	}
+	return list
 }

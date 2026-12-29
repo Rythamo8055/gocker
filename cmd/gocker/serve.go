@@ -36,6 +36,7 @@ import (
 	"github.com/boracomet/gocker/internal/files"
 	"github.com/boracomet/gocker/internal/gitsrc"
 	"github.com/boracomet/gocker/internal/httpx"
+	"github.com/boracomet/gocker/internal/lang"
 	"github.com/boracomet/gocker/internal/listen"
 	"github.com/boracomet/gocker/internal/mail"
 	"github.com/boracomet/gocker/internal/mcp"
@@ -427,6 +428,9 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		}
 		return core.Text{}
 	}
+	if err := lang.Open(filepath.Join(cfg.DataDir, "languages")); err != nil {
+		slog.Warn("the languages that were fetched cannot be read", "err", err)
+	}
 	fresh := update.New(update.Options{
 		Store: st, Audit: st, Notify: notes, Confirm: auth.RequireConfirm(), Version: version, Guard: guard, API: os.Getenv("GOCKER_UPDATE_API"),
 		Tokens: git.Tokens, Busy: busy,
@@ -435,6 +439,8 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		Restart: func(n *update.Next) { replace(n, nil) },
 		Failed:  func(err error) { replace(nil, err) },
 	})
+	words := update.NewLanguages(version, os.Getenv("GOCKER_UPDATE_API"), git.Tokens)
+	words.Used = people.Languages
 
 	start := startup.New(startup.Options{
 		Store: st, Audit: st, Confirm: auth.RequireConfirm(), Busy: busy, Problem: stayed,
@@ -448,7 +454,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	assistants := mcp.New(version, func() http.Handler { return handler })
 	engine := httpx.New(httpx.Options{
 		Auth: people, Net: tun, Static: web.Handler(cfg.Dev), Hooks: hooks, Dev: cfg.Dev,
-		Modules: []httpx.Module{people, gruntime.NewAPI(drivers), git, apps, shelf, usage, warn, checks, code, mailer, notes, tun, copies, signIns, visits, sites, shells, roads, machines, rented, names, keep, forward, jobs, inside, disks, assistants, fresh, shields, desk, start, extras, lately},
+		Modules: []httpx.Module{people, gruntime.NewAPI(drivers), git, apps, shelf, usage, warn, checks, code, mailer, notes, tun, copies, signIns, visits, sites, shells, roads, machines, rented, names, keep, forward, jobs, inside, disks, assistants, fresh, words, shields, desk, start, extras, lately},
 	})
 	var me running // set below, before the first request
 	engine.GET("/healthz", func(c *gin.Context) {
@@ -489,7 +495,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		takeover <- n
 	}
 	var wg sync.WaitGroup
-	for _, f := range []func(context.Context){mailer.Run, notes.Run, people.Run, git.Run, apps.Run, shares.Run, names.Run, keep.Run, forward.Run, usage.Run, warn.Run, code.Run, copies.Run, visits.Run, sites.Run, machines.Run, rented.Run, disks.Run, jobs.Run, fresh.Run, shields.Run, desk.Run, tun.Run, extras.Run, func(ctx context.Context) { extraListeners(ctx, srv, visitors, tun) }, func(ctx context.Context) {
+	for _, f := range []func(context.Context){mailer.Run, notes.Run, people.Run, git.Run, apps.Run, shares.Run, names.Run, keep.Run, forward.Run, usage.Run, warn.Run, code.Run, copies.Run, visits.Run, sites.Run, machines.Run, rented.Run, disks.Run, jobs.Run, fresh.Run, words.Run, shields.Run, desk.Run, tun.Run, extras.Run, func(ctx context.Context) { extraListeners(ctx, srv, visitors, tun) }, func(ctx context.Context) {
 		if err := front.Run(ctx); err != nil {
 			slog.Error("proxy stopped", "err", err)
 		}

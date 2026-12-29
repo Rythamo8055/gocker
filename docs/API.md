@@ -431,13 +431,14 @@ All need *manage* on the app. The commands run with `/bin/sh -c` inside its runn
 
 ## New versions — `internal/update`
 
-Everything here needs every right (`*`).
+Everything here but the languages needs every right (`*`).
 
 | Route | Body → answer |
 |---|---|
 | `GET /update` | → `{version, auto: bool, possible: bool, why: Text, checkedAt, problem: Text, newer: bool, latest: {version, publishedAt, notes, page} \| null, step, part: 0–1, failed: Text, busy: Text, last: {from, to, ok} \| null}`. `why` says why this Gocker cannot replace itself, `busy` what an update by itself waits for: an app on its way, a command somebody runs in an app, a backup, a scheduled task, an open temporary address, a terminal. `step` is `""`, `"download"`, `"save"` or `"restart"` |
 | `PUT /update` *confirm* | `{auto: bool}`: install new versions without asking → the same answer |
 | `POST /update/check` | asks GitHub → the same answer |
+| `POST /languages/:code` | for everybody who is signed in: fetches a language that is not part of the program, checks it and keeps it. `/assets/lang/index.json` lists these as `[code, name, here]`. 404 for an unknown one, 502 `language_not_fetched` |
 | `POST /update/install` *confirm* | begins; then the panel stops and comes back. 409 `update_read_only`, `update_container`, `update_running`, `update_nothing` |
 
 The download is checked and tried before anything changes, and the data is copied. When the new version does not come up, the old one returns with its data.

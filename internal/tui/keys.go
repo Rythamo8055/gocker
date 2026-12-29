@@ -359,7 +359,7 @@ func (m *model) help() []hint {
 // askLanguage lists the languages. A digit chooses one, and the next start remembers it.
 func (m *model) askLanguage() tea.Cmd {
 	d := &dialog{title: m.t("Language", "Dil"), choose: func(at int) tea.Cmd {
-		if at >= lang.Main {
+		if at >= len(lang.All) {
 			return nil
 		}
 		m.dialog, m.Locale = nil, lang.All[at].Code
@@ -374,7 +374,7 @@ func (m *model) askLanguage() tea.Cmd {
 			return nil
 		}
 	}}
-	for i, l := range lang.All[:lang.Main] { // the digits
+	for i, l := range lang.All {
 		d.table = append(d.table, hint{strconv.Itoa(i + 1), l.Name})
 	}
 	m.dialog = d

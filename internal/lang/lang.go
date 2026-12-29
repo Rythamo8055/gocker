@@ -21,11 +21,8 @@ type Language struct {
 	Name string // what its speakers call it
 }
 
-// Main is how many languages lie here as files that people read and change. All begins with them.
-const Main = 9
-
-// All is every language, the main one first.
-var All = append([]Language{
+// All is every language that is part of the program, the main one first. See more.go for the others.
+var All = []Language{
 	{"en", "English"},
 	{"de", "Deutsch"},
 	{"es", "Español"},
@@ -35,9 +32,9 @@ var All = append([]Language{
 	{"zh", "简体中文"},
 	{"ja", "日本語"},
 	{"ko", "한국어"},
-}, more()...)
+}
 
-//go:embed *.json packed
+//go:embed *.json more.tsv
 var files embed.FS
 
 // Raw returns the file of a language, or nil for the ones that stand in the code.
@@ -48,17 +45,7 @@ func Raw(code string) []byte {
 	if b, err := files.ReadFile(code + ".json"); err == nil {
 		return b
 	}
-	b, err := files.ReadFile("packed/" + code + ".gz")
-	if err != nil {
-		return nil // English and Turkish
-	}
-	book, err := Unpack(b, Keys())
-	if err != nil {
-		slog.Error("a language cannot be unpacked", "language", code, "err", err)
-		return nil
-	}
-	b, _ = json.Marshal(book)
-	return b
+	return fetched(code) // nil for English and Turkish
 }
 
 var (
@@ -101,8 +88,11 @@ func Match(tag string) string {
 	}
 	for base != "" { // zh-hant-tw, zh-hant, zh
 		for _, code := range []string{base, others[base]} {
-			if i := slices.IndexFunc(All, func(l Language) bool { return l.Code == code }); i >= 0 {
-				return All[i].Code
+			if slices.ContainsFunc(All, func(l Language) bool { return l.Code == code }) {
+				return code
+			}
+			if ok, _ := Here(code); ok {
+				return code
 			}
 		}
 		base = base[:max(strings.LastIndex(base, "-"), 0)]

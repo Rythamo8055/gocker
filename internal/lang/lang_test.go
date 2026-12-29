@@ -1,6 +1,7 @@
 package lang_test
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -55,7 +56,7 @@ func TestLanguages(t *testing.T) {
 	if len(all) < 1500 {
 		t.Fatalf("only %d sentences found: the search is broken", len(all))
 	}
-	for _, l := range lang.All[:lang.Main] {
+	for _, l := range lang.All {
 		if l.Code == "en" || l.Code == "tr" {
 			continue
 		}
@@ -145,7 +146,7 @@ func TestPageLanguages(t *testing.T) {
 		t.Fatal(err)
 	}
 	var want []string
-	for _, l := range lang.All[:lang.Main] {
+	for _, l := range lang.All {
 		want = append(want, fmt.Sprintf("['%s', '%s']", l.Code, l.Name))
 	}
 	if !strings.Contains(string(b), "LANGS = ["+strings.Join(want, ", ")+"];") {
@@ -166,27 +167,29 @@ func TestMatch(t *testing.T) {
 	}
 }
 
-func TestPack(t *testing.T) {
-	keys := lang.Keys()
-	book := map[string]string{keys[0]: "one\n<two> \"three\"", keys[len(keys)-1]: "سطر"}
-	b := lang.Pack(book, keys)
-	if got, err := lang.Unpack(b, keys); err != nil || !maps.Equal(got, book) {
-		t.Errorf("%v, %v", got, err)
-	}
-	if _, err := lang.Unpack(b, keys[1:]); err == nil {
-		t.Error("unpacked for other sentences")
-	}
-	// What was packed for a release fits its sentences.
-	for _, l := range lang.All[lang.Main:] {
+// The languages that a panel fetches: the list fits the files, and none has a sentence that would break something.
+func TestMore(t *testing.T) {
+	for _, o := range lang.Offers() {
+		raw, err := os.ReadFile("../../" + lang.Folder + "/" + o.Code + ".json")
+		if err != nil {
+			t.Error(err)
+			continue
+		}
+		if s := fmt.Sprintf("%x", sha256.Sum256(raw)); s != o.Sum || len(raw) > lang.Most {
+			t.Errorf("%s changed: run scripts/languages/index", o.Code)
+		}
 		var book map[string]string
-		if err := json.Unmarshal(lang.Raw(l.Code), &book); err != nil || len(book) == 0 {
-			t.Errorf("%s: %d sentences, %v", l.Code, len(book), err)
+		if err := json.Unmarshal(raw, &book); err != nil {
+			t.Errorf("%s: %v", o.Code, err)
 		}
 		for key, other := range book {
 			if problem := compare(key, other); problem != "" {
-				t.Errorf("%s: %s\n  %q\n  %q", l.Code, problem, key, other)
+				t.Errorf("%s: %s\n  %q\n  %q", o.Code, problem, key, other)
 			}
 		}
+	}
+	if lang.Add("xx", []byte("{}")) == nil {
+		t.Error("a language nobody offers was kept")
 	}
 }
 

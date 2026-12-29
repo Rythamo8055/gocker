@@ -3,6 +3,7 @@
 // Values are {0}, {1}: t('Hello {0}', 'Merhaba {0}', name).
 export const LANGS = [['en', 'English'], ['de', 'Deutsch'], ['es', 'Español'], ['fr', 'Français'], ['pt', 'Português (Brasil)'], ['tr', 'Türkçe'], ['zh', '简体中文'], ['ja', '日本語'], ['ko', '한국어']];
 const TAGS = { en: 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', pt: 'pt-BR', tr: 'tr-TR', zh: 'zh-Hans-CN', ja: 'ja-JP', ko: 'ko-KR' };
+export const AWAY = []; // languages that the panel can fetch
 const RTL = ['ar', 'ckb', 'dv', 'fa', 'he', 'ks', 'ps', 'sd', 'ug', 'ur', 'yi']; // written from right to left
 let locale = 'en', book = {};
 
@@ -72,7 +73,7 @@ export function duration(ms) {
 
 try {
   const r = await fetch('/assets/lang/index.json'); // languages beyond the main ones
-  if (r.ok) LANGS.push(...await r.json());
+  if (r.ok) for (const [code, name, here] of await r.json()) (here ? LANGS : AWAY).push([code, name]);
 } catch { /* the main ones are here */ }
 let kept = 'en';
 try { kept = localStorage.getItem('gocker.locale') || 'en'; } catch { /* storage is off */ }

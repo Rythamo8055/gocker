@@ -9,5 +9,3 @@
 .claude/
 .env
 node_modules
-/internal/lang/packed/*.gz
-/internal/lang/packed/index.tsv

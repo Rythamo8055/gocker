@@ -83,7 +83,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *handler) load(name string) (*file, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if f := h.cache[name]; f != nil && !h.dev {
+	fetched := strings.HasPrefix(name, "assets/lang/") // these can come and change while the program runs
+	if f := h.cache[name]; f != nil && !h.dev && !fetched {
 		return f, nil
 	}
 	raw, err := h.read(name)
@@ -92,12 +93,18 @@ func (h *handler) load(name string) (*file, error) {
 	}
 	sum := sha256.Sum256(raw)
 	f := &file{raw: raw, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, ctype: contentType(name)}
+	level := gzip.BestCompression
+	if fetched {
+		level = gzip.DefaultCompression // done for every visit that has it not yet
+	}
 	var b bytes.Buffer
-	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
+	z, _ := gzip.NewWriterLevel(&b, level)
 	if _, err := z.Write(raw); err == nil && z.Close() == nil && b.Len() < len(raw) {
 		f.zip = b.Bytes()
 	}
-	h.cache[name] = f
+	if !fetched {
+		h.cache[name] = f
+	}
 	return f, nil
 }
 
