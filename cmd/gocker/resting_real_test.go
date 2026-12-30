@@ -28,8 +28,7 @@ type realBox struct {
 }
 
 // TestRealResting lets apps sleep and wakes them, runs a worker three times, gives an app a process and keeps a
-// project apart, with one restart
-// of Gocker in the middle for all of them. It needs a container engine that it has for itself.
+// project apart, with one restart of Gocker in the middle for all of them. It needs a container engine for itself.
 func TestRealResting(t *testing.T) {
 	if os.Getenv("GOCKER_RESTING_TEST") != "1" {
 		t.Skip("needs GOCKER_RESTING_TEST=1 and a container engine for itself")
