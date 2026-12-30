@@ -95,9 +95,10 @@ export default async function newapp({ query, signal, refresh }) {
 
   function image(run) {
     const env = envEditor(secrets(run?.env)), [port, web] = portAndWeb(run?.port || 80, run && { web: !!run.port }), { volumes = [], memoryMb, cpuMilli } = run || {};
-    fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card' }, h('h2', null, t('A container image', 'Bir konteyner imajı')), form({ class: 'narrow', label: t('Publish', 'Yayınla'), onsubmit: async (v) => created(await publish({ name: v.name, source: 'image', image: v.image.trim(), serverId: at(v), port: v.port, web: v.web, env: env.get(), volumes, memoryMb, cpuMilli })) },
-      run ? readFrom(run) : h('div', null, btn(t('I have a docker run command', 'Elimde bir docker run komutu var'), command, { kind: 's' })),
-      field('image', t('Image', 'İmaj'), { value: run?.image, mono: true, placeholder: 'nginx:1.29', help: t('From Docker Hub, or a full address like ghcr.io/you/app:1.0. ', "Docker Hub'dan ya da ghcr.io/siz/uygulama:1.0 gibi tam adres. ") + publicOnly() }), field('name', t('Name', 'Ad'), { value: run?.name, maxlength: 60 }), machine(), projectField(), port, web, h('details', { open: run?.env.length > 0 }, h('summary', null, t('Variables', 'Değişkenler')), env.el))));
+    const keep = field('keep', t('Folders that stay', 'Saklanacak klasörler'), { rows: 2, mono: true, value: volumes.map((v) => `${v.name}:${v.path}`).join('\n'), placeholder: '/data', help: t('Everything else an app writes is gone with the next version. One folder per line, such as data:/app/data.', 'Uygulamanın başka yere yazdığı her şey bir sonraki sürümde silinir. Her satıra bir klasör, örneğin data:/app/data.') });
+    fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card' }, h('h2', null, t('A container image', 'Bir konteyner imajı')), form({ class: 'narrow', label: t('Publish', 'Yayınla'), names: { volumes: 'keep' }, onsubmit: async (v) => created(await publish({ name: v.name, source: 'image', image: v.image.trim(), serverId: at(v), port: v.port, web: v.web, env: env.get(), volumes: foldersFrom(v.keep), memoryMb, cpuMilli })) },
+      run ? readFrom({ ...run, volumes: [] }) : h('div', null, btn(t('I have a docker run command', 'Elimde bir docker run komutu var'), command, { kind: 's' })),
+      field('image', t('Image', 'İmaj'), { value: run?.image, mono: true, placeholder: 'nginx:1.29', help: t('From Docker Hub, or a full address like ghcr.io/you/app:1.0. ', "Docker Hub'dan ya da ghcr.io/siz/uygulama:1.0 gibi tam adres. ") + publicOnly() }), field('name', t('Name', 'Ad'), { value: run?.name, maxlength: 60 }), machine(), projectField(), port, web, keep, h('details', { open: run?.env.length > 0 }, h('summary', null, t('Variables', 'Değişkenler')), env.el))));
   }
   const secrets = (env = []) => env.map((v) => ({ ...v, secret: /PASS|SECRET|TOKEN|KEY/i.test(v.key) }));
 
@@ -160,9 +161,32 @@ export default async function newapp({ query, signal, refresh }) {
     ask();
   }
 
+  // Somebody pressed “Deploy on Gocker” in a README. Such a link can come from anybody, so it only fills in what the person
+  // can read here; nothing is fetched or started before they agree.
+  let brought = null;
+  function bring() {
+    let url;
+    try { url = new URL(query.get('from')); } catch { /* told below */ }
+    if (url?.protocol !== 'https:' || url.username || url.password || url.pathname.length < 2) return fill(body, back(t('Back', 'Geri'), start), note('warn', t('The link that brought you here has no address of a repository that Gocker can use.', 'Sizi buraya getiren bağlantıda Gocker’ın kullanabileceği bir depo adresi yok.')));
+    const plain = (x) => x.toLowerCase().replace(/\/+$/, '').replace(/\.git$/, ''), address = url.origin + url.pathname;
+    const mine = usable.find((r) => plain(r.cloneUrl) === plain(address));
+    const next = (r) => { brought = { id: r.id, fresh: r !== mine, branch: query.get('branch') || '', dir: query.get('dir') || '' }; git(); };
+    const may = mine || can('repos.manage');
+    fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card stack' }, h('h2', null, t('Put this code online?', 'Bu kod yayına alınsın mı?')),
+      h('p', { class: 'mono break' }, address),
+      note('warn', h('p', null, t('A link brought you here. This code will run on your server, so go on only if you trust the people who write it.', 'Buraya bir bağlantıyla geldiniz. Bu kod sunucunuzda çalışacak; yalnızca yazanlara güveniyorsanız devam edin.'))),
+      may ? h('p', { class: 'muted' }, t('Gocker looks at the code and asks you a few questions. Nothing starts before you press “Publish”.', 'Gocker koda bakar ve birkaç soru sorar. Siz “Yayınla”ya basmadan hiçbir şey başlamaz.')) : h('p', null, t('Ask an administrator to give your role a repository.', 'Bir yöneticiden rolünüze bir depo vermesini isteyin.')),
+      may && h('div', { class: 'row' }, btn(t('Continue', 'Devam et'), async () => {
+        if (mine) return next(mine);
+        const { item } = await post('/repos', { cloneUrl: address });
+        if (!usable.some((r) => r.id === item.id)) usable.push(item);
+        next(item);
+      }, { kind: 'primary' }), btn(t('Cancel', 'Vazgeç'), null, { href: '#/apps', kind: 'quiet' }))));
+  }
+
   function git() {
     if (!usable.length) return fill(body, back(t('Back', 'Geri'), start), h('div', { class: 'card' }, empty(t('No code connected yet', 'Henüz bağlı kod yok'), can('repos.manage') ? t('Connect GitHub once, then pick a repository here.', "GitHub'ı bir kez bağlayın, sonra buradan bir depo seçin.") : t('Ask an administrator to give your role a repository.', 'Bir yöneticiden rolünüze bir depo vermesini isteyin.'), can('repos.manage') && btn(t('Connect GitHub', "GitHub'ı bağla"), null, { href: '#/repos', kind: 'primary', icon: 'github' }), true)));
-    const wanted = usable.find((r) => r.id === query.get('repo'));
+    const wanted = usable.find((r) => r.id === (brought?.id || query.get('repo')));
     const details = h('div', { class: 'stack-l' });
     const pick = field('repoId', t('Repository', 'Depo'), { value: wanted?.id, options: [['', t('Choose…', 'Seçin…')], ...usable.map((r) => [r.id, r.fullName])], onchange: (e) => branches(e.target.value), help: can('repos.manage') && [t('Is it not in the list?', 'Listede yok mu?'), ' ', h('a', { href: '#/repos' }, t('Add a repository', 'Depo ekleyin'))] });
     fill(body, back(t('Back', 'Geri'), start), h('section', { class: 'card stack' }, h('div', { style: 'max-width:560px' }, pick), details));
@@ -176,7 +200,8 @@ export default async function newapp({ query, signal, refresh }) {
         if (my !== turn) return;
         const names = b.items.map((x) => x.name);
         const main = b.defaultBranch || repo.defaultBranch; // the first is what GitHub says now
-        inspect(repo, names.includes(main) ? main : names[0], names, '');
+        const link = brought?.id === id ? brought : {};
+        inspect(repo, names.includes(link.branch) ? link.branch : names.includes(main) ? main : names[0], names, link.dir || '');
       } catch (e) { if (my === turn && e.name !== 'AbortError') fill(details, note('bad', e.message)); }
     }
     // kept: what was already typed, so another branch or folder does not throw it away.
@@ -192,7 +217,7 @@ export default async function newapp({ query, signal, refresh }) {
         into: details, found, problem, dir, kept, name: repo.fullName.split('/').pop(), from: { source: 'git', repoId: repo.id, branch }, again: (d) => again({ dir: d }),
         folderHelp: t('Only if the app is not at the top of the repository.', 'Yalnızca uygulama deponun en üstünde değilse.'),
         place: h('div', { class: 'cols' }, field('branch', t('Branch', 'Dal'), { value: branch, options: names.map((n) => [n, n]), onchange: (e) => again({ branch: e.target.value }) }), field('tagPattern', t('Only new Git tags', 'Yalnızca yeni Git etiketleri'), { value: kept.values?.tagPattern, mono: true, placeholder: 'v*', help: t('Leave it empty to follow the branch. With v*, the tag with the highest number is published, such as v1.4.0, and later every new one.', 'Dalı izlemek için boş bırakın. v* yazarsanız v1.4.0 gibi en yüksek numaralı etiket yayınlanır, sonra da her yeni etiket.') })),
-        auto: check('autoDeploy', t('Publish new code by itself', 'Yeni kodu kendiliğinden yayınla'), kept.values?.autoDeploy ?? true, t('Whenever there is new code on {0}, or a new tag if you follow tags.', '{0} dalına her yeni kod geldiğinde; etiketleri izliyorsanız her yeni etikette.', branch)),
+        auto: check('autoDeploy', t('Publish new code by itself', 'Yeni kodu kendiliğinden yayınla'), kept.values?.autoDeploy ?? !(brought?.fresh && brought.id === repo.id), t('Whenever there is new code on {0}, or a new tag if you follow tags.', '{0} dalına her yeni kod geldiğinde; etiketleri izliyorsanız her yeni etikette.', branch)),
       });
     }
     if (wanted) branches(wanted.id);
@@ -260,7 +285,7 @@ export default async function newapp({ query, signal, refresh }) {
   }
 
   start();
-  if (query.get('repo')) git();
+  if (query.has('from')) bring(); else if (query.get('repo')) git();
   return [head(t('New app', 'Yeni uygulama'), t('Answer one or two questions. You can change everything later.', 'Bir iki soruyu yanıtlayın. Sonradan her şeyi değiştirebilirsiniz.'), null, ['#/apps', t('Apps', 'Uygulamalar')]), body];
 }
 

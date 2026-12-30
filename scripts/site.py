@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the documentation pages of gocker.org.
 
-    python3 scripts/site.py          writes site/docs/ and site/search-index.js
+    python3 scripts/site.py          writes site/docs/, site/deploy/ and site/search-index.js
     python3 scripts/site.py --check  only says whether they are up to date
 
 The texts are the Markdown files in docs/guide, plus docs/APP-FILE.md and docs/BENCHMARK.md. It needs nothing but
@@ -208,6 +208,7 @@ def head(path, title, description, data):
 
 def top(title, lead, crumb, label, paint):
     dark = "#16233d" if paint == "#eba25f" else "#fff"
+    here = "" if label == "deploy" else ' aria-current="true"' if crumb else ' aria-current="page"'
     return f"""<body class="docs">
 <a class="skip" href="#content">Skip to the content</a>
 <header class="hero">
@@ -216,7 +217,7 @@ def top(title, lead, crumb, label, paint):
     <div class="nav-links">
       <a href="/#how-it-works">How it works</a>
       <a href="/#features">Features</a>
-      <a href="/docs/" aria-current="{'page' if not crumb else 'true'}">Docs</a>
+      <a href="/docs/"{here}>Docs</a>
     </div>
     <button class="find" type="button" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search</span></button>
     <a class="nav-gh" href="https://github.com/boracomet/gocker">GitHub</a>
@@ -245,6 +246,7 @@ FOOT = """<footer>
     <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
     <nav aria-label="More">
       <a href="/docs/">Documentation</a>
+      <a href="/deploy/">Deploy button</a>
       <a href="https://github.com/boracomet/gocker">GitHub</a>
       <a href="https://github.com/boracomet/gocker/releases">Releases</a>
       <a href="https://github.com/boracomet/gocker/blob/main/docs/API.md">API</a>
@@ -257,6 +259,38 @@ FOOT = """<footer>
 </body>
 </html>
 """
+
+
+# The page behind the button “Deploy on Gocker”. site/deploy.js shows the first part when a link names a repository. The
+# repository stands after the #, so it stays in the browser and never reaches this site.
+DEPLOY = """<main class="deploy wrap" id="content">
+  <noscript><p class="note">This page needs JavaScript. In your panel, open <b>Code → By address</b> and add the repository there.</p></noscript>
+  <section id="go" hidden>
+    <h2>Where is your Gocker?</h2>
+    <p>This will open in your panel: <code id="repo"></code></p>
+    <form>
+      <label for="panel">Address of your panel</label>
+      <input id="panel" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="http://localhost:7878" aria-describedby="panel-help" required>
+      <p id="panel-help">What you type to open it. Your browser remembers it here; it is not sent to us.</p>
+      <p class="wrong" role="alert" hidden>This is not an address. It looks like https://panel.example.com or http://localhost:7878.</p>
+      <button class="btn main">Open my panel</button>
+    </form>
+    <p>The panel asks you once more before it fetches anything. No Gocker yet? <a href="/docs/install/">Install it first</a>, then press the button again.</p>
+  </section>
+  <section id="make">
+    <h2>Make a button for your project</h2>
+    <p>For a public repository on GitHub, GitLab or any other Git server.</p>
+    <form>
+      <label for="mine">Address of your repository</label>
+      <input id="mine" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://github.com/you/app">
+    </form>
+    <p>Copy this into your README:</p>
+    <div class="code copyable"><pre tabindex="0"><code id="badge">[![Deploy on Gocker](https://gocker.org/img/deploy.svg)](https://gocker.org/deploy/#repo=https://github.com/you/app)</code></pre></div>
+    <p>It looks like this:</p>
+    <p><img src="/img/deploy.svg" width="172" height="36" alt="Deploy on Gocker"></p>
+    <p>For another branch or a folder inside the repository, add <code>&amp;branch=stable</code> or <code>&amp;dir=apps/web</code> to the link. With a <a href="/docs/gocker-yaml/">gocker.yaml</a> in the repository, the port, commands and storage are already right.</p>
+  </section>
+</main>"""
 
 
 def menu(pages, now):
@@ -327,6 +361,11 @@ def build():
              {"@context": "https://schema.org", "@graph": [{"@type": "CollectionPage", "name": "Gocker documentation", "url": URL + "/docs/", "inLanguage": "en"}, crumbs(("Gocker", "/"), ("Documentation", "/docs/"))]}),
         top("Documentation", lead, "", SHIP[""], PAINT["Start"]),
         f'<main class="docs-start wrap" id="content">{cards}</main>', FOOT])
+    files["deploy/index.html"] = "\n".join([
+        head("/deploy/", "Deploy on Gocker: a button for your README", "Put a button into your README. Whoever presses it opens your repository in their own Gocker panel, ready to publish.",
+             {"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "name": "Deploy on Gocker", "url": URL + "/deploy/", "inLanguage": "en"}, crumbs(("Gocker", "/"), ("Deploy on Gocker", "/deploy/"))]}),
+        top("Deploy on Gocker", "One button in a README, and a project opens in your own panel, ready to publish.", "", "deploy", PAINT["Start"]),
+        DEPLOY, FOOT])
     return files, set().union(*(p.images for p in pages.values()))
 
 

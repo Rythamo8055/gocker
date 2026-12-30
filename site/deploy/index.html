@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy on Gocker: a button for your README</title>
+<meta name="description" content="Put a button into your README. Whoever presses it opens your repository in their own Gocker panel, ready to publish.">
+<link rel="canonical" href="https://gocker.org/deploy/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Gocker">
+<meta property="og:url" content="https://gocker.org/deploy/">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Deploy on Gocker: a button for your README">
+<meta property="og:description" content="Put a button into your README. Whoever presses it opens your repository in their own Gocker panel, ready to publish.">
+<meta property="og:image" content="https://gocker.org/img/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Gocker: your apps online, no Docker knowledge needed. A whale pulls three small ships with containers.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f9ecdb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14263d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&display=swap">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/docs.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebPage", "name": "Deploy on Gocker", "url": "https://gocker.org/deploy/", "inLanguage": "en"}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Gocker", "item": "https://gocker.org/"}, {"@type": "ListItem", "position": 2, "name": "Deploy on Gocker", "item": "https://gocker.org/deploy/"}]}]}</script>
+</head>
+<body class="docs">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="hero">
+  <nav class="nav wrap" aria-label="Main menu">
+    <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
+    <div class="nav-links">
+      <a href="/#how-it-works">How it works</a>
+      <a href="/#features">Features</a>
+      <a href="/docs/">Docs</a>
+    </div>
+    <button class="find" type="button" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search</span></button>
+    <a class="nav-gh" href="https://github.com/boracomet/gocker">GitHub</a>
+  </nav>
+  <div class="docs-title wrap">
+    <h1>Deploy on Gocker</h1>
+    <p>One button in a README, and a project opens in your own panel, ready to publish.</p>
+  </div>
+  <div class="scene" aria-hidden="true">
+    <i class="wave far"></i>
+    <svg class="ship" viewBox="0 -62 160 112"><g class="bob">
+      <path d="M8-38h22V2H8Z" fill="#f4e9d8"/><path d="M12-31h14v10H12Z" fill="#7fb4c9"/>
+      <path d="M0 0h156c-2 24-12 44-28 48H24C10 44 2 24 0 0Z" fill="#16233d"/><path d="M2 10h152l-2 9H4Z" fill="#f4e9d8"/>
+      <rect x="36" y="-54" width="104" height="54" rx="3" fill="#c4431f"/>
+      <path d="M46-52V-4M58-52V-4M70-52V-4M82-52V-4M94-52V-4M106-52V-4M118-52V-4M130-52V-4" stroke="#000" stroke-opacity=".14" stroke-width="3"/>
+      <text x="88" y="-20" fill="#fff">deploy</text>
+    </g></svg>
+    <i class="wave mid"></i>
+    <i class="wave near"></i>
+  </div>
+</header>
+<main class="deploy wrap" id="content">
+  <noscript><p class="note">This page needs JavaScript. In your panel, open <b>Code → By address</b> and add the repository there.</p></noscript>
+  <section id="go" hidden>
+    <h2>Where is your Gocker?</h2>
+    <p>This will open in your panel: <code id="repo"></code></p>
+    <form>
+      <label for="panel">Address of your panel</label>
+      <input id="panel" autocomplete="url" autocapitalize="none" spellcheck="false" placeholder="http://localhost:7878" aria-describedby="panel-help" required>
+      <p id="panel-help">What you type to open it. Your browser remembers it here; it is not sent to us.</p>
+      <p class="wrong" role="alert" hidden>This is not an address. It looks like https://panel.example.com or http://localhost:7878.</p>
+      <button class="btn main">Open my panel</button>
+    </form>
+    <p>The panel asks you once more before it fetches anything. No Gocker yet? <a href="/docs/install/">Install it first</a>, then press the button again.</p>
+  </section>
+  <section id="make">
+    <h2>Make a button for your project</h2>
+    <p>For a public repository on GitHub, GitLab or any other Git server.</p>
+    <form>
+      <label for="mine">Address of your repository</label>
+      <input id="mine" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://github.com/you/app">
+    </form>
+    <p>Copy this into your README:</p>
+    <div class="code copyable"><pre tabindex="0"><code id="badge">[![Deploy on Gocker](https://gocker.org/img/deploy.svg)](https://gocker.org/deploy/#repo=https://github.com/you/app)</code></pre></div>
+    <p>It looks like this:</p>
+    <p><img src="/img/deploy.svg" width="172" height="36" alt="Deploy on Gocker"></p>
+    <p>For another branch or a folder inside the repository, add <code>&amp;branch=stable</code> or <code>&amp;dir=apps/web</code> to the link. With a <a href="/docs/gocker-yaml/">gocker.yaml</a> in the repository, the port, commands and storage are already right.</p>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
+    <nav aria-label="More">
+      <a href="/docs/">Documentation</a>
+      <a href="/deploy/">Deploy button</a>
+      <a href="https://github.com/boracomet/gocker">GitHub</a>
+      <a href="https://github.com/boracomet/gocker/releases">Releases</a>
+      <a href="https://github.com/boracomet/gocker/blob/main/docs/API.md">API</a>
+      <a href="https://github.com/boracomet/gocker/blob/main/LICENSE">License</a>
+    </nav>
+    <p>The mascot is an original drawing inspired by the Go gopher designed by Renée French (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). Gocker is an independent, open source project (Apache 2.0) and not for profit. It is not affiliated with Docker, Inc. or the Go project.</p>
+  </div>
+</footer>
+<script src="/site.js" defer></script>
+</body>
+</html>

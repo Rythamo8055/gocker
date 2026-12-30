@@ -69,6 +69,8 @@
 <figure><img src="/img/docs/deploy.webp" width="2720" height="1700" alt="A new version being built, with its live output" loading="lazy" decoding="async"></figure>
 <h3 id="gitlab-gitea-and-other-git-servers">GitLab, Gitea and other Git servers</h3>
 <p>GitLab, Gitea, Forgejo, GitHub Enterprise and any other Git server work too, with a token or a deploy key. Connect them under <b>Code</b>. Submodules and large files (Git LFS) come along.</p>
+<h3 id="a-button-for-your-readme">A button for your README</h3>
+<p>With <b>Deploy on Gocker</b> in a README, others put your project online with a few clicks. <a href="https://gocker.org/deploy/">Make the button here</a> and copy one line into your README. Whoever presses it types the address of their own panel, looks at the repository and answers the same questions as above. Nothing is fetched before they agree, and new code of a repository that came this way goes online by itself only if they switch that on.</p>
 <h2 id="a-folder-on-your-computer">A folder on your computer</h2>
 <p>You need no Git for this. Choose <b>A folder on this computer</b> and drop the folder or a zip file into the browser. In a terminal it is one line:</p>
 <div class="code copyable"><pre tabindex="0"><code>gocker create blog .</code></pre></div>
@@ -143,7 +145,7 @@
 <p>Whoever may change the settings of the panel can give a project limits under <b>Apps → Projects</b>: so much memory, so much processor and so many apps, for all of its apps together. The page shows what is used and what is allowed.</p>
 <ul><li>What counts is what the settings of the apps allow, not what they use at the moment. Every copy counts, on every machine, and so do stopped apps, previews and a version on trial. While a new version takes over, the old one still runs beside it for a short time; that is not counted.</li><li>With a limit for memory or processor, every app of the project needs a limit of its own. Whatever would go above the limit of the project is refused, and the message says how much is left.</li><li>Apps with several containers or without a container do not fit into such a project, because Gocker cannot count what they take.</li><li>Apps that are there already go on running when you set a lower limit. The page says that the project is above it.</li></ul>
 <h2 id="docker-compose-an-image-or-a-docker-run-command">Docker Compose, an image or a docker run command</h2>
-<ul><li><b>A compose file:</b> paste it or take it from a repository. Projects that already run on the machine can be taken over; their files and data stay where they are.</li><li><b>A container image</b>, such as <code>nginx:1.29</code>, also from a private registry. Sign in to it under <b>Settings → Private images</b>.</li><li><b>A <code>docker run</code> command:</b> paste it, and Gocker fills in the form for you.</li></ul>
+<ul><li><b>A compose file:</b> paste it or take it from a repository. Projects that already run on the machine can be taken over; their files and data stay where they are.</li><li><b>A container image</b>, such as <code>nginx:1.29</code>, also from a private registry. Sign in to it under <b>Settings → Private images</b>. Under <b>Folders that stay</b> you name what has to survive the next version, such as <code>data:/app/data</code>.</li><li><b>A <code>docker run</code> command:</b> paste it, and Gocker fills in the form for you.</li></ul>
 <aside class="note"><p>Docker Hub and other registries limit how much you may download without an account. When that happens, Gocker says so. A sign-in under <b>Settings → Private images</b> helps.</p></aside>
 <h2 id="only-pages-without-a-program">Only pages, without a program</h2>
 <p>A site of finished pages, such as plain HTML or what Vite and Astro build, needs no program of its own. When you choose <b>Directly on this machine</b> for it, or <code>--no-container</code> on the command line, Gocker serves the files itself. In our measurement ten such sites took no noticeable memory; before, each had a program of 11 MB. In a container each site has its own small nginx, which can also run on your other servers.</p>
@@ -174,6 +176,7 @@
     <a class="brand" href="/"><img src="/img/mark.svg" width="40" height="40" alt="">Gocker</a>
     <nav aria-label="More">
       <a href="/docs/">Documentation</a>
+      <a href="/deploy/">Deploy button</a>
       <a href="https://github.com/boracomet/gocker">GitHub</a>
       <a href="https://github.com/boracomet/gocker/releases">Releases</a>
       <a href="https://github.com/boracomet/gocker/blob/main/docs/API.md">API</a>

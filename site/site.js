@@ -1,14 +1,15 @@
 // For every page: copy buttons, the part of the page you are reading, and a menu that is closed on phones. Everything works without this file, too.
 for (const box of document.querySelectorAll('.copyable')) {
-  const text = box.querySelector('code').textContent, b = document.createElement('button');
+  const code = box.querySelector('code'), text = code.textContent, b = document.createElement('button');
   b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
   b.onclick = async () => {
-    try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(box.querySelector('code')); b.textContent = document.execCommand('copy') ? 'Copied' : 'Selected'; }
+    try { await navigator.clipboard.writeText(code.textContent); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(box.querySelector('code')); b.textContent = document.execCommand('copy') ? 'Copied' : 'Selected'; }
     setTimeout(() => { b.textContent = 'Copy'; }, 1800);
   };
   if (!text.includes('\n')) box.classList.add('one');
   box.append(b);
 }
+if (document.querySelector('.deploy')) import('./deploy.js').catch((e) => console.warn('The button page did not load:', e));
 const menu = document.querySelector('.docs-menu details');
 if (menu && matchMedia('(max-width: 800px)').matches) menu.open = false;
 const parts = new Map([...document.querySelectorAll('.docs-parts a')].map((a) => [a.hash.slice(1), a]));

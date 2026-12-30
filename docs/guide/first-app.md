@@ -23,6 +23,10 @@ The connection may only read your code. You can end it on GitHub at any time.
 
 GitLab, Gitea, Forgejo, GitHub Enterprise and any other Git server work too, with a token or a deploy key. Connect them under **Code**. Submodules and large files (Git LFS) come along.
 
+### A button for your README
+
+With **Deploy on Gocker** in a README, others put your project online with a few clicks. [Make the button here](https://gocker.org/deploy/) and copy one line into your README. Whoever presses it types the address of their own panel, looks at the repository and answers the same questions as above. Nothing is fetched before they agree, and new code of a repository that came this way goes online by itself only if they switch that on.
+
 ## A folder on your computer
 
 You need no Git for this. Choose **A folder on this computer** and drop the folder or a zip file into the browser. In a terminal it is one line:
@@ -157,7 +161,7 @@ Whoever may change the settings of the panel can give a project limits under **A
 ## Docker Compose, an image or a docker run command
 
 - **A compose file:** paste it or take it from a repository. Projects that already run on the machine can be taken over; their files and data stay where they are.
-- **A container image**, such as `nginx:1.29`, also from a private registry. Sign in to it under **Settings → Private images**.
+- **A container image**, such as `nginx:1.29`, also from a private registry. Sign in to it under **Settings → Private images**. Under **Folders that stay** you name what has to survive the next version, such as `data:/app/data`.
 - **A `docker run` command:** paste it, and Gocker fills in the form for you.
 
 > Docker Hub and other registries limit how much you may download without an account. When that happens, Gocker says so. A sign-in under **Settings → Private images** helps.
