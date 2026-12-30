@@ -11,7 +11,21 @@ export default async function backups({ signal, refresh }) {
   // A backup of the panel holds every secret, so it is only for owners and administrators.
   const all = can('*'), mine = b.apps;
   const st = { running: ['busy', t('Running', 'Sürüyor')], done: ['ok', t('Ready', 'Hazır')], failed: ['bad', t('Failed', 'Başarısız')] };
-  const now = () => dialog(t('Back up now', 'Şimdi yedekle'), (close) => form({ label: t('Start', 'Başlat'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => { await post('/backups', v.what === 'panel' ? { kind: 'panel' } : { kind: 'app', appId: v.what }); close(); reload(); } }, field('what', t('What', 'Neyi'), { options: [...(all ? [['panel', t('The panel (settings, people, apps list)', 'Paneli (ayarlar, kişiler, uygulama listesi)')]] : []), ...mine.map((a) => [a.id, t('{0} (its stored data)', '{0} (saklanan verileri)', a.name)])] }), note('info', t('An app with stored data pauses for a moment while it is copied, so the copy is consistent. PostgreSQL, MySQL, MariaDB and MongoDB from the catalogue go on working.', 'Verisi olan bir uygulama, kopya tutarlı olsun diye yedeklenirken kısa süre durur. Katalogdaki PostgreSQL, MySQL, MariaDB ve MongoDB çalışmaya devam eder.'))));
+  // Everything is ticked at first. The backups are made one after the other, so only one app pauses at a time.
+  const now = () => dialog(t('Back up now', 'Şimdi yedekle'), (close) => {
+    const boxes = [...(all ? [['', t('The panel (settings, people, apps list)', 'Paneli (ayarlar, kişiler, uygulama listesi)')]] : []), ...mine.map((a) => [a.id, t('{0} (its stored data)', '{0} (saklanan verileri)', a.name)])]
+      .map(([id, text]) => { const el = check('', h('span', { class: 'break' }, text), true); return { id, el, box: el.querySelector('input') }; });
+    const every = check('', t('All', 'Hepsi'), true), top = every.querySelector('input'), several = boxes.length > 1;
+    top.onchange = () => { for (const b of boxes) b.box.checked = top.checked; };
+    for (const b of boxes) b.box.onchange = () => { const n = boxes.filter((x) => x.box.checked).length; top.checked = n === boxes.length; top.indeterminate = n > 0 && n < boxes.length; };
+    return form({ label: t('Start', 'Başlat'), footClass: 'dlg-foot', cancel: () => close(), onsubmit: async () => {
+      const on = boxes.filter((b) => b.box.checked).map((b) => b.id);
+      if (!on.length) throw new Error(t('Choose at least one.', 'En az bir tane seçin.'));
+      await post('/backups', { panel: on.includes(''), apps: on.filter(Boolean) });
+      close(); reload();
+    } }, h('div', { class: 'stack-s' }, several && every, h('div', { class: 'stack-s' + (several ? ' picks' : ''), role: 'group', 'aria-label': t('What', 'Neyi') }, boxes.map((b) => b.el))),
+    note('info', t('An app with stored data pauses for a moment while it is copied, so the copy is consistent. PostgreSQL, MySQL, MariaDB and MongoDB from the catalogue go on working.', 'Verisi olan bir uygulama, kopya tutarlı olsun diye yedeklenirken kısa süre durur. Katalogdaki PostgreSQL, MySQL, MariaDB ve MongoDB çalışmaya devam eder.')));
+  });
   const download = async (i) => { if (await ensureConfirmed()) h('a', { href: `/api/v1/backups/${i.id}/download`, download: true }).click(); };
 
   const tryOut = async (i) => { await post(`/backups/${i.id}/try`); toast(t('We are opening it. Nothing in use changes.', 'Yedeği açıyoruz. Kullanımdaki hiçbir şey değişmez.')); reload(); };

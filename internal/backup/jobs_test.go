@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -161,6 +162,82 @@ func TestInput(t *testing.T) {
 	w.ok("PUT", "/backups/schedule", `{"panel":false,"apps":[],"hour":4,"keep":2}`, nil)
 	if status, _, _, _ := w.call("keeper", "PUT", "/backups/schedule", `{"panel":false,"apps":["app_a"],"hour":4,"keep":2}`, false); status != http.StatusNotFound {
 		t.Errorf("added an app they cannot see: %d", status)
+	}
+}
+
+func TestSeveralAtOnce(t *testing.T) {
+	w := newWorld(t)
+	w.app("app_a", core.StateStopped, map[string]map[string]string{"data": {"a": "1"}})
+	w.app("app_b", core.StateStopped, map[string]map[string]string{"data": {"b": "2"}})
+	w.app("app_none", core.StateStopped, nil)
+	for body, want := range map[string]string{
+		`{"apps":["app_a","app_none"]}`:               "no_storage",
+		`{"apps":["app_a","app_never"]}`:              "not_found",
+		`{"kind":"panel","apps":["app_a"]}`:           "bad_kind",
+		`{"appId":"app_b","panel":true}`:              "bad_kind",
+		`{"panel":false,"apps":[]}`:                   "bad_kind",
+		`{"kind":"app","appId":"app_a","panel":true}`: "bad_kind",
+	} {
+		if _, code, raw, _ := w.call("owner", "POST", "/backups", body, false); code != want {
+			t.Errorf("%s: %s, want %s", body, code, want)
+		} else if want == "no_storage" && !bytes.Contains(raw, []byte("app_none: ")) && !bytes.Contains(raw, []byte("none: ")) {
+			t.Errorf("the answer does not name the app: %s", raw)
+		}
+	}
+	if status, code, _, _ := w.call("keeper", "POST", "/backups", `{"apps":["app_a","app_b"]}`, false); code != "not_found" {
+		t.Errorf("an app of somebody else: %d %s", status, code)
+	}
+	if status, code, _, _ := w.call("keeper", "POST", "/backups", `{"panel":true,"apps":["app_a"]}`, false); code != "not_found" {
+		t.Errorf("the panel for somebody who may not have it: %d %s", status, code)
+	}
+	if l := w.idle(); len(l.Items) != 0 {
+		t.Fatalf("something was made although the request was refused: %+v", l.Items)
+	}
+
+	reading, goOn := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	w.drv.onRead = func(context.Context, string) (io.ReadCloser, error) {
+		once.Do(func() { close(reading) })
+		<-goOn
+		return io.NopCloser(bytes.NewReader(tarOf(nil))), nil
+	}
+	var a struct{ Items []view }
+	w.ok("POST", "/backups", `{"panel":true,"apps":["app_a","app_b","app_a"]}`, &a)
+	if len(a.Items) != 3 || a.Items[0].Kind != kindPanel || a.Items[1].AppID != "app_a" || a.Items[2].AppID != "app_b" {
+		t.Fatalf("%+v", a.Items)
+	}
+	<-reading
+	if _, code, _, _ := w.call("owner", "POST", "/backups", `{"kind":"panel"}`, false); code != "backup_busy" {
+		t.Errorf("a second request meanwhile: %s", code)
+	}
+	if _, code, _, _ := w.call("owner", "DELETE", "/backups/"+a.Items[2].ID, "", true); code != "backup_in_use" {
+		t.Errorf("one that waits was deleted: %s", code)
+	}
+	close(goOn)
+	l := w.idle()
+	if len(l.Items) != 3 {
+		t.Fatalf("%+v", l.Items)
+	}
+	for _, v := range l.Items {
+		if v.Status != statusDone {
+			t.Errorf("%+v", v)
+		}
+	}
+	if _, code, _, _ := w.call("owner", "DELETE", "/backups/"+a.Items[1].ID, "", true); code != "" {
+		t.Errorf("still held afterwards: %s", code)
+	}
+
+	// One that fails does not keep the next one from being made.
+	n := 0
+	w.drv.onRead = func(context.Context, string) (io.ReadCloser, error) {
+		if n++; n == 1 {
+			return nil, errors.New("the disk is broken")
+		}
+		return io.NopCloser(bytes.NewReader(tarOf(nil))), nil
+	}
+	w.ok("POST", "/backups", `{"apps":["app_a","app_b"]}`, &a)
+	if x, y := w.item(a.Items[0].ID), w.item(a.Items[1].ID); x.Status != statusFailed || y.Status != statusDone {
+		t.Errorf("%s, then %s", x.Status, y.Status)
 	}
 }
 

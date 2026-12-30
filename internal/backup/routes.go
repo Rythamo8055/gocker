@@ -198,47 +198,121 @@ func (s *Service) apps(ctx context.Context) (map[string]core.App, error) {
 
 func (s *Service) create(c *gin.Context) {
 	var in struct {
-		Kind  string `json:"kind"`
-		AppID string `json:"appId"`
+		Kind  string   `json:"kind"`
+		AppID string   `json:"appId"`
+		Panel bool     `json:"panel"` // these two instead of the ones above: several at once
+		Apps  []string `json:"apps"`
 	}
 	if !httpx.Bind(c, &in) {
 		return
 	}
+	type job struct {
+		kind string
+		app  core.App
+		r    *record
+		end  func()
+	}
+	var jobs []*job
+	many := in.Panel || len(in.Apps) > 0
+	switch {
+	case !many:
+		jobs = []*job{{kind: in.Kind, app: core.App{ID: in.AppID}}}
+	case in.Kind != "" || in.AppID != "":
+		httpx.Fail(c, errBadKind)
+		return
+	default:
+		if in.Panel {
+			jobs = append(jobs, &job{kind: kindPanel})
+		}
+		for i, id := range in.Apps {
+			if !slices.Contains(in.Apps[:i], id) {
+				jobs = append(jobs, &job{kind: kindApp, app: core.App{ID: id}})
+			}
+		}
+	}
 	// The browser may leave as soon as it has asked: the job goes on without it.
 	ctx, p := context.WithoutCancel(c.Request.Context()), httpx.User(c)
-	app, err := s.target(ctx, p, in.Kind, in.AppID)
-	if err == nil {
-		err = s.full(ctx, in.Kind, app.ID)
-	}
-	if err != nil {
-		httpx.Fail(c, err)
-		return
+	for _, j := range jobs {
+		app, err := s.target(ctx, p, j.kind, j.app.ID)
+		if err == nil {
+			err = s.full(ctx, j.kind, app.ID)
+		}
+		if err != nil {
+			if many && app.Name != "" {
+				err = named(err, app.Name)
+			}
+			httpx.Fail(c, err)
+			return
+		}
+		j.app = app
 	}
 	if !s.tryTake() {
 		httpx.Fail(c, errBusy)
 		return
 	}
-	r, end, err := s.begin(ctx, in.Kind, app, p.UserID, "")
-	if err != nil {
+	undo := func(err error) {
+		for _, j := range jobs {
+			if j.r != nil {
+				logIf("row not removed", s.forget(ctx, j.r.ID))
+				j.end()
+			}
+		}
 		s.give()
 		httpx.Fail(c, err)
-		return
 	}
-	answer := s.view(*r, app, p)
+	items := make([]view, 0, len(jobs))
+	for _, j := range jobs {
+		r, end, err := s.begin(ctx, j.kind, j.app, p.UserID, "")
+		if err != nil {
+			undo(err)
+			return
+		}
+		j.r, j.end = r, end
+		items = append(items, s.view(*r, j.app, p))
+	}
+	names := make([]map[string]any, len(jobs)) // written down before the job begins: it changes the records
+	for i, j := range jobs {
+		names[i] = map[string]any{"kind": j.kind, "app": j.app.Name}
+	}
 	started := s.launch(func(ctx context.Context) {
 		defer s.give()
-		defer end()
-		_ = s.runBackup(ctx, r, app, 0) // it has told everybody itself
+		for _, j := range jobs {
+			defer j.end() // again, for a job that breaks off; once is enough otherwise
+		}
+		// One after the other, so only one app stands still at a time.
+		for i, j := range jobs {
+			if i > 0 && ctx.Err() == nil && j.kind == kindApp {
+				if app, err := s.st.App(ctx, j.app.ID); err == nil { // it may have been published again meanwhile
+					j.app = app
+				}
+			}
+			_ = s.runBackup(ctx, j.r, j.app, 0) // it has told everybody itself
+			j.end()
+		}
 	})
 	if !started {
-		logIf("row not removed", s.forget(ctx, r.ID))
-		end()
-		s.give()
-		httpx.Fail(c, errClosing)
+		undo(errClosing)
 		return
 	}
-	s.audit(ctx, p, "backup.create", r.ID, map[string]any{"kind": r.Kind, "app": app.Name})
-	httpx.OK(c, gin.H{"item": answer})
+	for i := range items {
+		s.audit(ctx, p, "backup.create", items[i].ID, names[i])
+	}
+	if many {
+		httpx.OK(c, gin.H{"items": items})
+		return
+	}
+	httpx.OK(c, gin.H{"item": items[0]})
+}
+
+// named puts the name of the app in front of an answer that is about one of several.
+func named(err error, app string) error {
+	var e *core.Error
+	if !errors.As(err, &e) {
+		return err
+	}
+	c := *e
+	c.Message = core.Join(": ", core.Plain(app), e.Message)
+	return &c
 }
 
 // target checks what somebody wants to back up. Mistakes that can be known at once are answered at once.

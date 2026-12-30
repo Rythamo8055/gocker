@@ -3,7 +3,7 @@ title: Backups
 short: Backups
 description: Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.
 ---
-Open **Backups** in the panel. **Back up now** makes one at once, and **Every day, by itself** does it from then on.
+Open **Backups** in the panel. **Back up now** makes backups at once: of everything, or only of what you tick. They are made one after the other, so only one app pauses at a time. **Every day, by itself** does it from then on.
 
 ## What is in a backup
 
