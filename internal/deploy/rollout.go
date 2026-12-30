@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/boracomet/gocker/internal/appfile"
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/compose"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/events"
@@ -48,7 +49,11 @@ type rollout struct {
 // run carries out one deployment and returns it with its final status, and the driver when one was used.
 func (s *Service) run(l *lane, j *job, free func()) (core.Deployment, core.Driver) {
 	r := &rollout{s: s, lane: l, job: j, d: j.d, free: free}
-	if err := r.do(j.ctx); err != nil {
+	err := errors.New("unfinished")
+	if fault := calm.Do("publishing an app", func() { err = r.do(j.ctx) }); fault != nil {
+		err = fault
+	}
+	if err != nil {
 		r.fail(context.WithoutCancel(j.ctx), err)
 	}
 	s.skipOlder(context.WithoutCancel(j.ctx), r.app, r.d)

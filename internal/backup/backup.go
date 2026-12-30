@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shirou/gopsutil/v4/disk"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
 	"github.com/boracomet/gocker/internal/store"
@@ -156,14 +157,16 @@ func (s *Service) Run(ctx context.Context) {
 	logIf("folder not created", os.MkdirAll(s.folder, 0o700)) // the free space can only be asked for a folder that exists
 	s.recoverJobs(s.base)
 	s.launch(s.lockUncleaned)
-	s.launch(s.send)
+	s.launch(func(ctx context.Context) { calm.Keep(ctx, "sending backups away", s.send) })
 	s.launch(s.arrive)
-	s.launch(s.followAll)
-	s.launch(s.keepStandby)
+	s.launch(func(ctx context.Context) { calm.Keep(ctx, "following databases", s.followAll) })
+	s.launch(func(ctx context.Context) { calm.Keep(ctx, "the standby panel", s.keepStandby) })
 	for ctx.Err() == nil {
-		s.tick(s.base)
-		s.lockUncleaned(s.base)
-		s.renewTests(s.base)
+		_ = calm.Do("planned backups", func() {
+			s.tick(s.base)
+			s.lockUncleaned(s.base)
+			s.renewTests(s.base)
+		})
 		wait := time.NewTimer(untilNextHour(s.now()))
 		select {
 		case <-ctx.Done():
@@ -187,7 +190,7 @@ func (s *Service) launch(job func(ctx context.Context)) bool {
 	if s.closed {
 		return false
 	}
-	s.wg.Go(func() { job(s.base) })
+	s.wg.Go(func() { _ = calm.Do("backups, in the background", func() { job(s.base) }) })
 	return true
 }
 

@@ -234,3 +234,19 @@ func TestAProcessComesWithTheFirstVersion(t *testing.T) {
 		t.Error("the process did not come along")
 	}
 }
+
+func TestAFaultOnlyEndsItsOwnDeployment(t *testing.T) {
+	b := newBench(t)
+	app := b.addGitApp("shop")
+	before := b.live(app.ID)
+	var works func(core.InstanceSpec, *core.Instance) error
+	b.drv.with(func() {
+		works = b.drv.behave
+		b.drv.behave = func(core.InstanceSpec, *core.Instance) error { panic("a fault in the driver") }
+	})
+	if d := b.wait(b.deploy(app.ID).ID); d.Status != core.DeployFailed || b.version(app.ID).ID != before.ID {
+		t.Fatalf("%+v", d)
+	}
+	b.drv.with(func() { b.drv.behave = works })
+	b.live(app.ID)
+}

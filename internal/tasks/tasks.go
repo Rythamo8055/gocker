@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/store"
 )
@@ -233,7 +234,7 @@ func (s *Service) start(t task, byHand bool, id string) bool {
 			delete(s.busy, t.ID)
 			s.mu.Unlock()
 		}()
-		s.run(ctx, t, id, byHand)
+		_ = calm.Do("scheduled commands", func() { s.run(ctx, t, id, byHand) })
 	}()
 	return true
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/metrics"
 	"github.com/boracomet/gocker/internal/store"
@@ -74,9 +75,11 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			if err := s.check(ctx); err != nil && ctx.Err() == nil {
-				slog.Warn("alert rules not checked", "err", err)
-			}
+			_ = calm.Do("alert rules", func() {
+				if err := s.check(ctx); err != nil && ctx.Err() == nil {
+					slog.Warn("alert rules not checked", "err", err)
+				}
+			})
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -28,7 +29,7 @@ func (s *Service) runApps(ctx context.Context) {
 			s.clean(ctx)
 			cleaned = s.now()
 		}
-		s.sampleApps(ctx)
+		_ = calm.Do("measuring apps", func() { s.sampleApps(ctx) })
 		for wait := true; wait; {
 			select {
 			case <-ctx.Done():
@@ -36,7 +37,7 @@ func (s *Service) runApps(ctx context.Context) {
 			case <-t.C:
 				wait = false
 			case <-s.look:
-				s.lookAtApps(ctx)
+				_ = calm.Do("measuring apps", func() { s.lookAtApps(ctx) })
 			}
 		}
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shirou/gopsutil/v4/mem"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/catalog"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/events"
@@ -238,9 +239,9 @@ func (s *Service) Run(ctx context.Context) {
 	s.resumeMoved(ctx)
 	s.resumeRenewals(ctx)
 	close(s.ready)
-	s.reconcile(ctx)
-	s.spawn(s.watchChanges)
-	s.spawn(s.watchVault)
+	_ = calm.Do("looking after apps", func() { s.reconcile(ctx) })
+	s.spawn(func() { calm.Keep(s.base, "watching apps", func(context.Context) { s.watchChanges() }) })
+	s.spawn(func() { calm.Keep(s.base, "watching the vault", func(context.Context) { s.watchVault() }) })
 	tick := time.NewTicker(s.tm.watch)
 	defer tick.Stop()
 	thawed, named, locks, images := time.Time{}, s.now(), s.now().Add(locksFirst-locksEvery), s.now()
@@ -250,7 +251,7 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			s.reconcile(ctx)
+			_ = calm.Do("looking after apps", func() { s.reconcile(ctx) })
 			if now := s.now(); now.Sub(thawed).Abs() >= time.Minute {
 				thawed = now
 				s.thaw(ctx)
@@ -268,7 +269,7 @@ func (s *Service) Run(ctx context.Context) {
 				s.spawn(func() { s.leadDue(); s.lookAtNames() })
 			}
 		case <-s.soon:
-			s.reconcile(ctx)
+			_ = calm.Do("looking after apps", func() { s.reconcile(ctx) })
 		}
 	}
 }
@@ -287,7 +288,7 @@ func (s *Service) spawn(fn func()) bool {
 	if s.closed {
 		return false
 	}
-	s.wg.Go(fn)
+	s.wg.Go(func() { _ = calm.Do("apps, in the background", fn) })
 	return true
 }
 

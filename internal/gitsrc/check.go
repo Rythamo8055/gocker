@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -107,15 +108,15 @@ func (s *Service) Run(ctx context.Context) {
 	s.sweep.Do(s.removeLeftovers)
 	s.TidyUploads(ctx)
 	for range hookWorkers {
-		wg.Go(func() { s.hookWorker(ctx) })
+		wg.Go(func() { calm.Keep(ctx, "webhooks", s.hookWorker) })
 	}
-	wg.Go(func() { s.followLoop(ctx) })
-	wg.Go(func() { s.markLoop(ctx) })
+	wg.Go(func() { calm.Keep(ctx, "new repositories", s.followLoop) })
+	wg.Go(func() { calm.Keep(ctx, "marks at the code host", s.markLoop) })
 	slots := make(chan struct{}, checksAtOnce)
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	for {
-		s.checkDue(ctx, &wg, slots)
+		_ = calm.Do("looking for new code", func() { s.checkDue(ctx, &wg, slots) })
 		select {
 		case <-ctx.Done():
 			return
@@ -191,7 +192,10 @@ func (s *Service) checkDue(ctx context.Context, wg *sync.WaitGroup, slots chan s
 		}
 		wg.Go(func() {
 			defer func() { <-slots; st.unlock() }()
-			_, err := s.check(ctx, st, d.id, checkRequest{trigger: core.TriggerPoll})
+			var err error
+			if fault := calm.Do("looking for new code", func() { _, err = s.check(ctx, st, d.id, checkRequest{trigger: core.TriggerPoll}) }); fault != nil {
+				err = fault
+			}
 			s.schedule(st, d.poll, err)
 		})
 	}

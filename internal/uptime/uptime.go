@@ -17,6 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
 	"github.com/boracomet/gocker/internal/store"
@@ -221,9 +222,11 @@ func (s *Service) Run(ctx context.Context) {
 				case <-ctx.Done():
 					return
 				}
-				if err := s.look(ctx, c); err != nil && ctx.Err() == nil {
-					slog.Warn("site check not saved", "check", c.ID, "err", err)
-				}
+				_ = calm.Do("site checks", func() {
+					if err := s.look(ctx, c); err != nil && ctx.Err() == nil {
+						slog.Warn("site check not saved", "check", c.ID, "err", err)
+					}
+				})
 			})
 		}
 		if today := s.now().Truncate(day); !today.Equal(rolled) {

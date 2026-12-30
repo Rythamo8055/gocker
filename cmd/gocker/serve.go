@@ -22,6 +22,7 @@ import (
 	"github.com/boracomet/gocker/internal/auth"
 	"github.com/boracomet/gocker/internal/backup"
 	"github.com/boracomet/gocker/internal/build"
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/catalog"
 	"github.com/boracomet/gocker/internal/certs"
 	"github.com/boracomet/gocker/internal/cloudflare"
@@ -494,6 +495,7 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		listen.Keep() // before anything closes
 		takeover <- n
 	}
+	tellFaults(notes)
 	var wg sync.WaitGroup
 	for _, f := range []func(context.Context){mailer.Run, notes.Run, people.Run, git.Run, apps.Run, shares.Run, names.Run, keep.Run, forward.Run, usage.Run, warn.Run, code.Run, copies.Run, visits.Run, sites.Run, machines.Run, rented.Run, disks.Run, jobs.Run, fresh.Run, words.Run, shields.Run, desk.Run, tun.Run, extras.Run, func(ctx context.Context) { extraListeners(ctx, srv, visitors, tun) }, func(ctx context.Context) {
 		if err := front.Run(ctx); err != nil {
@@ -533,6 +535,25 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		err = nil
 	}
 	return next, err
+}
+
+// tellFaults lets people know that a part of Gocker had a fault, once a day at most.
+func tellFaults(notes core.Notifier) {
+	var mu sync.Mutex
+	var told time.Time
+	f := func(what string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Since(told) < 24*time.Hour {
+			return
+		}
+		told = time.Now()
+		notes.Notify(context.Background(), core.Event{Kind: core.EventUpdate, Severity: core.SeverityWarning, Link: "/settings/panel", Key: "fault",
+			Title: core.T("A part of Gocker had a fault", "Gocker'ın bir bölümünde hata oluştu"),
+			Body: core.T("Your sites and everything else go on. If something in the panel stands still, restart Gocker. The log has the details; please report them, so that we can repair it.",
+				"Siteleriniz ve diğer her şey çalışmaya devam ediyor. Panelde takılan bir şey olursa Gocker'ı yeniden başlatın. Ayrıntılar günlükte; lütfen bize bildirin, düzeltelim.")})
+	}
+	calm.Tell.Store(&f)
 }
 
 // extraListeners opens the panel on the tunnel's address too. That address only exists while the tunnel

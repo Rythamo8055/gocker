@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/events"
 	"github.com/boracomet/gocker/internal/httpx"
@@ -95,7 +96,7 @@ func (s *Service) Run(ctx context.Context) {
 	}
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	wg.Go(func() { s.work(ctx) })
+	wg.Go(func() { calm.Keep(ctx, "scanning code", s.work) })
 
 	timer := time.NewTimer(s.tm.first)
 	defer timer.Stop()
@@ -111,11 +112,11 @@ func (s *Service) Run(ctx context.Context) {
 			}
 		case <-settled:
 			settled = nil
-			s.look(ctx, false)
+			_ = calm.Do("scanning code", func() { s.look(ctx, false) })
 		case <-s.changed:
-			s.look(ctx, true)
+			_ = calm.Do("scanning code", func() { s.look(ctx, true) })
 		case <-timer.C:
-			s.look(ctx, true)
+			_ = calm.Do("scanning code", func() { s.look(ctx, true) })
 			timer.Reset(s.tm.every)
 		}
 	}
@@ -231,7 +232,7 @@ func (s *Service) work(ctx context.Context) {
 			scanned = true
 		}
 		if scanned { // a newer version may have gone live meanwhile
-			s.look(ctx, false)
+			_ = calm.Do("scanning code", func() { s.look(ctx, false) })
 		}
 	}
 }
