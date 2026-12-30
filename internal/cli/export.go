@@ -188,7 +188,7 @@ func (s *session) volumesOf(ctx context.Context, a appRow) ([]core.Volume, error
 func (w world) describe(a appRow, d details) appfile.PanelApp {
 	compose := a.Driver == core.DriverCompose
 	f := appfile.PanelApp{
-		Name: &a.Name, Port: &a.Port, Web: &a.Web, Health: said(a.HealthPath), NoIndex: said(a.NoIndex), Tags: a.Tags.List(),
+		Name: &a.Name, Port: &a.Port, Web: &a.Web, Health: said(a.HealthPath), NoIndex: said(a.NoIndex), Compress: said(a.Compress), HSTS: said(a.HSTS), NoFrames: said(a.NoFrames), Tags: a.Tags.List(),
 		Domains: []appfile.Domain{}, Tasks: []appfile.Task{}, Access: access(d.guard),
 	}
 	if len(f.Tags) == 0 {

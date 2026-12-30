@@ -137,9 +137,7 @@ func (p *Proxy) version(r core.Route, target string, also ...string) *app {
 	a := &app{id: r.AppID, name: r.AppName, target: target}
 	if a.target != "" {
 		a.forward = p.forwarder(a.name, append([]string{a.target}, also...)...)
-		if r.NoIndex {
-			a.forward.ModifyResponse = unlisted
-		}
+		a.forward.ModifyResponse = finishing(r)
 	}
 	return a
 }

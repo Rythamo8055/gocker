@@ -604,6 +604,12 @@ func TestFrontConfig(t *testing.T) {
 	if strings.Count(s, "X-Robots-Tag") != 1 || !strings.Contains(s, `"response":{"deferred":true,"set":{"X-Robots-Tag":["noindex, nofollow"]}}},{"handler":"reverse_proxy","upstreams":[{"dial":"dddddddddddd:80"}]}`) {
 		t.Errorf("only the hidden app must be hidden: %s", s)
 	}
+	safe := string(frontConfig([]core.Route{{AppID: "e", Inside: "eeeeeeeeeeee:80", HSTS: true, NoFrames: true, Hosts: []core.RouteHost{{Host: "safe.example.com", HTTPS: true}}}}, "", nil))
+	for _, want := range []string{`"require":{"headers":{"Strict-Transport-Security":null}},"set":{"Strict-Transport-Security":["max-age=2592000"]}`, `"set":{"X-Frame-Options":["SAMEORIGIN"]}`} {
+		if !strings.Contains(safe, want) || strings.Contains(s, want) {
+			t.Errorf("%s: %s", want, safe)
+		}
+	}
 	if strings.Contains(s, "load_balancing") {
 		t.Errorf("one copy needs no choice: %s", s)
 	}

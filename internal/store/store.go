@@ -433,7 +433,13 @@ const version11 = `
 ALTER TABLE apps ADD COLUMN follows TEXT NOT NULL DEFAULT ''; -- the app it is a process of, '' = an app of its own
 ALTER TABLE apps ADD COLUMN stopped_with INTEGER NOT NULL DEFAULT 0; -- it was stopped together with that app`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11}
+// version12 came with 0.7.12.
+const version12 = `
+ALTER TABLE apps ADD COLUMN compress INTEGER NOT NULL DEFAULT 0; -- pack its texts on the way to the visitor
+ALTER TABLE apps ADD COLUMN hsts INTEGER NOT NULL DEFAULT 0; -- browsers that were here once come over https alone
+ALTER TABLE apps ADD COLUMN noframes INTEGER NOT NULL DEFAULT 0; -- other sites cannot show it inside theirs`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

@@ -317,6 +317,16 @@ func handler(r core.Route) []object {
 	if r.NoIndex { // deferred: it counts whatever the app itself says
 		out = append(out, object{"handler": "headers", "response": object{"deferred": true, "set": object{"X-Robots-Tag": []string{"noindex, nofollow"}}}})
 	}
+	// These two only count where the app itself says nothing.
+	usual := func(name, value string) {
+		out = append(out, object{"handler": "headers", "response": object{"deferred": true, "require": object{"headers": object{name: nil}}, "set": object{name: []string{value}}}})
+	}
+	if r.HSTS { // browsers do not listen to it over http
+		usual("Strict-Transport-Security", core.StayHTTPS)
+	}
+	if r.NoFrames {
+		usual("X-Frame-Options", core.OwnFrames)
+	}
 	to := object{"handler": "reverse_proxy", "upstreams": []object{{"dial": r.Inside}}}
 	if n := len(r.InsideAlso); n > 0 { // a visitor stays with one copy, unless that one cannot be reached
 		up := []object{{"dial": r.Inside}}
