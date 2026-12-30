@@ -240,7 +240,7 @@ window.addEventListener('hashchange', async () => {
   route();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !state.me || !main?.isConnected || document.querySelector('dialog[open]') || e.target.closest?.('.xterm')) return;
+  if (typeof e.key !== 'string' || e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !state.me || !main?.isConnected || document.querySelector('dialog[open]') || e.target.closest?.('.xterm')) return;
   e.preventDefault();
   quickSearch(menu());
 });
