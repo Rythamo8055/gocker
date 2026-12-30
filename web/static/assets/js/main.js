@@ -1,13 +1,13 @@
 // Router and frame. Addresses are hash based (#/apps/app_x/logs), so the server only serves one page.
 import { ApiError, configure, get, post } from './api.js';
 import { t, setLang, lang } from './i18n.js';
-import { h, fill, btn, dialog, form, field, note, head, skeleton, toast, themeToggle, keepFocus } from './ui.js';
+import { h, fill, btn, confirm, dialog, form, field, note, head, skeleton, toast, themeToggle, keepFocus, unsaved } from './ui.js';
 import { icon as glyph } from './icons.js';
 import * as gate from './pages/gate.js';
 
 export const state = { me: null, info: null };
 export const can = (cap) => !!state.me && (state.me.caps.includes('*') || state.me.caps.includes(cap));
-export const go = (path) => { if (location.hash === '#' + path) route(); else location.hash = '#' + path; };
+export const go = (path) => { if (location.hash === '#' + path) route(); else { leaving = true; location.hash = '#' + path; } };
 
 // Pages load when they are first opened. [pattern, module, needed capability, menu id]
 const routes = [
@@ -41,6 +41,7 @@ const menu = () => [
 
 const root = document.getElementById('app');
 let main, page = null, seq = 0, shown = null;
+let leaving = false; // nobody has to be asked: the panel itself goes on, or the person agreed
 
 function frame() {
   const opener = () => root.querySelector('.topbar [aria-expanded]');
@@ -224,7 +225,20 @@ configure({
   },
 });
 
-window.addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not([data-sticky])').forEach((d) => d.close()); route(); });
+window.addEventListener('hashchange', async () => {
+  document.querySelectorAll('dialog[open]:not([data-sticky])').forEach((d) => d.close());
+  const want = location.hash, asked = leaving;
+  leaving = false;
+  if (!asked && state.me && shown && want !== shown && unsaved()) {
+    history.replaceState(null, '', shown); // the address stays right while we ask
+    if (!await confirm(t('Leave without saving?', 'Kaydetmeden çıkılsın mı?'), t('What you changed on this page is not saved yet.', 'Bu sayfada yaptığınız değişiklikler henüz kaydedilmedi.'), t('Leave', 'Çık'), { danger: true })) return;
+    leaving = true;
+    location.hash = want;
+    return;
+  }
+  route();
+});
+window.addEventListener('beforeunload', (e) => { if (state.me && unsaved()) e.preventDefault(); });
 // GitHub sends people back to the plain address of the panel. What it brings along goes to the page for repositories.
 const query = new URLSearchParams(location.search);
 if (['code', 'installation_id', 'setup_action'].some((k) => query.has(k))) history.replaceState(null, '', location.pathname + '#/repos?' + query);
