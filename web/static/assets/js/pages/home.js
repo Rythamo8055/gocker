@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { state, can } from '../main.js';
 import { arrivalHint } from './move.js';
 import { withoutPreviews } from './previews.js';
+import { processCount } from './processes.js';
 import { appState, appIcon, deployState, deployTitle, deployMeta, lookTakeover, takeoverCard } from '../parts.js';
 
 export default async function home({ signal, refresh }) {
@@ -21,8 +22,8 @@ export default async function home({ signal, refresh }) {
     can('alerts.manage') ? quiet(get('/channels', { signal })) : null,
     can('monitoring.view') ? quiet(get('/alerts', { signal })) : null,
   ]);
-  const [items] = withoutPreviews(apps.items), bad = items.filter((a) => ['crashed', 'failed'].includes(a.state)), busy = items.filter((a) => a.state === 'deploying');
-  const lost = items.filter((a) => a.unchecked && a.state === 'running'), warned = alerts?.rules.some((r) => r.firing || r.servers.some((s) => s.firing));
+  const [items] = withoutPreviews(apps.items), all = apps.items.filter((a) => !a.preview.of), bad = all.filter((a) => ['crashed', 'failed'].includes(a.state)), busy = all.filter((a) => a.state === 'deploying');
+  const lost = all.filter((a) => a.unchecked && a.state === 'running'), warned = alerts?.rules.some((r) => r.firing || r.servers.some((s) => s.firing));
   const saved = new Map(); // the newest backup of every app and of the panel, they come newest first
   for (const b of backups?.items || []) if (b.status !== 'running' && !saved.has(b.kind + b.appId)) saved.set(b.kind + b.appId, b);
   const unsaved = [...saved.values()].some((b) => b.status === 'failed' && (!b.appId || apps.items.some((x) => x.id === b.appId))); // nobody can make a new one of a deleted app
@@ -114,7 +115,7 @@ export function watchUsage(signal) {
   look();
 }
 
-export const appCard = (a) => h('a', { class: 'card stack-s', href: '#/apps/' + a.id }, h('div', { class: 'row', style: 'flex-wrap:nowrap' }, appIcon(a), h('div', { class: 'grow' }, h('h3', { class: 'break' }, a.name), h('div', { class: 'small muted break' }, a.preview.title || (a.url ? a.url.replace(/^https?:\/\//, '') : a.repoName || a.image), a.serverName && ' · ' + a.serverName))), a.tags.length > 0 && h('div', { class: 'row', style: 'gap:.35rem' }, a.tags.map((x) => h('span', { class: 'tag' }, x))), h('div', { class: 'between' }, appState(a), a.current && h('span', { class: 'small faint' }, t('version {0}', 'sürüm {0}', a.current.number))), usageRow(a.id));
+export const appCard = (a) => h('a', { class: 'card stack-s', href: '#/apps/' + a.id }, h('div', { class: 'row', style: 'flex-wrap:nowrap' }, appIcon(a), h('div', { class: 'grow' }, h('h3', { class: 'break' }, a.name), h('div', { class: 'small muted break' }, a.preview.title || (a.url ? a.url.replace(/^https?:\/\//, '') : a.repoName || a.image), a.serverName && ' · ' + a.serverName))), a.tags.length > 0 && h('div', { class: 'row', style: 'gap:.35rem' }, a.tags.map((x) => h('span', { class: 'tag' }, x))), h('div', { class: 'between' }, appState(a), a.current && h('span', { class: 'small faint' }, t('version {0}', 'sürüm {0}', a.current.number))), processCount(a), usageRow(a.id));
 
 // Keeping "Only this machine" is a choice too. The access page remembers here that it was made.
 const decided = () => { try { return !!localStorage.getItem('gocker.access'); } catch { return false; } };

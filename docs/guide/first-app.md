@@ -179,6 +179,17 @@ In a project with several containers you choose the service first.
 
 When a version is replaced, Gocker keeps the end of what it wrote: up to 2 MB of text for each version and 5 MB on the disk for each app. The oldest goes first, and secret values are hidden. With the app its output is deleted too. To keep everything for longer, send it to a log service under **Settings → Logs and numbers**.
 
+## Several processes from the same code
+
+Many apps are more than a web page: a queue worker, a clock that starts jobs, a mail sender. They come from the same code and differ only in their command. Open the settings of the app and choose **Processes → Add a process**. Give it a name and a start command, such as `node worker.js`.
+
+- **Always the same version.** Gocker builds the version once and starts the processes with it. The app goes live only when all of them work with the new version. If one does not start, everything stays with the version from before. Going back takes them along too.
+- **Its own size.** A process has its own copies, limits, output and terminal, and you can stop and start it alone. Stopping or deleting the app takes its processes along.
+- **The same variables and files.** It gets those of the app. A variable you add to the process counts only there.
+- **On another machine, if you like.** A process can move to one of [your servers](servers.md) or run on several, like any app. When the app itself moves, its processes stay where they are.
+
+Not shared are the folders that the app keeps: a process has its own. So let them meet in a database or a queue. A copy for tests and previews of pull requests come without the processes, and `gocker export` leaves them out. A Compose project has its own services, so it needs none of this.
+
 ## Let an app sleep
 
 An app that is only visited now and then does not have to take memory all day. In its settings, choose a time under **Let it sleep when nobody visits**; 30 minutes suits most apps. When nobody came for that long, Gocker stops the app and the panel shows it as *Sleeping*. Its data stays.

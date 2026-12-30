@@ -545,6 +545,9 @@ func (s *Service) saveGroupEnv(ctx context.Context, p *core.Principal, id string
 		if err != nil {
 			return g, changed, late, err
 		}
+		if a.Follows != "" {
+			continue // it gets them with its app
+		}
 		if l := p.LevelOn(a); l >= core.LevelView && a.CurrentID != "" && !sameValues(before[a.ID], after) {
 			late = append(late, groupApp{a.ID, a.Name, l})
 		}

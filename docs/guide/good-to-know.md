@@ -9,6 +9,7 @@ Every tool has limits. These are the ones of Gocker, so that you find them here 
 
 - **Mailboxes.** Gocker sends mail through your SMTP account, it does not receive any.
 - **Several copies of a Compose project.** Compose projects run once.
+- **One stored folder for an app and its [processes](first-app.md#several-processes-from-the-same-code).** Each has its own.
 - **Apps of strangers on one machine.** Apps share a private network and can reach each other, unless their project [is kept apart](first-app.md#keep-a-project-apart). Even then the containers of one machine share its kernel. For people you do not trust, use a machine of their own.
 
 ## Limits

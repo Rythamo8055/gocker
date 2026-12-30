@@ -7,7 +7,7 @@ import { deployTitle } from '../parts.js';
 
 // promoteTo returns what makes the button of a version, or null when no other app could take it over.
 export async function promoteTo(a, signal) {
-  if (a.source !== 'git' || a.driver !== 'docker' || a.preview.of) return null;
+  if (a.source !== 'git' || a.driver !== 'docker' || a.preview.of || a.follows) return null;
   const { items } = await get(`/apps/${a.id}/targets`, { signal });
   if (!items.length) return null;
   return (d) => btn(t('Put live in another app', 'Başka bir uygulamada yayınla'), () => ask(d, items), { kind: 's' });

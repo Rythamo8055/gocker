@@ -4,12 +4,13 @@ import { t, tx, ago } from '../i18n.js';
 import { h, fill, btn, card, note, form, field, check, toast } from '../ui.js';
 import { appState } from '../parts.js';
 import { can } from '../main.js';
+import { withTheirs } from './processes.js';
 
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const request = (p) => p.url ? h('a', { href: p.url, target: '_blank', rel: 'noopener' }, `#${p.number} ${p.title}`) : `#${p.number} ${p.title}`;
 
 // withoutPreviews splits a list of apps: previews would push the real ones out of sight.
-export const withoutPreviews = (items) => [items.filter((a) => !a.preview.of), items.filter((a) => a.preview.of)];
+export const withoutPreviews = (items) => [withTheirs(items.filter((a) => !a.preview.of)), items.filter((a) => a.preview.of)];
 
 // previewNote stands at the top of a preview.
 export const previewNote = (a) => a.preview.of && note('info', h('strong', { class: 'break' }, t('Preview of pull request', 'Şu pull request’in önizlemesi:'), ' ', request(a.preview)),

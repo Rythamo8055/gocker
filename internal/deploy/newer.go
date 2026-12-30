@@ -286,7 +286,7 @@ type newsView struct {
 }
 
 func (s *Service) newsView(app core.App, n store.ImageNews) *newsView {
-	if app.Driver != core.DriverDocker || app.HasCode() || strings.Contains(app.Image, "@") { // a checksum always means the same content
+	if app.Driver != core.DriverDocker || app.HasCode() || app.Follows != "" || strings.Contains(app.Image, "@") { // a checksum always means the same content
 		return nil
 	}
 	v := newsView{}
