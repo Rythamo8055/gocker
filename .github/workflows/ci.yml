@@ -52,6 +52,9 @@ jobs:
       - name: Formatting
         if: matrix.part == 'rest'
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: No library with a known hole # the Go team's list, only what Gocker really calls
+        if: matrix.part == 'rest'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Every name in the pages exists # they have no build step that would notice
         if: matrix.part == 'rest'
         run: scripts/pages.sh

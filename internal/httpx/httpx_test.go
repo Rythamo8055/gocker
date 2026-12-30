@@ -261,3 +261,11 @@ func TestSecure(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyANameAsksForHTTPSNextTime(t *testing.T) {
+	for host, want := range map[string]bool{"panel.example.com": true, "panel.example.com:8443": true, "203.0.113.5": false, "[2001:db8::1]:443": false, "localhost:7878": false, "x.localhost": false, "nas": false} {
+		if got := ownName(host); got != want {
+			t.Errorf("%s: %t", host, got)
+		}
+	}
+}

@@ -103,6 +103,17 @@ func recovery() gin.HandlerFunc {
 	})
 }
 
+// ownName tells whether a host is a name of its own. A number or localhost may serve other things without https at
+// other ports, and a browser would refuse those too.
+func ownName(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(host, ".")
+	_, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	return err != nil && strings.Contains(host, ".") && !strings.HasSuffix(host, ".localhost")
+}
+
 func headers() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
@@ -112,6 +123,9 @@ func headers() gin.HandlerFunc {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cross-Origin-Opener-Policy", "same-origin")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if Secure(c.Request) && ownName(c.Request.Host) {
+			h.Set("Strict-Transport-Security", "max-age=86400") // a day: whoever gives https up is not locked out for long
+		}
 		if strings.HasPrefix(c.Request.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
 		}
