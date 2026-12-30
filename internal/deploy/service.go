@@ -121,6 +121,7 @@ type Service struct {
 	slots chan struct{} // one per build that may run at the same time
 	hands chan struct{} // one per repair that may run at the same time
 	hauls chan struct{} // one per version on its way to another machine
+	wide  chan struct{} // one search through the output of all apps
 	wg    sync.WaitGroup
 
 	Usage   func() []metrics.AppUsage             // what the apps used at the last look; set both before Run
@@ -186,6 +187,7 @@ func New(o Options) *Service {
 		hands:    make(chan struct{}, maxRepairs),
 		hauls:    make(chan struct{}, 2),
 		lanes:    map[string]*lane{},
+		wide:     make(chan struct{}, 1),
 		down:     map[string]core.Text{},
 		quiets:   map[string]*quiet{},
 		draining: map[string]bool{},
@@ -371,6 +373,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.GET("/apps/:id/deployments", s.appDeployments)
 	api.GET("/apps/:id/logs", s.appLogs)
 	api.GET("/apps/:id/logs/search", s.searchLogs)
+	api.GET("/logs/search", s.searchAllLogs)
 	api.GET("/apps/:id/domains", s.listDomains)
 	api.POST("/apps/:id/domains", s.addDomain)
 	api.POST("/apps/:id/domains/ip", s.addIPName)

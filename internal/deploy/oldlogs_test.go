@@ -374,3 +374,30 @@ func (f *flakyLogs) Logs(ctx context.Context, id string, o core.LogOptions) (io.
 	}
 	return f.fakeDriver.Logs(ctx, id, o)
 }
+
+func TestSearchInEveryApp(t *testing.T) {
+	w := newWeb(t)
+	shop, blog := w.addApp(nil, nil, nil), w.addApp(nil, nil, nil)
+	one, two := w.live(shop.ID), w.live(blog.ID)
+	w.wrote(one.InstanceID, stamped(0, "started", "ERROR in the shop"))
+	w.wrote(two.InstanceID, stamped(5, "error in the blog", "bye"))
+	status, code, got := w.call("viewer", "GET", "/logs/search?q=error", "")
+	if status != http.StatusOK {
+		t.Fatalf("%d %s", status, code)
+	}
+	var lines []string
+	for _, x := range got["items"].([]any) {
+		l := x.(map[string]any)
+		lines = append(lines, fmt.Sprintf("%v %v", l["appId"], l["line"]))
+	}
+	same(t, lines, shop.ID+" ERROR in the shop", blog.ID+" error in the blog")
+	if _, _, got = w.call("viewer", "GET", "/logs/search?q=error&limit=1", ""); len(got["items"].([]any)) != 1 || got["more"] != true {
+		t.Errorf("%v", got)
+	}
+	if _, _, got = w.call("nobody", "GET", "/logs/search?q=error", ""); len(got["items"].([]any)) != 0 || len(got["missing"].([]any)) != 0 {
+		t.Errorf("a stranger learns %v", got)
+	}
+	if status, _, _ := w.call("viewer", "GET", "/logs/search?q=e", ""); status != 400 {
+		t.Errorf("one letter: %d", status)
+	}
+}

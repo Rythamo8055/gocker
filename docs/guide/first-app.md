@@ -179,6 +179,8 @@ In a project with several containers you choose the service first.
 
 When a version is replaced, Gocker keeps the end of what it wrote: up to 2 MB of text for each version and 5 MB on the disk for each app. The oldest goes first, and secret values are hidden. With the app its output is deleted too. To keep everything for longer, send it to a log service under **Settings → Logs and numbers**.
 
+To look for a text in the output of all your apps at once, open **Logs** and then **What the apps write**. You only see apps your role lets you view.
+
 ## Several processes from the same code
 
 Many apps are more than a web page: a queue worker, a clock that starts jobs, a mail sender. They come from the same code and differ only in their command. Open the settings of the app and choose **Processes → Add a process**. Give it a name and a start command, such as `node worker.js`.
