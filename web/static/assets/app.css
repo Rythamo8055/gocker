@@ -229,3 +229,5 @@ code, .mono { unicode-bidi: isolate; }
 [dir="rtl"] .turn { transform: scaleX(-1); }
 [dir="rtl"] :is(select.input, select.lang-pick) { background-position: left .8rem center; }
 .lang-many { text-align: start; } .langs { max-height: min(56dvh, 30rem); overflow-y: auto; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); } .langs .choice { padding: .6rem .8rem; } .langs [aria-current] { border-color: var(--navy); }
+/* a long page of settings */
+.toc { display: flex; flex-wrap: wrap; gap: .4rem; } .group { display: flex; flex-direction: column; gap: 1.25rem; scroll-margin-top: 1rem; } .group > h2 { font-size: 1.15rem; } .group > :empty { display: none; } .form details { border-top: 1px solid var(--line); padding-top: .6rem; } .form details > .stack { margin-top: 0; }
