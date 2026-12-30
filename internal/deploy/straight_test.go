@@ -35,7 +35,8 @@ func TestStarGoesStraight(t *testing.T) {
 	own := &tls.Certificate{Leaf: &x509.Certificate{NotAfter: time.Now().Add(time.Hour)}}
 	certs := map[string]*tls.Certificate{}
 	b.o.Kept = func(host string) *tls.Certificate { return certs[host] }
-	b.serverAnswers = func(context.Context, core.App, string) bool { return true }
+	watched := make(chan struct{}, 10)
+	b.serverAnswers = func(context.Context, core.App, string) bool { watched <- struct{}{}; return false }
 
 	far := b.addApp(func(a *core.App) { a.ServerID = "srv_far" }, nil, nil)
 	near := b.addApp(nil, nil, nil)
@@ -81,6 +82,7 @@ func TestStarGoesStraight(t *testing.T) {
 	if p = read(w.ok("owner", "POST", star, `{"on":true,"sure":true}`)); !p.Done || !p.Item.Straight {
 		t.Fatalf("%+v", p)
 	}
+	<-watched // the look at the record in the background has ended, and nothing else writes the state for five seconds
 	if !slices.Contains(hostsOf(fronts.of("srv_far")), "*.example.com") {
 		t.Errorf("the server does not know the name: %v", hostsOf(fronts.of("srv_far")))
 	}
