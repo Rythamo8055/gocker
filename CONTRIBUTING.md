@@ -2,7 +2,7 @@
 
 You do not have to write code. A clear report, a better sentence or a word that sounds wrong in your language helps as much. Write in English or Turkish.
 
-**Something does not work?** Open an [issue](https://github.com/boracomet/gocker/issues/new/choose) with the version (`gocker version`), the system, and what you did. Leave out passwords, keys and the addresses of real servers. For a security hole read [SECURITY.md](SECURITY.md) instead.
+**Something does not work?** Open an [issue](https://github.com/boracomet/gocker/issues/new/choose) with the version (`gocker version`), the system, and what you did. Leave out passwords, keys and the addresses of real servers. For a security hole read [SECURITY.md](SECURITY.md) instead. How we talk with each other is in the [code of conduct](CODE_OF_CONDUCT.md).
 
 **An idea?** Tell us first what you wanted to do and where you got stuck. Please ask before you write something large, so that your work is not in vain.
 
@@ -22,7 +22,7 @@ Tests that need Docker, another machine or the internet are skipped unless you a
 What we look for in a change:
 
 - **One thing at a time**, with a test that fails without it.
-- **Few resources.** No new library when a few lines do, and nothing that works in the background while nobody needs it.
+- **Few resources.** No new library when a few lines do, and nothing that works in the background while nobody needs it. `scripts/budget.sh` fails when an empty panel needs more memory than it may.
 - **Words anyone understands.** Every sentence people see is written in English and Turkish side by side in the code. `go test ./internal/lang` says which of the other languages miss it.
 - **All systems.** Linux, macOS, Windows and FreeBSD; if something cannot work on one of them, the panel says so in plain words.
 

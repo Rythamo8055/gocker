@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Only one of them: holes, recipes, catalog, share, podman, vault, git, movein, takeover, everyday, storages or laravel"
+        description: "Only one of them: holes, recipes, catalog, share, podman, vault, git, movein, takeover, everyday, storages, fuzz or laravel"
         default: ""
   schedule:
     - cron: "17 3 * * 1"
@@ -91,6 +91,30 @@ jobs:
         env:
           GOCKER_EVERYDAY_TEST: "1"
         run: go test -count=1 -timeout 28m -v -run TestRealEveryday ./cmd/gocker
+
+  fuzz:
+    name: What strangers send, made up at random
+    if: inputs.only == '' || inputs.only == 'fuzz'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Three minutes for each
+        run: |
+          bad=0
+          for f in $(grep -rlE '^func Fuzz' --include='*_test.go' .); do
+            for name in $(grep -oE '^func Fuzz[A-Za-z]+' "$f" | cut -d' ' -f2); do
+              echo "== $f $name"
+              go test "./$(dirname "$f")" -run XXX -fuzz "^$name\$" -fuzztime 3m > out.txt 2>&1 || { bad=1; cat out.txt; } # it prints the input that did it
+              tail -n 2 out.txt
+            done
+          done
+          exit $bad
 
   storages:
     name: Backups to Nextcloud, Apache and FTP servers
