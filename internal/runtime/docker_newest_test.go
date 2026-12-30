@@ -89,7 +89,7 @@ func TestNewest(t *testing.T) {
 	}
 
 	d.opts.Logins = func(context.Context) []Login {
-		return []Login{{"docker.io", "hubber", "hubpass"}, {host, "me", "right"}}
+		return []Login{{Host: "docker.io", Username: "hubber", Password: "hubpass"}, {Host: host, Username: "me", Password: "right"}}
 	}
 	for _, kind := range []string{"basic", "bearer"} {
 		f.wants, f.asked = kind, nil
@@ -109,7 +109,7 @@ func TestPasswordsGoToNoOpenAddress(t *testing.T) {
 	f := &fakeRegistry{digest: someDigest, wants: "bearer"}
 	srv := httptest.NewTLSServer(f)
 	defer srv.Close()
-	a := asker{web: srv.Client(), base: srv.URL, path: "me/app", tag: "1.2", login: &Login{"x", "me", "right"}}
+	a := asker{web: srv.Client(), base: srv.URL, path: "me/app", tag: "1.2", login: &Login{Host: "x", Username: "me", Password: "right"}}
 	if got, err := a.ask(bg); err == nil || len(f.asked) != 1 {
 		t.Errorf("%q %q", got, f.asked)
 	}

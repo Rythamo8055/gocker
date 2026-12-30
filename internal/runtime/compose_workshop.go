@@ -256,8 +256,7 @@ func (w *workshop) config(ctx context.Context, p *project, log io.Writer) (*comp
 }
 
 // signIn lets the docker command in the workshop use the sign-ins for private images.
-func (w *workshop) signIn(ctx context.Context) error {
-	all := w.d.logins(ctx)
+func (w *workshop) signIn(ctx context.Context, all []Login) error {
 	if len(all) == 0 {
 		return nil
 	}

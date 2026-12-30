@@ -9,13 +9,15 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/boracomet/gocker/internal/core"
 )
 
-// Login is a sign-in for a registry with private images.
-type Login struct{ Host, Username, Password string }
+// Login is a sign-in for a registry with private images. With a Path it is only for the images below that, such as
+// those of one organization.
+type Login struct{ Host, Path, Username, Password string }
 
 const hubServer = "https://index.docker.io/v1/" // the name Docker itself uses for its Hub
 
@@ -52,19 +54,64 @@ func (d *Docker) logins(ctx context.Context) []Login {
 	return d.opts.Logins(ctx)
 }
 
-// withLogin adds the sign-in for the registry of an image to a request, and only that one.
-func (d *Docker) withLogin(ctx context.Context, name string) http.Header {
-	host := registryOf(name)
-	for _, l := range d.logins(ctx) {
-		if l.Host == host {
-			raw, _ := json.Marshal(l.auth())
-			return http.Header{"X-Registry-Auth": {base64.URLEncoding.EncodeToString(raw)}}
+// loginFor picks the sign-in for an image, nil when there is none: of those that fit its name the most exact one.
+func loginFor(all []Login, image string) *Login {
+	name, _ := splitImage(image)
+	host, path := registryOf(name), strings.ToLower(name)
+	if first, rest, more := strings.Cut(path, "/"); more && (host != "docker.io" || strings.HasSuffix(first, "docker.io")) {
+		path = rest
+	}
+	if host == "docker.io" && !strings.Contains(path, "/") {
+		path = "library/" + path
+	}
+	var best *Login
+	for i, l := range all {
+		if l.Host == host && (l.Path == "" || strings.HasPrefix(path+"/", l.Path+"/")) && (best == nil || len(l.Path) > len(best.Path)) {
+			best = &all[i]
 		}
 	}
-	return nil
+	return best
 }
 
-// buildLogins is the same for a build, which may use images from several registries.
+// oneEach leaves one sign-in for every registry, because a build cannot carry more: the one for the first of these
+// images that has any, else the one for the whole registry.
+func oneEach(all []Login, images []string) []Login {
+	var out []Login
+	add := func(l Login) {
+		if !slices.ContainsFunc(out, func(o Login) bool { return o.Host == l.Host }) {
+			out = append(out, l)
+		}
+	}
+	for _, image := range images {
+		if l := loginFor(all, image); image != "" && l != nil {
+			add(*l)
+		}
+	}
+	for _, l := range all {
+		if l.Path == "" {
+			add(l)
+		}
+	}
+	for _, l := range all {
+		add(l)
+	}
+	return out
+}
+
+// crowded tells whether a registry has more than one sign-in.
+func crowded(all []Login) bool { return len(oneEach(all, nil)) < len(all) }
+
+// withLogin adds the sign-in for an image to a request, and only that one.
+func (d *Docker) withLogin(ctx context.Context, name string) http.Header {
+	l := loginFor(d.logins(ctx), name)
+	if l == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(l.auth())
+	return http.Header{"X-Registry-Auth": {base64.URLEncoding.EncodeToString(raw)}}
+}
+
+// buildLogins is the same for a build, which may use images from several registries. There is one for each.
 func buildLogins(all []Login) http.Header {
 	if len(all) == 0 {
 		return nil

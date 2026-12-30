@@ -416,7 +416,16 @@ func (c *Compose) build(ctx context.Context, r core.BuildRequest, base string, l
 	if err := w.put(ctx, "", note{"final.json", raw}); err != nil {
 		return v, err
 	}
-	if err := w.signIn(ctx); err != nil {
+	logins := c.d.logins(ctx)
+	if crowded(logins) { // compose takes only one for each registry, so what the others open has to be here before
+		stages, err := stagesIn(base + ".tar.gz")
+		if err != nil {
+			return v, err
+		}
+		c.d.refreshBases(ctx, stages, log)
+		logins = oneEach(logins, bases(stages))
+	}
+	if err := w.signIn(ctx, logins); err != nil {
 		return v, err
 	}
 	env := []string{"DOCKER_CONFIG=" + workDir, "BUILDX_NO_DEFAULT_ATTESTATIONS=1", "BUILDKIT_PROGRESS=plain"}

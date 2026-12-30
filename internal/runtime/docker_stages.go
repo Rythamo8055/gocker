@@ -22,6 +22,15 @@ type stage struct {
 	base string // the image; "" when it is an earlier stage or cannot be told
 }
 
+// bases are the images that stages build on.
+func bases(stages []stage) []string {
+	var out []string
+	for _, s := range stages {
+		out = append(out, s.base)
+	}
+	return out
+}
+
 var heredoc = lazyre.New(`(?:^|\s)\d*<<-?["']?([A-Za-z_][A-Za-z0-9_]*)["']?(?:\s|$)`)
 
 // findStages reads the FROM instructions. args are the build variables that are passed on.

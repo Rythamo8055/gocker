@@ -320,7 +320,7 @@ A project keeps apps together that belong together, each of its environments (Li
 
 ## Private images — `internal/registry`
 
-All *(settings.manage)*. `GET /registries` → `{items: [{id, host, username, createdAt}]}`; `PUT /registries` *confirm* `{host, username, password}` tries the sign-in and keeps it, one per address; `DELETE /registries/:id` *confirm*. A password is never returned and only sent to its own registry. A sign-in is for the whole panel: everybody who may create apps, or change the code or the image of one, can use every image it opens. Use a token that may only read what is needed.
+All *(settings.manage)*. `GET /registries` → `{items: [{id, host, username, createdAt}]}`; `PUT /registries` *confirm* `{host, username, password, replace?}` tries the sign-in and keeps it, one per address. `host` may have a path behind it, such as `ghcr.io/my-company`: the sign-in then only counts for the images below it, and of several that fit an image the longest wins. If there is one for the same address, the answer is `409 registry_exists`, unless `replace` is true; `DELETE /registries/:id` *confirm*. A password is never returned and only sent to its own registry. A sign-in is for the whole panel: everybody who may create apps, or change the code or the image of one, can use every image it opens. Use a token that may only read what is needed.
 
 ## Cloudflare — `internal/cloudflare`
 

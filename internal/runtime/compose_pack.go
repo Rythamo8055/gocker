@@ -154,6 +154,39 @@ func look(file string) (contents, error) {
 	}
 }
 
+// stagesIn reads the FROM instructions of every Dockerfile in an archive. Which of them compose will use is not asked.
+func stagesIn(file string) ([]stage, error) {
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	zip, err := gzip.NewReader(f)
+	if err != nil {
+		return nil, err
+	}
+	var out []stage
+	for in, n := tar.NewReader(zip), 0; n < 50; {
+		h, err := in.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		name := strings.ToLower(path.Base(h.Name))
+		if h.Typeflag != tar.TypeReg || h.Size > 256<<10 || !strings.Contains(name, "dockerfile") && !strings.Contains(name, "containerfile") {
+			continue
+		}
+		text, err := io.ReadAll(in)
+		if err != nil {
+			return nil, err
+		}
+		out, n = append(out, findStages(string(text), nil)...), n+1
+	}
+	return out, nil
+}
+
 // seen sums up what the files at rel look like, "" when the version has none there.
 func (c contents) seen(rel string) string {
 	sum, any := sha256.New(), false

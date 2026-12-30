@@ -64,7 +64,6 @@ func (d *Docker) Build(ctx context.Context, r core.BuildRequest, log io.Writer) 
 		tag:    imagePrefix + r.App.Slug + ":" + strconv.Itoa(r.Number) + "-" + core.NewSecret(10),
 		labels: labels{labelImagePanel: panel, labelImageApp: r.App.ID, labelImageDeployment: r.DeploymentID},
 		args:   args,
-		logins: d.logins(ctx),
 
 		secrets: secrets,
 	}
@@ -84,7 +83,8 @@ func (d *Docker) Build(ctx context.Context, r core.BuildRequest, log io.Writer) 
 		return "", errSecretsNeedBuildKit
 	}
 	stages := findStages(dockerfile, args)
-	d.refreshBases(ctx, stages, log)
+	job.logins = oneEach(d.logins(ctx), bases(stages))
+	d.refreshBases(ctx, stages, log) // each with the sign-in that fits it, so the build finds them here
 	if docker == "" {
 		dockerfile = markStages(dockerfile, stages, panel)
 		defer d.pruneStages(ctx, e, panel)

@@ -172,6 +172,12 @@ Whoever may change the settings of the panel can give a project limits on its pa
 
 > Docker Hub and other registries limit how much you may download without an account. When that happens, Gocker says so. A sign-in under **Settings → Private images** helps.
 
+### Several sign-ins for one registry
+
+Two organizations at the same registry often need two tokens. Write behind the address what a sign-in is for: `ghcr.io/my-company` counts for all images below that name, `ghcr.io/my-company/shop` only for that one, and `ghcr.io` for everything else there. Gocker picks the one that fits the name of an image best.
+
+A build can carry only one sign-in for each registry. The images named in `FROM` may still come from several organizations: Gocker downloads them beforehand, each with its own sign-in. A private image that is only named in `COPY --from` has to belong to the same organization as the first `FROM` image of that registry.
+
 ## Only pages, without a program
 
 A site of finished pages, such as plain HTML or what Vite and Astro build, needs no program of its own. When you choose **Directly on this machine** for it, or `--no-container` on the command line, Gocker serves the files itself. In our measurement ten such sites took no noticeable memory; before, each had a program of 11 MB. In a container each site has its own small nginx, which can also run on your other servers.

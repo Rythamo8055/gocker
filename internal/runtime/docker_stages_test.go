@@ -57,7 +57,7 @@ func TestBuildRefreshesBaseImages(t *testing.T) {
 	f := newFakeEngine(t)
 	d := f.driver(t.TempDir())
 	d.opts.Logins = func(context.Context) []Login {
-		return []Login{{"docker.io", "hubber", "hubpass"}}
+		return []Login{{Host: "docker.io", Username: "hubber", Password: "hubpass"}}
 	}
 	f.images[appImage], f.buildReply, f.pullStream = ownImage(panelOf(t, d), "app_1"), `{"stream":"ok\n"}`, `{"status":"Pull complete"}`
 	const base = "example-docker.io/team/node"

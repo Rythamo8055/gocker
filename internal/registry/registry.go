@@ -42,7 +42,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 
 type entry struct {
 	ID        string `json:"id"`
-	Host      string `json:"host"`
+	Host      string `json:"host"` // with a path behind it when it is only for the images there, such as ghcr.io/my-company
 	Username  string `json:"username"`
 	CreatedAt int64  `json:"createdAt"`
 	secret    string
@@ -65,6 +65,11 @@ func (s *Service) all(ctx context.Context) ([]entry, error) {
 	return out, rows.Err()
 }
 
+func login(place, user, password string) runtime.Login {
+	host, path, _ := strings.Cut(place, "/")
+	return runtime.Login{Host: host, Path: path, Username: user, Password: password}
+}
+
 func scope(host string) string { return "registry:" + host }
 
 // Logins returns every sign-in that can be read, for the driver.
@@ -81,7 +86,7 @@ func (s *Service) Logins(ctx context.Context) []runtime.Login {
 			slog.Error("the password of a registry cannot be read", "registry", e.Host, "err", err)
 			continue
 		}
-		out = append(out, runtime.Login{Host: e.Host, Username: e.Username, Password: pass})
+		out = append(out, login(e.Host, e.Username, pass))
 	}
 	return out
 }
@@ -95,15 +100,29 @@ func (s *Service) list(c *gin.Context) {
 	httpx.OK(c, gin.H{"items": all})
 }
 
-var hostPattern = lazyre.New(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
+var (
+	hostPattern = lazyre.New(`^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$`)
+	pathPattern = lazyre.New(`^[a-z0-9]+([._-]+[a-z0-9]+)*(/[a-z0-9]+([._-]+[a-z0-9]+)*)*$`)
+)
 
-// cleanHost turns what people paste into the name that stands at the beginning of an image.
+// cleanHost turns what people paste into what stands at the beginning of an image: a registry, or one part of it.
 func cleanHost(in string) (string, bool) {
 	h := strings.ToLower(strings.TrimSpace(in))
 	h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
-	h, _, _ = strings.Cut(h, "/")
+	h, path, _ := strings.Cut(h, "/")
+	if path = strings.Trim(path, "/"); path == "v1" || path == "v2" { // where its programs talk to it
+		path = ""
+	}
+	if path != "" {
+		if len(path) > 200 || !pathPattern.MatchString(path) {
+			return "", false
+		}
+		path = "/" + path
+	}
 	switch h {
-	case "", Hub, "hub.docker.com", "index.docker.io", "registry-1.docker.io", "registry.hub.docker.com":
+	case Hub:
+		return Hub + path, true
+	case "", "hub.docker.com", "index.docker.io", "registry-1.docker.io", "registry.hub.docker.com":
 		return Hub, in != ""
 	}
 	name, port := h, ""
@@ -114,7 +133,25 @@ func cleanHost(in string) (string, bool) {
 	if !hostPattern.MatchString(name) || !strings.Contains(name, ".") && port == "" && name != "localhost" || strings.Trim(port, ":0123456789") != "" {
 		return "", false
 	}
-	return name + port, true
+	return name + port + path, true
+}
+
+// taken returns an error when there is a sign-in for host already: its password could not be brought back.
+func (s *Service) taken(ctx context.Context, host string) error {
+	all, err := s.all(ctx)
+	if err != nil {
+		return err
+	}
+	for _, e := range all {
+		if e.Host != host {
+			continue
+		}
+		return core.Conflict("registry_exists", core.Tf(
+			"There is already a sign-in for {0}, with the user name {1}. If you replace it, its password is gone. To keep both, write behind the address what the new one is for, for example {2}.",
+			"{0} için zaten bir giriş var, kullanıcı adı {1}. Değiştirirseniz onun parolası gider. İkisini de tutmak için adresin arkasına yenisinin ne için olduğunu yazın, örneğin {2}.",
+			host, e.Username, host+"/my-company"))
+	}
+	return nil
 }
 
 func (s *Service) put(c *gin.Context) {
@@ -122,6 +159,7 @@ func (s *Service) put(c *gin.Context) {
 		Host     string `json:"host"`
 		Username string `json:"username"`
 		Password string `json:"password"`
+		Replace  bool   `json:"replace"` // the sign-in that is there for the same address
 	}
 	if !httpx.Bind(c, &in) {
 		return
@@ -130,7 +168,7 @@ func (s *Service) put(c *gin.Context) {
 	in.Username = strings.TrimSpace(in.Username)
 	switch {
 	case !ok:
-		httpx.Fail(c, core.Bad("host", "bad_host", core.T("Type the address of the registry, for example ghcr.io.", "Deponun adresini yazın, örneğin ghcr.io.")))
+		httpx.Fail(c, core.Bad("host", "bad_host", core.T("Type the address of the registry, for example ghcr.io or ghcr.io/my-company.", "Deponun adresini yazın, örneğin ghcr.io ya da ghcr.io/sirketim.")))
 		return
 	case in.Username == "" || len(in.Username) > 200:
 		httpx.Fail(c, core.Bad("username", "missing_username", core.T("Type the user name.", "Kullanıcı adını yazın.")))
@@ -141,13 +179,28 @@ func (s *Service) put(c *gin.Context) {
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 40*time.Second)
 	defer cancel()
-	if err := s.o.Try(ctx, runtime.Login{Host: host, Username: in.Username, Password: in.Password}); err != nil {
+	if !in.Replace {
+		if err := s.taken(ctx, host); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
+	if err := s.o.Try(ctx, login(host, in.Username, in.Password)); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	_, err := s.o.Store.DB.ExecContext(ctx, `INSERT INTO registries (id, host, username, secret_enc, created_at) VALUES (?,?,?,?,?)
-		ON CONFLICT (host) DO UPDATE SET username=excluded.username, secret_enc=excluded.secret_enc`,
-		core.NewID("reg"), host, in.Username, s.o.Store.Box.Seal(scope(host), in.Password), core.Now())
+	then := `DO NOTHING`
+	if in.Replace {
+		then = `DO UPDATE SET username=excluded.username, secret_enc=excluded.secret_enc`
+	}
+	res, err := s.o.Store.DB.ExecContext(ctx, `INSERT INTO registries (id, host, username, secret_enc, created_at) VALUES (?,?,?,?,?)
+		ON CONFLICT (host) `+then, core.NewID("reg"), host, in.Username, s.o.Store.Box.Seal(scope(host), in.Password), core.Now())
+	if err == nil {
+		var n int64
+		if n, err = res.RowsAffected(); err == nil && n == 0 { // somebody else was faster
+			err = s.taken(ctx, host)
+		}
+	}
 	if err != nil {
 		httpx.Fail(c, err)
 		return

@@ -57,9 +57,16 @@ export default async function settings({ params, signal, refresh }) {
 
   // Sign-ins for places with private images. The password only goes in, never out again.
   async function registries() {
-    const { items } = await get('/registries', { signal }), name = (host) => host === 'docker.io' ? 'Docker Hub' : host;
-    const edit = (r) => dialog(r ? name(r.host) : t('Add a registry', 'Depo ekle'), (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => { await put('/registries', { host: r?.host || v.host, username: v.username, password: v.password }); close(); toast(t('Saved. The sign-in works.', 'Kaydedildi. Giriş çalışıyor.')); refresh(); } },
-      !r && field('host', t('Address', 'Adres'), { required: true, placeholder: 'ghcr.io', autocapitalize: 'none', help: t('Docker Hub: docker.io · GitHub: ghcr.io · GitLab: registry.gitlab.com', 'Docker Hub: docker.io · GitHub: ghcr.io · GitLab: registry.gitlab.com') }),
+    const { items } = await get('/registries', { signal }), name = (host) => host.replace(/^docker\.io(?=\/|$)/, 'Docker Hub');
+    const edit = (r) => dialog(r ? name(r.host) : t('Add a registry', 'Depo ekle'), (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async (v) => {
+      const save = (replace) => put('/registries', { host: r?.host || v.host, username: v.username, password: v.password, replace });
+      try { await save(!!r); } catch (e) {
+        if (e.code !== 'registry_exists') throw e;
+        if (!await confirm(t('Replace this sign-in?', 'Bu giriş değiştirilsin mi?'), e.message, t('Replace', 'Değiştir'), { danger: true })) return;
+        await save(true);
+      }
+      close(); toast(t('Saved. The sign-in works.', 'Kaydedildi. Giriş çalışıyor.')); refresh(); } },
+      !r && field('host', t('Address', 'Adres'), { required: true, placeholder: 'ghcr.io', autocapitalize: 'none', help: [t('Docker Hub: docker.io · GitHub: ghcr.io · GitLab: registry.gitlab.com', 'Docker Hub: docker.io · GitHub: ghcr.io · GitLab: registry.gitlab.com'), h('br'), t('Only for the images of one organization: ghcr.io/my-company. The address that fits an image best counts.', 'Yalnızca bir kuruluşun imajları için: ghcr.io/sirketim. Bir imaja en iyi uyan adres geçerlidir.')] }),
       field('username', t('User name', 'Kullanıcı adı'), { required: true, value: r?.username || '', autocomplete: 'off', autocapitalize: 'none' }), field('password', t('Access token or password', 'Erişim anahtarı ya da parola'), { type: 'password', required: true, autocomplete: 'off', help: t('A token that may only read is enough.', 'Yalnızca okuma izni olan bir anahtar yeterlidir.') })));
     const remove = async (r) => { if (await confirm(t('Delete {0}?', '{0} silinsin mi?', name(r.host)), t('Apps that run keep running, but their private images can no longer be downloaded.', 'Çalışan uygulamalar çalışmaya devam eder ama özel imajları artık indirilemez.'), t('Delete', 'Sil'), { danger: true })) { await del('/registries/' + r.id); refresh(); } };
     return h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Private images', 'Özel imajlar')), btn(t('Add', 'Ekle'), () => edit(), { icon: 'plus', kind: 's' })), h('p', { class: 'muted', style: 'padding:0 1.25rem .8rem' }, t('Gocker signs in here when an app uses a private image. The password is kept encrypted and only goes to this registry.', 'Bir uygulama özel bir imaj kullandığında Gocker buraya giriş yapar. Parola şifreli saklanır ve yalnızca bu depoya gönderilir.')), h('p', { class: 'muted', style: 'padding:0 1.25rem .8rem' }, t('Everybody who may create apps, or change the code or the image of one, can use every image this sign-in opens. So use a token that may only read what is needed.', 'Uygulama oluşturabilen ya da birinin kodunu veya imajını değiştirebilen herkes, bu girişin açtığı bütün imajları kullanabilir. Bu yüzden yalnızca gerekeni okuyabilen bir anahtar kullanın.')),

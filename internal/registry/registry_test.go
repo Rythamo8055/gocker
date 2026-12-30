@@ -55,12 +55,15 @@ func TestRegistries(t *testing.T) {
 		}
 	}
 	for _, body := range []string{
-		`{"host":"https://GHCR.io/me/","username":"me","password":"first"}`, `{"host":"ghcr.io","username":"me","password":"second"}`,
+		`{"host":"https://GHCR.io/v2/","username":"me","password":"first"}`, `{"host":"ghcr.io","username":"me","password":"second","replace":true}`,
 		`{"host":"hub.docker.com","username":"me","password":"hub"}`, `{"host":"10.0.0.5:5000","username":"me","password":"x"}`,
 	} {
 		if code, out := do("PUT", "/registries", body); code != 200 {
 			t.Errorf("%s: %d %s", body, code, out)
 		}
+	}
+	if code, out := do("PUT", "/registries", `{"host":"ghcr.io","username":"other","password":"third"}`); code != 409 || !strings.Contains(out, "registry_exists") || !strings.Contains(out, "ghcr.io/my-company") {
+		t.Errorf("a sign-in was replaced without asking: %d %s", code, out)
 	}
 	code, out := do("GET", "/registries", "")
 	if code != 200 || strings.Contains(out, "second") || strings.Contains(out, "secret") || strings.Count(out, `"host"`) != 3 {
@@ -83,5 +86,24 @@ func TestRegistries(t *testing.T) {
 	who.Caps = []core.Cap{core.CapMonitoring}
 	if code, _ := do("GET", "/registries", ""); code != 403 {
 		t.Error(code)
+	}
+}
+
+func TestCleanHost(t *testing.T) {
+	for in, want := range map[string]string{
+		"ghcr.io": "ghcr.io", " https://GHCR.io/My-Company/ ": "ghcr.io/my-company", "ghcr.io/one/shop": "ghcr.io/one/shop", "registry.example.com:5000/a_b": "registry.example.com:5000/a_b",
+		"docker.io/team": "docker.io/team", "https://index.docker.io/v1/": "docker.io", "https://hub.docker.com/u/team": "docker.io", "https://registry.example.com/v2/": "registry.example.com",
+		"ghcr.io/one/app:1": "", "ghcr.io/one//app": "", "ghcr.io/../x": "", "team/app": "", "": "", "ghcr.io/" + strings.Repeat("a", 201): "",
+	} {
+		if got, ok := cleanHost(in); ok != (want != "") || ok && got != want {
+			t.Errorf("%q: %q %v, want %q", in, got, ok, want)
+		}
+	}
+}
+
+func TestSeveralSignInsForOneRegistry(t *testing.T) {
+	l := login("ghcr.io/one/shop", "me", "x")
+	if l.Host != "ghcr.io" || l.Path != "one/shop" || login("ghcr.io", "me", "x").Path != "" {
+		t.Errorf("%+v", l)
 	}
 }

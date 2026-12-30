@@ -49,11 +49,7 @@ func (d *Docker) Newest(ctx context.Context, image string) (string, error) {
 	}
 	a := asker{web: registryWeb(), tag: tag}
 	host := registryOf(name)
-	for _, l := range d.logins(ctx) {
-		if l.Host == host {
-			a.login = &l
-		}
-	}
+	a.login = loginFor(d.logins(ctx), name)
 	if host == "docker.io" {
 		a.base, a.path = "https://registry-1.docker.io", plainName(name)
 		if !strings.Contains(a.path, "/") {
