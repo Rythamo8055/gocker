@@ -150,7 +150,8 @@ const pickLang = (more) => dialog(t('Language', 'Dil'), (close) => {
   });
   const none = h('p', { class: 'muted', role: 'status', hidden: true }, t('No language found', 'Dil bulunamadı'));
   const find = (e) => { const want = plain(e.target.value.trim()); let n = 0; for (const [text, row] of rows) { row.hidden = !text.includes(want); n += !row.hidden; } none.hidden = n > 0; };
-  return [h('input', { class: 'input', type: 'search', 'aria-label': t('Search', 'Ara'), placeholder: t('Search', 'Ara'), autofocus: true, oninput: find }), more.length > 0 && h('p', { class: 'muted' }, t('A language with an arrow is downloaded when you choose it.', 'Oklu diller, seçtiğinizde indirilir.')), h('div', { class: 'choices langs' }, rows.map(([, row]) => row)), none];
+  const pick = (e) => { if (e.key !== 'Enter' || e.isComposing) return; e.preventDefault(); const left = rows.filter(([, row]) => !row.hidden); if (left.length === 1) left[0][1].click(); };
+  return [h('input', { class: 'input', type: 'search', 'aria-label': t('Search', 'Ara'), placeholder: t('Search', 'Ara'), autofocus: true, oninput: find, onkeydown: pick }), more.length > 0 && h('p', { class: 'muted' }, t('A language with an arrow is downloaded when you choose it.', 'Oklu diller, seçtiğinizde indirilir.')), h('div', { class: 'choices langs' }, rows.map(([, row]) => row)), none];
 });
 // langPick is a plain list while there are few languages, and one with a search when there are many. onpick gets the code.
 export function langPick(cls, onpick, more = []) {

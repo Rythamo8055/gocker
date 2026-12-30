@@ -1,14 +1,14 @@
 # Languages
 
-What Gocker speaks today, what is translated already and what still waits. This list is brought up to date with new versions.
+What Gocker speaks today and what still waits. This list is brought up to date with new versions.
 
 | | Languages |
 | --- | --- |
-| In Gocker now | 9 |
-| Translated, not in a release yet | 28 |
+| Part of Gocker | 9 |
+| Fetched when somebody chooses them | 28 |
 | Waiting | 128 |
 
-## In Gocker now
+## Part of Gocker
 
 The panel, its mails and the terminal speak these. Every sentence is there: a version is not released while one is missing. Everybody chooses their own language.
 
@@ -24,40 +24,40 @@ The panel, its mails and the terminal speak these. Every sentence is there: a ve
 | 日本語 | Japanese | `ja` |
 | 한국어 | Korean | `ko` |
 
-## Translated, not in a release yet
+## Fetched when somebody chooses them
 
-These cannot be chosen in the panel yet. The number says how much of the text was translated; what is missing would be shown in English. Sentences that are newer than a translation are not counted.
+Choose one in the panel like any other. Gocker then fetches its file from this repository, checks it and keeps it, so the program stays small. That needs the internet once, and again after an update. Hebrew, Arabic, Persian and Urdu run from right to left. The number says how much of the text is translated; the rest shows in English.
 
 | Language | In English | Code | Translated |
 | --- | --- | --- | --- |
-| العربية | Arabic (Modern Standard) | `ar` | 99% |
-| فارسی | Persian | `fa` | 99% |
-| עברית | Hebrew | `he` | 99% |
-| اردو | Urdu | `ur` | 99% |
-| हिन्दी | Hindi | `hi` | 99% |
-| Русский | Russian | `ru` | 99% |
-| Italiano | Italian | `it` | 99% |
-| Nederlands | Dutch | `nl` | 99% |
-| Polski | Polish | `pl` | 99% |
-| Українська | Ukrainian | `uk` | 99% |
-| Bahasa Indonesia | Indonesian | `id` | 99% |
-| Tiếng Việt | Vietnamese | `vi` | 99% |
-| বাংলা | Bengali | `bn` | 99% |
-| ไทย | Thai | `th` | 99% |
-| Svenska | Swedish | `sv` | 99% |
-| Čeština | Czech | `cs` | 99% |
-| Română | Romanian | `ro` | 99% |
-| Ελληνικά | Greek | `el` | 99% |
-| Magyar | Hungarian | `hu` | 99% |
-| Dansk | Danish | `da` | 99% |
-| Suomi | Finnish | `fi` | 99% |
-| Norsk bokmål | Norwegian Bokmål | `nb` | 99% |
-| Slovenčina | Slovak | `sk` | 99% |
-| Български | Bulgarian | `bg` | 99% |
-| Hrvatski | Croatian | `hr` | 99% |
-| Српски | Serbian (Cyrillic) | `sr` | 99% |
-| Lietuvių | Lithuanian | `lt` | 99% |
-| Latviešu | Latvian | `lv` | 99% |
+| العربية | Arabic (Modern Standard) | `ar` | 97% |
+| فارسی | Persian | `fa` | 97% |
+| עברית | Hebrew | `he` | 97% |
+| اردو | Urdu | `ur` | 97% |
+| हिन्दी | Hindi | `hi` | 97% |
+| Русский | Russian | `ru` | 97% |
+| Italiano | Italian | `it` | 98% |
+| Nederlands | Dutch | `nl` | 98% |
+| Polski | Polish | `pl` | 97% |
+| Українська | Ukrainian | `uk` | 98% |
+| Bahasa Indonesia | Indonesian | `id` | 97% |
+| Tiếng Việt | Vietnamese | `vi` | 97% |
+| বাংলা | Bengali | `bn` | 97% |
+| ไทย | Thai | `th` | 97% |
+| Svenska | Swedish | `sv` | 98% |
+| Čeština | Czech | `cs` | 98% |
+| Română | Romanian | `ro` | 97% |
+| Ελληνικά | Greek | `el` | 98% |
+| Magyar | Hungarian | `hu` | 97% |
+| Dansk | Danish | `da` | 98% |
+| Suomi | Finnish | `fi` | 97% |
+| Norsk bokmål | Norwegian Bokmål | `nb` | 98% |
+| Slovenčina | Slovak | `sk` | 98% |
+| Български | Bulgarian | `bg` | 97% |
+| Hrvatski | Croatian | `hr` | 98% |
+| Српски | Serbian (Cyrillic) | `sr` | 97% |
+| Lietuvių | Lithuanian | `lt` | 98% |
+| Latviešu | Latvian | `lv` | 98% |
 
 ## Waiting
 
@@ -67,4 +67,4 @@ Traditional Chinese (Taiwan), Slovenian, Estonian, Catalan, Azerbaijani (Latin),
 
 English and Turkish are written together with the program. The other languages are translated by AI programs. Then a script looks at every sentence: values, commands and addresses have to be unchanged, and the script of the language has to be the right one. No script can tell whether a sentence sounds natural, and not every language was read by somebody who speaks it.
 
-So your eyes help most. If a word sounds wrong in your language, [open an issue](https://github.com/boracomet/gocker/issues) or send a pull request. The files of the languages in use are in [`internal/lang`](../internal/lang): the English sentence on the left, yours on the right. If your language is not in any list, ask for it.
+So your eyes help most. If a word sounds wrong in your language, [open an issue](https://github.com/boracomet/gocker/issues) or send a pull request. The files are in [`internal/lang`](../internal/lang) and [`internal/lang/new`](../internal/lang/new): the English sentence on the left, yours on the right. If your language is not in any list, ask for it.
