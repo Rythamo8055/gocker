@@ -165,7 +165,7 @@ func TestAnAppTakesOnlyWhatItNeeds(t *testing.T) {
 		t.Errorf("%v", out)
 	}
 	is(app.ID, "DB REGION", "PAY_KEY")
-	if env := w.spec(w.live(app.ID)).Env; value(env, "DB") != "live-db" || value(env, "REGION") != "eu" || value(env, "PAY_KEY") != "" {
+	if env := w.spec(w.live(app.ID)).Env; value(env, "DB") != "live-db" || value(env, "REGION") != "eu" || value(env, "PAY_KEY") != "missing" {
 		t.Errorf("it started with %v", env)
 	}
 
@@ -202,7 +202,7 @@ func TestAnAppTakesOnlyWhatItNeeds(t *testing.T) {
 	// A new app can be asked at once, and its copy and its processes keep to that.
 	made := w.ok("owner", "POST", "/apps", `{"name":"New","source":"image","image":"nginx","environmentId":"`+envs[0]+`","takes":["DB"]}`)
 	d := w.wait(item(made, "deployment", "id").(string))
-	if env := w.spec(d).Env; value(env, "DB") != "live-db" || value(env, "PAY_KEY") != "" || value(env, "REGION") != "" {
+	if env := w.spec(d).Env; value(env, "DB") != "live-db" || value(env, "PAY_KEY") != "missing" || value(env, "REGION") != "missing" {
 		t.Errorf("it started with %v", env)
 	}
 	from := item(made, "item", "id").(string)
