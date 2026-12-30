@@ -14,7 +14,7 @@ export const go = (path) => { if (location.hash === '#' + path) route(); else { 
 const routes = [
   ['', 'home', null, 'home'],
   ['apps', 'apps', null, 'apps'], ['apps/new', 'newapp', 'apps.create', 'apps'], ['apps/movein', 'movein', 'settings.manage', 'apps'], ['takeover', 'takeover', 'host.run', 'apps'], ['apps/:id', 'app', null, 'apps'], ['apps/:id/:tab', 'app', null, 'apps'], ['apps/:id/:tab/:sub', 'app', null, 'apps'],
-  ['projects', 'projects', null, 'apps'], ['projects/:id', 'projects', null, 'apps'],
+  ['projects', 'projects', null, 'projects'], ['projects/:id', 'projects', null, 'projects'],
   ['repos', 'repos', null, 'repos'], ['repos/:id', 'repos', null, 'repos'],
   ['monitoring', 'monitoring', 'monitoring.view', 'monitoring'],
   ['sites', 'sites', null, 'sites'], ['sites/:tab', 'sites', null, 'sites'], ['sites/:tab/:id', 'sites', null, 'sites'],
@@ -33,7 +33,7 @@ const routes = [
 ];
 
 const menu = () => [
-  ['home', 'home', t('Overview', 'Genel bakış'), true], ['apps', 'apps', t('Apps', 'Uygulamalar'), true], ['repos', 'github', t('Code', 'Kodlar'), true],
+  ['home', 'home', t('Overview', 'Genel bakış'), true], ['apps', 'apps', t('Apps', 'Uygulamalar'), true], ['projects', 'stack', t('Projects', 'Projeler'), true], ['repos', 'github', t('Code', 'Kodlar'), true],
   t('Machine', 'Makine'),
   ['monitoring', 'pulse', t('Resources', 'Kaynaklar'), can('monitoring.view')], ['servers', 'laptop', t('Servers', 'Sunucular'), can('servers.manage')], ['sites', 'globe', t('Sites', 'Siteler'), true], ['security', 'shield', t('Security check', 'Güvenlik kontrolü'), can('security.view')], ['firewall', 'wall', t('Firewall', 'Güvenlik duvarı'), can('network.manage')], ['backups', 'archive', t('Backups', 'Yedekler'), can('backups.manage')], ['logs', 'lines', t('Logs', 'Günlükler'), true], ['terminal', 'code', t('Terminal', 'Terminal'), can('*')], ['files', 'folder', t('Files', 'Dosyalar'), can('*')],
   t('Panel', 'Panel'),

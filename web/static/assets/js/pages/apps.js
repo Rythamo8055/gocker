@@ -1,6 +1,7 @@
 import { get } from '../api.js';
 import { t } from '../i18n.js';
 import { h, fill, btn, head, empty, keepFocus } from '../ui.js';
+import { icon } from '../icons.js';
 import { can } from '../main.js';
 import { appCard, watchApps, watchUsage } from './home.js';
 import { allProjects } from './projects.js';
@@ -19,7 +20,7 @@ export default async function apps({ signal, refresh }) {
     tags.hidden = !all.length;
     const [found, previews] = withoutPreviews(items.filter((a) => (!tag || a.tags.includes(tag)) && [a.name, a.url, a.repoName, a.in, ...a.tags].join(' ').toLocaleLowerCase().includes(q)));
     const grid = (part) => h('div', { class: 'grid' }, part.map(appCard));
-    const places = projects.flatMap((p) => p.environments.map((e) => [`${p.name} / ${e.name}`, found.filter((a) => a.environmentId === e.id)])).filter(([, part]) => part.length);
+    const places = projects.flatMap((p) => p.environments.map((e) => [h('a', { class: 'leads', href: '#/projects/' + p.id }, `${p.name} / ${e.name}`, icon('next')), found.filter((a) => a.environmentId === e.id)])).filter(([, part]) => part.length);
     const rest = found.filter((a) => !projects.some((p) => p.environments.some((e) => e.id === a.environmentId)));
     const section = ([name, part]) => part.length > 0 && h('section', { class: 'stack-s' }, h('h2', { class: 'break' }, name), grid(part));
     if (!found.length && !previews.length && items.length) fill(list, h('p', { class: 'muted' }, t('No app fits. Try another word or tag.', 'Uyan uygulama yok. Başka bir sözcük ya da etiket deneyin.')));
@@ -40,7 +41,7 @@ export default async function apps({ signal, refresh }) {
   watchUsage(signal);
   const add = can('apps.create') && btn(t('New app', 'Yeni uygulama'), null, { href: '#/apps/new', kind: 'primary', icon: 'plus' });
   return [
-    head(t('Apps', 'Uygulamalar'), t('Everything Gocker keeps running for you.', 'Gocker’ın sizin için çalışır tuttuğu her şey.'), items.length ? [(projects.length > 0 || can('settings.manage')) && btn(t('Projects', 'Projeler'), null, { href: '#/projects', kind: 'quiet' }), add].filter(Boolean) : null),
+    head(t('Apps', 'Uygulamalar'), t('Everything Gocker keeps running for you.', 'Gocker’ın sizin için çalışır tuttuğu her şey.'), items.length ? add : null),
     items.length > 8 && h('input', { class: 'input', type: 'search', style: 'max-width:340px', placeholder: t('Search', 'Ara'), 'aria-label': t('Search apps', 'Uygulamalarda ara'), value: query, oninput: (e) => { query = e.target.value; draw(); } }),
     tags, items.length ? list : h('div', { class: 'card' }, empty(t('No apps yet', 'Henüz uygulama yok'), can('apps.create') ? t('Bring your own code or start with one of the ready-made apps.', 'Kendi kodunuzu getirin ya da hazır uygulamalardan biriyle başlayın.') : t('When somebody gives your role access to an app, it shows up here.', 'Rolünüze bir uygulama için erişim verildiğinde burada görünür.'), add, true)),
   ];

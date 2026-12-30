@@ -139,13 +139,13 @@ Write that address into a variable of the other app, such as `API_URL`. Then it 
 
 ### What an app gets from its project
 
-Under **Apps → Projects**, every project has a page of its own with its apps, its environments and its variables. A variable that is written there reaches the apps of the project. One of the environment counts more than one of the project, and one of the app itself counts more than both.
+Under **Projects**, every project has a page of its own with its apps, its environments and its variables. A variable that is written there reaches the apps of the project. One of the environment counts more than one of the project, and one of the app itself counts more than both.
 
 An app gets all of them until you choose. In a new app, and later under **Variables** in the app, turn off **All variables of its project** and tick only what it needs: a mail worker does not have to know the key for payments. What is added to the project later does not reach such an app until you tick it there. Processes and previews of the app follow its choice.
 
 ### Keep a project apart
 
-On the page of a project (**Apps → Projects**) you can turn on **Keep this project apart**. Its apps then have a network of their own: they reach each other as before, under the same short names, but not the apps of other projects, and those do not reach them. It is off until you turn it on.
+On the page of a project (**Projects**) you can turn on **Keep this project apart**. Its apps then have a network of their own: they reach each other as before, under the same short names, but not the apps of other projects, and those do not reach them. It is off until you turn it on.
 
 - Visitors, health checks, tasks, the terminal, backups, temporary addresses and `gocker connect` go on working. An app can still open the public address of another one, like any visitor.
 - Running apps change their network without a restart. Connections that are open at that moment break, and a page may not answer for a few seconds. In rare cases Docker loses the port of an app; then Gocker starts that app again.
@@ -157,7 +157,7 @@ On the page of a project (**Apps → Projects**) you can turn on **Keep this pro
 
 ### Limits for a project
 
-Whoever may change the settings of the panel can give a project limits on its page under **Apps → Projects**: so much memory, so much processor and so many apps, for all of its apps together. The page shows what is used and what is allowed.
+Whoever may change the settings of the panel can give a project limits on its page under **Projects**: so much memory, so much processor and so many apps, for all of its apps together. The page shows what is used and what is allowed.
 
 - What counts is what the settings of the apps allow, not what they use at the moment. Every copy counts, on every machine, and so do stopped apps, previews and a version on trial. While a new version takes over, the old one still runs beside it for a short time; that is not counted.
 - With a limit for memory or processor, every app of the project needs a limit of its own. Whatever would go above the limit of the project is refused, and the message says how much is left.
