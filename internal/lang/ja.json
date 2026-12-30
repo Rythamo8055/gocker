@@ -5288,6 +5288,7 @@
 "This user name or token cannot be used. Copy both again.": "このユーザー名かトークンは使えません。両方をもう一度コピーしてください。",
 "This value counts as public now. First replace it where it comes from. Then remove the line and enter the new value under Variables in the panel. Deleting the line is not enough, because Git's history still contains it.": "この値はもう公開されたものと考えてください。まず、発行元で取り替えてください。次に、その行を削除して、新しい値をパネルの「変数」に入力してください。Gitの履歴に残るため、行を削除するだけでは不十分です。",
 "This version could not go live.": "このバージョンは公開できませんでした。",
+"This version does not carry the signature of the people who make Gocker yet, so it is not installed. That normally follows shortly after a version is published.": "このバージョンにはGockerの開発者の署名がまだないため、インストールされません。署名は通常、バージョンの公開後まもなく追加されます。",
 "This version does not wait any more. Perhaps somebody decided a moment ago, or a newer one took its place.": "このバージョンはもう待機していません。誰かが少し前に決めたか、新しいバージョンに置き換わった可能性があります。",
 "This version has no shell inside, so no command can run in it before it starts. Empty the field “Command before a new version”.": "このバージョンにはシェルが入っていないため、起動前にその中でコマンドを実行できません。「新しいバージョンの前に実行するコマンド」の欄を空にしてください。",
 "This version is already finished, so there is nothing to cancel.": "このバージョンはすでに完了しているため、取り消すものはありません。",

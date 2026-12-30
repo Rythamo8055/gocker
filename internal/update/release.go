@@ -2,6 +2,7 @@ package update
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -270,17 +271,16 @@ func (c *counter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// sum reads the published checksum of our program.
+// sum reads the published checksum of our program, once it is clear who published it.
 func (s *source) sum(ctx context.Context, r *release, a *asset) (string, error) {
-	res, err := s.get(ctx, a.URL, "application/octet-stream", r.token, "")
+	sums, err := s.small(ctx, r, a)
 	if err != nil {
 		return "", err
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return "", errOffline.With(errors.New(res.Status))
+	if err := s.vouched(ctx, r, sums); err != nil {
+		return "", err
 	}
-	lines := bufio.NewScanner(io.LimitReader(res.Body, 1<<20))
+	lines := bufio.NewScanner(bytes.NewReader(sums))
 	for lines.Scan() {
 		if f := strings.Fields(lines.Text()); len(f) == 2 && strings.TrimPrefix(f[1], "*") == programName() && len(f[0]) == 2*sha256.Size {
 			return strings.ToLower(f[0]), nil

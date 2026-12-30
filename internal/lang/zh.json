@@ -5288,6 +5288,7 @@
 "This user name or token cannot be used. Copy both again.": "这个用户名或令牌无法使用。请重新复制两者。",
 "This value counts as public now. First replace it where it comes from. Then remove the line and enter the new value under Variables in the panel. Deleting the line is not enough, because Git's history still contains it.": "这个值现在应视为已公开。请先在它的来源处更换。然后删除这一行，并在面板的“变量”中填入新值。只删除这一行是不够的，因为 Git 历史记录里仍然有它。",
 "This version could not go live.": "这个版本没能上线。",
+"This version does not carry the signature of the people who make Gocker yet, so it is not installed. That normally follows shortly after a version is published.": "此版本还没有 Gocker 开发者的签名，因此不会安装。签名通常会在版本发布后不久添加。",
 "This version does not wait any more. Perhaps somebody decided a moment ago, or a newer one took its place.": "此版本已不再等待。可能刚刚有人做了决定，或者已被更新的版本取代。",
 "This version has no shell inside, so no command can run in it before it starts. Empty the field “Command before a new version”.": "这个版本里没有 shell，因此在它启动之前无法在其中运行命令。请清空“新版本之前运行的命令”一栏。",
 "This version is already finished, so there is nothing to cancel.": "这个版本已经完成，没有可以取消的内容。",

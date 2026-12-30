@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -20,7 +22,15 @@ import (
 	"time"
 
 	"github.com/boracomet/gocker/internal/backup"
+	"github.com/boracomet/gocker/internal/update"
 )
+
+var testSigner = ed25519.NewKeyFromSeed(make([]byte, ed25519.SeedSize))
+
+// versioned are the flags for a program that has this version and trusts testSigner.
+func versioned(v string) string {
+	return "-X main.version=" + v + " -X github.com/boracomet/gocker/internal/update.Signers=" + base64.StdEncoding.EncodeToString(testSigner.Public().(ed25519.PublicKey))
+}
 
 // publish answers like GitHub. now holds the version and the file of the newest release.
 func publish(t *testing.T, now *atomic.Value) string {
@@ -39,12 +49,16 @@ func publish(t *testing.T, now *atomic.Value) string {
 		switch r.URL.Path {
 		case "/releases/latest":
 			_ = json.NewEncoder(w).Encode(map[string]any{"tag_name": now[0], "published_at": "2026-12-24T10:00:00Z", "assets": []map[string]any{
-				{"name": asset, "url": hub.URL + "/program", "size": len(program)}, {"name": "checksums.txt", "url": hub.URL + "/sums"}}})
+				{"name": asset, "url": hub.URL + "/program", "size": len(program)}, {"name": "checksums.txt", "url": hub.URL + "/sums"}, {"name": "checksums.txt.sig", "url": hub.URL + "/sig"}}})
 		case "/program":
 			_, _ = w.Write(program)
-		case "/sums":
+		case "/sums", "/sig":
 			sum := sha256.Sum256(program)
-			_, _ = io.WriteString(w, hex.EncodeToString(sum[:])+"  "+asset+"\n")
+			text := hex.EncodeToString(sum[:]) + "  " + asset + "\n"
+			if r.URL.Path == "/sig" {
+				text = base64.StdEncoding.EncodeToString(ed25519.Sign(testSigner, update.Statement(now[0], []byte(text))))
+			}
+			_, _ = io.WriteString(w, text)
 		}
 	}))
 	t.Cleanup(hub.Close)
@@ -68,8 +82,8 @@ func TestRealUpdate(t *testing.T) {
 		}
 		return out
 	}
-	exe := build("gocker", ".", "-ldflags", "-X main.version=v9.0.0")
-	good := build("good", ".", "-ldflags", "-X main.version=v9.0.1")
+	exe := build("gocker", ".", "-ldflags", versioned("v9.0.0"))
+	good := build("good", ".", "-ldflags", versioned("v9.0.1"))
 	broken := build("broken", "./testdata/broken")
 	older := build("older", "./testdata/older")
 
@@ -248,7 +262,7 @@ func TestRealFollow(t *testing.T) {
 	}
 	build := func(name, version string) string {
 		out := filepath.Join(dir, name+ext)
-		if b, err := exec.Command("go", "build", "-o", out, "-ldflags", "-X main.version="+version, ".").CombinedOutput(); err != nil {
+		if b, err := exec.Command("go", "build", "-o", out, "-ldflags", versioned(version), ".").CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, b)
 		}
 		return out

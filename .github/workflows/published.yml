@@ -35,6 +35,7 @@ jobs:
         shell: bash
         run: |
           gh release download "$WANT" -D files
+          rm -f files/checksums.txt.sig # comes later, from somewhere else
           cd files && ls -l && sha256sum --check checksums.txt
           test "$(ls | wc -l)" -eq "$(($(wc -l < checksums.txt) + 1))" # nothing that has no checksum
           test "$(ls gocker-* | wc -l)" -eq 8

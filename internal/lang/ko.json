@@ -5288,6 +5288,7 @@
 "This user name or token cannot be used. Copy both again.": "이 사용자 이름이나 토큰은 쓸 수 없어요. 둘 다 다시 복사하세요.",
 "This value counts as public now. First replace it where it comes from. Then remove the line and enter the new value under Variables in the panel. Deleting the line is not enough, because Git's history still contains it.": "이 값은 이제 공개된 것으로 봐야 해요. 먼저 발급한 곳에서 새 값으로 바꾸세요. 그다음 그 줄을 지우고 패널의 변수에 새 값을 입력하세요. 줄만 지워서는 부족해요. Git 기록에 그대로 남아 있어요.",
 "This version could not go live.": "이 버전은 게시하지 못했어요.",
+"This version does not carry the signature of the people who make Gocker yet, so it is not installed. That normally follows shortly after a version is published.": "이 버전에는 아직 Gocker를 만드는 사람들의 서명이 없어서 설치하지 않아요. 서명은 보통 버전이 공개된 뒤 곧 추가돼요.",
 "This version does not wait any more. Perhaps somebody decided a moment ago, or a newer one took its place.": "이 버전은 더 이상 기다리지 않아요. 방금 누군가 결정했거나 더 새로운 버전으로 바뀌었을 수 있어요.",
 "This version has no shell inside, so no command can run in it before it starts. Empty the field “Command before a new version”.": "이 버전에는 셸이 없어서 시작하기 전에 그 안에서 명령을 실행할 수 없어요. “새 버전 전에 실행할 명령” 칸을 비우세요.",
 "This version is already finished, so there is nothing to cancel.": "이 버전은 이미 끝나서 취소할 것이 없어요.",

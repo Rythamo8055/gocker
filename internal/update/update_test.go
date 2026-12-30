@@ -2,7 +2,9 @@ package update
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -43,6 +45,7 @@ func TestNewer(t *testing.T) {
 type github struct {
 	*httptest.Server
 	tag, program, sum, token string
+	sig                      string
 	asked, unchanged, loads  int
 }
 
@@ -70,6 +73,8 @@ func newGitHub(t *testing.T, tag, program, token string) *github {
 		case "/storage":
 			g.loads++
 			_, _ = io.WriteString(w, g.program)
+		case "/sig":
+			_, _ = io.WriteString(w, g.sig)
 		case "/sums":
 			_, _ = io.WriteString(w, strings.Repeat("0", 64)+"  another\n"+g.sum+"  "+programName()+"\n")
 		}
@@ -581,5 +586,47 @@ func TestVersionThatWorksIsNotedLater(t *testing.T) {
 	}
 	if g := w.begin("two"); g.st.Phase != done || w.starts != 1 {
 		t.Errorf("%+v, %d restarts", g.st, w.starts)
+	}
+}
+
+func TestOnlySignedVersionsAreInstalled(t *testing.T) {
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	spare, _, _ := ed25519.GenerateKey(nil)
+	Signers = base64.StdEncoding.EncodeToString(spare) + "," + base64.StdEncoding.EncodeToString(pub)
+	t.Cleanup(func() { Signers = "" })
+	g := newGitHub(t, "v1.0.0", "the program", "")
+	exe := filepath.Join(t.TempDir(), "gocker")
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := newSource(g.URL, nil)
+	r, err := s.latest(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.download(t.Context(), r, exe, nil); !errors.Is(err, errNotSigned) || g.loads != 0 {
+		t.Fatal(err, g.loads)
+	}
+	r.Assets = append(r.Assets, asset{Name: signName, URL: g.URL + "/sig"})
+	sums, _ := s.small(t.Context(), r, r.asset(sumsName))
+	_, stranger, _ := ed25519.GenerateKey(nil)
+	for what, c := range map[string]struct {
+		by   ed25519.PrivateKey
+		text []byte
+		want error
+	}{
+		"right":           {priv, Statement("v1.0.0", sums), nil},
+		"another version": {priv, Statement("v0.9.0", sums), errDamaged},
+		"other checksums": {priv, Statement("v1.0.0", []byte("x")), errDamaged},
+		"a stranger":      {stranger, Statement("v1.0.0", sums), errDamaged},
+	} {
+		g.sig = base64.StdEncoding.EncodeToString(ed25519.Sign(c.by, c.text)) + "\n"
+		if _, err := s.download(t.Context(), r, exe, nil); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	g.sig = "nonsense"
+	if _, err := s.download(t.Context(), r, exe, nil); !errors.Is(err, errDamaged) {
+		t.Error(err)
 	}
 }

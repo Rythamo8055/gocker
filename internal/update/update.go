@@ -169,8 +169,10 @@ func (s *Service) Run(ctx context.Context) {
 				s.late(ctx, why)
 			} else if err := s.install(ctx, nil); err != nil {
 				slog.Warn("the update did not work", "err", err)
-				wait = min(s.tm.again<<min(fails, 5), 24*time.Hour)
-				fails++
+				if !errors.Is(err, errNotSigned) { // that comes soon, and looking costs nothing
+					wait = min(s.tm.again<<min(fails, 5), 24*time.Hour)
+					fails++
+				}
 				if !s.giveUp(ctx, err) {
 					s.late(ctx, say(err))
 				}
