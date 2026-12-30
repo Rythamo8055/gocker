@@ -157,7 +157,7 @@ async function one(p, signal, refresh) {
   const placed = p.environments.filter((e) => e.level === 'manage');
   const vars = placed.length > 0 && h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Variables', 'Değişkenler'))), h('div', { class: 'list' },
     manage && set(t('For the whole project', 'Projenin tamamı için'), '', path, p.name, true, p.variables),
-    placed.map((e) => { const some = e.apps.filter((a) => a.picks).map((a) => a.name); return set(e.name, some.length > 0 && ' · ' + t('only some of them go to: {0}', 'yalnızca bir kısmını alanlar: {0}', some.join(', ')), '/environments/' + e.id, `${p.name} / ${e.name}`, false, e.variables); })));
+    placed.map((e) => { const some = e.apps.filter((a) => a.picks).map((a) => a.name); return set(e.name, some.length > 0 && ' · ' + t('these apps get only chosen ones: {0}', 'yalnızca seçilenleri alan uygulamalar: {0}', some.join(', ')), '/environments/' + e.id, `${p.name} / ${e.name}`, false, e.variables); })));
 
   const network = (p.apart || manage) && titled(t('Keep this project apart', 'Bu projeyi ayrı tut'),
     manage && btn(p.apart ? t('Turn off', 'Kapat') : t('Turn on', 'Aç'), async () => { if (await keepApart(p)) { toast(t('Saved. The apps follow within a few seconds.', 'Kaydedildi. Uygulamalar birkaç saniye içinde uyar.')); refresh(); } }, { kind: 's', aria: p.apart ? t('No longer keep {0} apart', '{0} artık ayrı tutulmasın', p.name) : t('Keep {0} apart', '{0} ayrı tutulsun', p.name) }),
