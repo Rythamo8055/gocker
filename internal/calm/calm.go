@@ -50,7 +50,14 @@ var (
 
 // Keep runs fn, which works until ctx ends, and begins it again after a panic, later each time.
 func Keep(ctx context.Context, what string, fn func(context.Context)) {
-	for wait := first; Do(what, func() { fn(ctx) }) != nil; wait = min(2*wait, most) {
+	for wait := first; ; wait = min(2*wait, most) {
+		began := time.Now()
+		if Do(what, func() { fn(ctx) }) == nil {
+			return
+		}
+		if time.Since(began) > most { // it went well for a while
+			wait = first
+		}
 		select {
 		case <-ctx.Done():
 			return

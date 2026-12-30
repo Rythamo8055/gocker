@@ -497,7 +497,15 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	}
 	tellFaults(notes)
 	var wg sync.WaitGroup
-	for _, f := range []func(context.Context){mailer.Run, notes.Run, people.Run, git.Run, apps.Run, shares.Run, names.Run, keep.Run, forward.Run, usage.Run, warn.Run, code.Run, copies.Run, visits.Run, sites.Run, machines.Run, rented.Run, disks.Run, jobs.Run, fresh.Run, words.Run, shields.Run, desk.Run, tun.Run, extras.Run, func(ctx context.Context) { extraListeners(ctx, srv, visitors, tun) }, func(ctx context.Context) {
+	// These can begin again in the middle of their work. The others guard their parts themselves: with half of one of them
+	// gone it is better that all of Gocker starts again, which takes the service two seconds.
+	for what, f := range map[string]func(context.Context){
+		"mail": mailer.Run, "messages": notes.Run, "accounts": people.Run, "certificates of your own": keep.Run, "alert rules": warn.Run,
+		"scheduled commands": jobs.Run, "updates": fresh.Run, "languages": words.Run, "attacks": shields.Run, "extensions": extras.Run,
+	} {
+		wg.Go(func() { calm.Keep(ctx, what, f) })
+	}
+	for _, f := range []func(context.Context){git.Run, apps.Run, shares.Run, names.Run, forward.Run, usage.Run, code.Run, copies.Run, visits.Run, sites.Run, machines.Run, rented.Run, disks.Run, desk.Run, tun.Run, func(ctx context.Context) { extraListeners(ctx, srv, visitors, tun) }, func(ctx context.Context) {
 		if err := front.Run(ctx); err != nil {
 			slog.Error("proxy stopped", "err", err)
 		}

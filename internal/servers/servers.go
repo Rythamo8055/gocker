@@ -23,6 +23,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/crypto/ssh"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/runtime"
 	"github.com/boracomet/gocker/internal/store"
@@ -232,7 +233,7 @@ func (s *Service) begin(v *server) {
 	}
 	ctx, cancel := context.WithCancel(s.run)
 	v.stop, v.running = cancel, ctx
-	s.wg.Go(func() { s.tend(ctx, v) })
+	s.wg.Go(func() { calm.Keep(ctx, "looking after servers", func(ctx context.Context) { s.tend(ctx, v) }) })
 }
 
 // Run looks after all servers until ctx ends.

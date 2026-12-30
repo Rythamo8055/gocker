@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -105,7 +106,11 @@ func (s *Service) startWaking(l *lane, appID string) *waking {
 	}
 	l.waking = w
 	s.wg.Go(func() {
-		begun, err := s.rouse(l, appID)
+		var begun bool
+		var err error
+		if fault := calm.Do("waking apps", func() { begun, err = s.rouse(l, appID) }); fault != nil {
+			err = fault // the visitors who wait hear of it
+		}
 		s.mu.Lock()
 		w.err = err
 		if begun {

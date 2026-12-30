@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/events"
 	"github.com/boracomet/gocker/internal/prom"
@@ -146,7 +147,7 @@ func (s *Service) AppUsage() []AppUsage {
 // Run samples until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	var wg sync.WaitGroup
-	wg.Go(func() { s.runApps(ctx) })
+	wg.Go(func() { calm.Keep(ctx, "measuring apps", s.runApps) })
 	s.runMachine(ctx)
 	wg.Wait()
 }

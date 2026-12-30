@@ -16,6 +16,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
 	"github.com/boracomet/gocker/internal/store"
@@ -129,7 +130,7 @@ func (s *Service) Run(ctx context.Context) {
 			return
 		}
 	}
-	s.names.Run(ctx)
+	calm.Keep(ctx, "domains", s.names.Run)
 }
 
 // Close stops what is under way and waits until it is written down. The next start goes on with it.

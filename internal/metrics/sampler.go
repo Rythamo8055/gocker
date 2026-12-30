@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/events"
 )
 
@@ -17,7 +18,7 @@ func (s *Service) runMachine(ctx context.Context) {
 		return
 	case <-time.After(s.prime):
 	}
-	s.sample(ctx)
+	_ = calm.Do("measuring the machine", func() { s.sample(ctx) })
 	t := time.NewTimer(s.interval())
 	defer t.Stop()
 	for {
@@ -27,10 +28,10 @@ func (s *Service) runMachine(ctx context.Context) {
 		case <-s.wake:
 			// Sample at once when the last one is already older than the live pace.
 			if s.now().Sub(s.prev.at) >= watchedEvery {
-				s.sample(ctx)
+				_ = calm.Do("measuring the machine", func() { s.sample(ctx) })
 			}
 		case <-t.C:
-			s.sample(ctx)
+			_ = calm.Do("measuring the machine", func() { s.sample(ctx) })
 		}
 		t.Reset(s.interval())
 	}

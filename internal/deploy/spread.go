@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 )
 
@@ -265,7 +266,11 @@ func (s *Service) bringSoon(app core.App, artifact string, t team) {
 		var err error
 		select {
 		case s.hauls <- struct{}{}:
-			err = s.bringImage(s.base, app, artifact, s.o.Drivers.Get(app.Place()), t.drv, io.Discard)
+			if fault := calm.Do("bringing a version to another machine", func() {
+				err = s.bringImage(s.base, app, artifact, s.o.Drivers.Get(app.Place()), t.drv, io.Discard)
+			}); fault != nil {
+				err = fault
+			}
 			<-s.hauls
 		case <-s.base.Done():
 			err = s.base.Err()

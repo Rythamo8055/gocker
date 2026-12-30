@@ -15,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
 	"github.com/boracomet/gocker/internal/store"
@@ -200,7 +201,6 @@ func (q *queue) noteLost(n int, err error, lost bool) {
 
 // run sends until ctx ends, and what is left then once more.
 func (s *Service) run(ctx context.Context, q *queue, to target) {
-	defer close(q.done)
 	pause := s.tm.first
 	for {
 		select {
@@ -256,7 +256,7 @@ func (s *Service) Run(ctx context.Context) {
 	reported := make(chan struct{})
 	go func() {
 		defer close(reported)
-		s.report(ctx)
+		calm.Keep(ctx, "sending output away", s.report)
 	}()
 	defer func() {
 		<-reported
@@ -308,7 +308,9 @@ func (s *Service) Run(ctx context.Context) {
 				from[id] = f
 				go func() {
 					defer close(f.done)
-					s.o.Follow(fctx, id, func(service, text string) { s.hand(id, line{at: time.Now(), app: name, service: service, text: text}) })
+					calm.Keep(fctx, "sending output away", func(ctx context.Context) {
+						s.o.Follow(ctx, id, func(service, text string) { s.hand(id, line{at: time.Now(), app: name, service: service, text: text}) })
+					})
 				}()
 			}
 		}
@@ -354,7 +356,10 @@ func (s *Service) arrange(ctx context.Context, targets []target) {
 		qctx, cancel := context.WithCancel(ctx)
 		q := &queue{t: t, cancel: cancel, done: make(chan struct{}), more: make(chan struct{}, 1), told: s.o.Store.Told(ctx, scope(t.ID))}
 		s.queues[t.ID] = q
-		go s.run(qctx, q, t)
+		go func() {
+			defer close(q.done)
+			calm.Keep(qctx, "sending output away", func(ctx context.Context) { s.run(ctx, q, t) })
+		}()
 	}
 	s.mu.Unlock()
 	for _, q := range stop {

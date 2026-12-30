@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/listen"
 )
@@ -85,7 +86,7 @@ func (p *Proxy) Run(ctx context.Context) error {
 				return visitors.Serve(l, func(l net.Listener) error { return srv.ServeTLS(l, "", "") })
 			})
 		})
-		wg.Go(func() { p.certs.run(ctx) })
+		wg.Go(func() { calm.Keep(ctx, "certificates", p.certs.run) })
 	}
 	<-ctx.Done()
 	p.certs.stop()

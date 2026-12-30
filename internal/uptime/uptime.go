@@ -183,8 +183,8 @@ func (s *Service) poke() {
 // Run looks at every address when its time has come. Between two looks nothing happens at all.
 func (s *Service) Run(ctx context.Context) {
 	defer s.wg.Wait()
-	s.wg.Go(func() { s.runLife(ctx) })
-	s.wg.Go(func() { s.runSigns(ctx) })
+	s.wg.Go(func() { calm.Keep(ctx, "signs of life", s.runLife) })
+	s.wg.Go(func() { calm.Keep(ctx, "signs of life", s.runSigns) })
 	slots := make(chan struct{}, parallel)
 	var cleaned, rolled time.Time
 	for {
