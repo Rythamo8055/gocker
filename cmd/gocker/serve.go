@@ -457,6 +457,9 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 		Auth: people, Net: tun, Static: web.Handler(cfg.Dev), Hooks: hooks, Dev: cfg.Dev,
 		Modules: []httpx.Module{people, gruntime.NewAPI(drivers), git, apps, shelf, usage, warn, checks, code, mailer, notes, tun, copies, signIns, visits, sites, shells, roads, machines, rented, names, keep, forward, jobs, inside, disks, assistants, fresh, words, shields, desk, start, extras, lately},
 	})
+	if routesReady != nil {
+		routesReady(engine.Routes())
+	}
 	var me running // set below, before the first request
 	engine.GET("/healthz", func(c *gin.Context) {
 		if nonce := c.Query("nonce"); nonce != "" && len(nonce) <= 64 {
@@ -544,6 +547,9 @@ func panel(ctx context.Context, cfg config.Config, guard *update.Guard, stayed c
 	}
 	return next, err
 }
+
+// routesReady gets the list of all addresses. Only a test sets it.
+var routesReady func(gin.RoutesInfo)
 
 // tellFaults lets people know that a part of Gocker had a fault, once a day at most.
 func tellFaults(notes core.Notifier) {

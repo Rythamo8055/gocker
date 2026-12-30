@@ -117,7 +117,7 @@ jobs:
             "Route::get('/clock', fn () => Cache::get('clock', 'nothing yet'));" >> routes/web.php
           printf '%s\n' "use Illuminate\\Support\\Facades\\Cache;" "use Illuminate\\Support\\Facades\\Schedule;" \
             "Schedule::call(fn () => Cache::put('clock', 'ticked'))->everyMinute();" >> routes/console.php
-          tail -5 routes/web.php routes/console.php && php artisan route:list
+          php artisan route:list
       - name: One app and three processes from the same code
         env:
           GOCKER_LARAVEL_TEST: ${{ runner.temp }}/shop
