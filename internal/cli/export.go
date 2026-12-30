@@ -199,6 +199,9 @@ func (w world) describe(a appRow, d details) appfile.PanelApp {
 	}
 	if project, environment := w.place(a.EnvironmentID); project != "" {
 		f.Project, f.Environment = &project, &environment
+		if !a.Takes.All() {
+			f.Takes = a.Takes.List()
+		}
 	}
 	switch a.Source {
 	case core.SourceGit:

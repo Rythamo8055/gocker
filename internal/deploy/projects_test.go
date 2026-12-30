@@ -127,6 +127,93 @@ func TestAppWhoseEnvironmentIsGone(t *testing.T) {
 	}
 }
 
+// An app can take only the variables it needs. Until somebody chooses, it gets all of them.
+func TestAnAppTakesOnlyWhatItNeeds(t *testing.T) {
+	w := newWeb(t)
+	id, envs := w.project("Shop", "Live")
+	w.ok("owner", "PUT", "/projects/"+id+"/env", `{"items":[{"key":"REGION","value":"eu"},{"key":"PAY_KEY","value":"pay-secret-1","secret":true}]}`)
+	w.ok("owner", "PUT", "/environments/"+envs[0]+"/env", `{"items":[{"key":"DB","value":"live-db"}]}`)
+	app := w.addApp(nil, nil, nil)
+	w.put(app, envs[0])
+	w.live(app.ID)
+	names := func(id string) (given, left []string) {
+		t.Helper()
+		out := w.ok("owner", "GET", "/apps/"+id+"/env", "")
+		if raw, _ := json.Marshal(out); strings.Contains(string(raw), "pay-secret-1") {
+			t.Errorf("%s", raw)
+		}
+		for _, v := range out["given"].([]any) {
+			given = append(given, v.(map[string]any)["key"].(string))
+		}
+		for _, v := range out["left"].([]any) {
+			left = append(left, v.(string))
+		}
+		slices.Sort(given)
+		slices.Sort(left)
+		return given, left
+	}
+	is := func(id, given, left string) {
+		t.Helper()
+		if g, l := names(id); strings.Join(g, " ") != given || strings.Join(l, " ") != left {
+			t.Errorf("gets %v without %v, want %s without %s", g, l, given, left)
+		}
+	}
+	is(app.ID, "DB PAY_KEY REGION", "")
+	path := "/apps/" + app.ID
+
+	if out := w.ok("owner", "PATCH", path, `{"takes":["REGION","DB"]}`); out["needsDeploy"] != true || fmt.Sprint(item(out, "item", "takes")) != "[DB REGION]" {
+		t.Errorf("%v", out)
+	}
+	is(app.ID, "DB REGION", "PAY_KEY")
+	if env := w.spec(w.live(app.ID)).Env; value(env, "DB") != "live-db" || value(env, "REGION") != "eu" || value(env, "PAY_KEY") != "" {
+		t.Errorf("it started with %v", env)
+	}
+
+	// A new variable does not come along, so the app does not have to be published again.
+	out := w.ok("owner", "PUT", "/projects/"+id+"/env", `{"items":[{"key":"REGION","value":"eu"},{"key":"PAY_KEY","value":"pay-secret-1","secret":true},{"key":"NEW","value":"1"}]}`)
+	if len(out["apps"].([]any)) != 0 {
+		t.Errorf("%v", out)
+	}
+	is(app.ID, "DB REGION", "NEW PAY_KEY")
+	list := w.ok("owner", "GET", "/projects", "")["items"].([]any)[0]
+	place := item(list.(map[string]any), "environments").([]any)[0].(map[string]any)
+	if item(list.(map[string]any), "variables") != 3.0 || place["variables"] != 1.0 || place["apps"].([]any)[0].(map[string]any)["picks"] != true {
+		t.Errorf("%v", list)
+	}
+
+	// Naming what is not there changes nothing for what runs. Taking none and all works too.
+	if out := w.ok("owner", "PATCH", path, `{"takes":["REGION","DB","LATER"]}`); out["needsDeploy"] != false {
+		t.Errorf("%v", out)
+	}
+	w.ok("owner", "PATCH", path, `{"takes":[]}`)
+	is(app.ID, "", "DB NEW PAY_KEY REGION")
+	w.ok("owner", "PATCH", path, `{"name":"Other"}`) // it says nothing about them
+	is(app.ID, "", "DB NEW PAY_KEY REGION")
+	w.ok("owner", "PATCH", path, `{"takes":["*"]}`)
+	is(app.ID, "DB NEW PAY_KEY REGION", "")
+	w.refuse("owner", "PATCH", path, `{"takes":["not a name"]}`, "bad_variable_name")
+
+	// Both at once: the old place and the old choice are compared with the new ones.
+	w.ok("owner", "PATCH", path, `{"takes":["NOTHING"]}`)
+	if out := w.ok("owner", "PATCH", path, `{"takes":["*"],"environmentId":""}`); out["needsDeploy"] != false {
+		t.Errorf("%v", out)
+	}
+
+	// A new app can be asked at once, and its copy and its processes keep to that.
+	made := w.ok("owner", "POST", "/apps", `{"name":"New","source":"image","image":"nginx","environmentId":"`+envs[0]+`","takes":["DB"]}`)
+	d := w.wait(item(made, "deployment", "id").(string))
+	if env := w.spec(d).Env; value(env, "DB") != "live-db" || value(env, "PAY_KEY") != "" || value(env, "REGION") != "" {
+		t.Errorf("it started with %v", env)
+	}
+	from := item(made, "item", "id").(string)
+	is(from, "DB", "NEW PAY_KEY REGION")
+	copied := w.ok("owner", "POST", "/apps/"+from+"/copy", `{"name":"Again","environmentId":"`+envs[0]+`"}`)
+	is(item(copied, "item", "id").(string), "DB", "NEW PAY_KEY REGION")
+	proc := w.ok("owner", "POST", "/apps/"+from+"/processes", `{"name":"worker","runCmd":"node worker.js"}`)
+	is(item(proc, "item", "id").(string), "DB", "")
+	w.refuse("owner", "PATCH", "/apps/"+item(proc, "item", "id").(string), `{"takes":["DB"]}`, "is_process") // its app decides
+}
+
 func TestProjectVariablesAndGockerYAML(t *testing.T) {
 	w := newWeb(t)
 	_, envs := w.project("Shop", "Test")
@@ -271,6 +358,7 @@ func TestProjectVariablesOnTheMachine(t *testing.T) {
 	w.refuse("shop", "PUT", "/projects/"+id+"/env", `{"items":[{"key":"NODE_OPTIONS","value":"x"}]}`, "forbidden")
 	w.refuse("shop", "PUT", "/environments/"+envs[0]+"/env", `{"items":[{"key":"NODE_OPTIONS","value":"x"}]}`, "forbidden")
 	w.refuse("shop", "PATCH", "/apps/"+app.ID, `{"environmentId":""}`, "forbidden")
+	w.refuse("shop", "PATCH", "/apps/"+app.ID, `{"takes":[]}`, "forbidden")
 }
 
 func TestProjectNamesAndEnd(t *testing.T) {

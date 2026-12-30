@@ -65,6 +65,7 @@ apps:
     name: The shop
     project: Shop
     environment: Live
+    takes: [REGION]           # the only variables of the project it gets; left out in a new app = all of them
     repo: acme/shop           # or image: nginx:1.29, or template: postgres
     branch: main
     port: 3000

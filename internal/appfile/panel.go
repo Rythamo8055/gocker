@@ -49,9 +49,10 @@ type Vars struct {
 
 // PanelApp uses the words of gocker.yaml where both know a setting.
 type PanelApp struct {
-	Name        *string `yaml:"name,omitempty"`
-	Project     *string `yaml:"project,omitempty"`
-	Environment *string `yaml:"environment,omitempty"`
+	Name        *string  `yaml:"name,omitempty"`
+	Project     *string  `yaml:"project,omitempty"`
+	Environment *string  `yaml:"environment,omitempty"`
+	Takes       []string `yaml:"takes,omitzero"` // the only variables of the project it gets; nil or a star = all
 
 	Repo     *string `yaml:"repo,omitempty"` // one of these three says where a new app comes from
 	Image    *string `yaml:"image,omitempty"`

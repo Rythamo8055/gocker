@@ -1,7 +1,7 @@
 // Git accounts and connected repositories.
 import { get, post, put, patch, del } from '../api.js';
 import { t, tx, ago, dateTime } from '../i18n.js';
-import { h, fill, btn, card, head, note, form, field, check, choices, command, empty, confirm, toast, dialog, status, skeleton } from '../ui.js';
+import { h, fill, btn, card, head, note, form, field, check, choices, command, empty, confirm, toast, dialog, status, skeleton, tabs } from '../ui.js';
 import { icon } from '../icons.js';
 import { can } from '../main.js';
 
@@ -28,16 +28,20 @@ const asRow = (r) => h('a', { href: '#/repos/' + r.id }, h('span', { class: 'til
 const asTile = (r) => { const [owner, ...name] = r.fullName.split('/'); return h('a', { class: 'card repo', href: '#/repos/' + r.id }, h('span', { class: 'tile' }, mark(r.provider)), h('div', { class: 'grow' }, name.length > 0 && h('div', { class: 'small muted break' }, owner), h('strong', { class: 'break' }, name.join('/') || owner), h('div', { class: 'small muted' }, facts(r)), state(r))); };
 function shelf(items) {
   const box = h('div'), ways = h('div', { class: 'segs', role: 'group', 'aria-label': t('How the list looks', 'Liste nasıl görünsün') });
+  let q = '';
   const draw = (tiles) => {
+    const found = items.filter((r) => r.fullName.toLocaleLowerCase().includes(q));
     fill(ways, [[false, 'rows', t('Below one another', 'Alt alta')], [true, 'tiles', t('Side by side', 'Yan yana')]].map(([on, sign, label]) => h('button', { type: 'button', title: label, 'aria-label': label, 'aria-pressed': String(tiles === on), onclick: () => { try { localStorage.setItem(LOOK, on ? 'tiles' : 'rows'); } catch { /* not kept */ } draw(on); ways.children[on ? 1 : 0].focus(); } }, icon(sign))));
-    fill(box, tiles ? h('div', { class: 'grid' }, items.map(asTile)) : h('div', { class: 'card flush' }, h('div', { class: 'list' }, items.map(asRow))));
+    fill(box, !found.length ? h('p', { class: 'muted' }, t('Nothing found.', 'Bir şey bulunamadı.')) : tiles ? h('div', { class: 'grid' }, found.map(asTile)) : h('div', { class: 'card flush' }, h('div', { class: 'list' }, found.map(asRow))));
   };
   draw(tiled());
-  return h('section', { class: 'stack-s' }, h('div', { class: 'between' }, h('span', { class: 'small muted' }, t(items.length === 1 ? '1 repository' : '{0} repositories', '{0} depo', items.length)), ways), box);
+  const search = items.length > 8 && h('input', { class: 'input', type: 'search', style: 'max-width:340px', placeholder: t('Search', 'Ara'), 'aria-label': t('Search repositories', 'Depolarda ara'), oninput: (e) => { q = e.target.value.trim().toLocaleLowerCase(); draw(tiled()); } });
+  return h('section', { class: 'stack-s' }, search, h('div', { class: 'between' }, h('span', { class: 'small muted' }, t(items.length === 1 ? '1 repository' : '{0} repositories', '{0} depo', items.length)), ways), box);
 }
 
 export default async function repos({ params, query, signal, refresh }) {
-  if (params.id) return one(params.id, signal, refresh);
+  const side = params.id === 'accounts'; // the accounts have a part of their own beside the list
+  if (params.id && !side) return one(params.id, signal, refresh);
   if (['code', 'installation_id', 'setup_action'].some((k) => query.has(k))) { back = query; location.replace('#/repos'); return skeleton(); }
   const manage = can('repos.manage'), came = manage ? back : null;
   back = null;
@@ -202,13 +206,19 @@ export default async function repos({ params, query, signal, refresh }) {
 
   const ready = accounts.items.filter((x) => (!x.app || x.installed) && x.provider !== 'git'), arrived = ready.find((x) => x.id === opened);
   if (arrived) { toast(t('Connected as {0}', '{0} olarak bağlandı', arrived.login)); setTimeout(() => browse(arrived), 50); }
+  const title = (...actions) => head(t('Code', 'Kodlar'), t('Repositories Gocker can publish. It only reads them and never changes your code.', 'Gocker’ın yayınlayabildiği depolar. Yalnızca okur, kodunuzu asla değiştirmez.'), manage && actions);
+  const strip = accounts.items.length > 0 && tabs([['list', t('Repositories', 'Depolar'), '#/repos'], ['accounts', t('Connected accounts', 'Bağlı hesaplar'), '#/repos/accounts']], side ? 'accounts' : 'list', t('Code', 'Kodlar'));
+  if (side && strip) return [
+    title(btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { icon: 'branch' }), btn(t('Another GitHub account', 'Başka GitHub hesabı'), () => connect(), { icon: 'github' })), strip,
+    h('div', { class: 'card flush' }, h('div', { class: 'list' }, accounts.items.map(account)))];
+  const ill = accounts.items.filter((x) => x.lastError || (x.app && !x.installed));
   return [
-    head(t('Code', 'Kodlar'), t('Repositories Gocker can publish. It only reads them and never changes your code.', 'Gocker’ın yayınlayabildiği depolar. Yalnızca okur, kodunuzu asla değiştirmez.'), manage && [btn(t('By address', 'Adresle ekle'), byUrl, { icon: 'globe' }), !accounts.items.length && btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { icon: 'branch' }), ready[0] ? btn(t('Add a repository', 'Depo ekle'), () => browse(ready[0]), { kind: 'primary', icon: 'plus' }) : btn(t('Connect GitHub', "GitHub'ı bağla"), () => connect(), { kind: 'primary', icon: 'github' })]),
-    problem && note('bad', problem),
+    title(btn(t('By address', 'Adresle ekle'), byUrl, { icon: 'globe' }), !accounts.items.length && btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { icon: 'branch' }), ready[0] ? btn(t('Add a repository', 'Depo ekle'), () => browse(ready[0]), { kind: 'primary', icon: 'plus' }) : btn(t('Connect GitHub', "GitHub'ı bağla"), () => connect(), { kind: 'primary', icon: 'github' })),
+    strip, problem && note('bad', problem),
     waiting && note('info', t('An owner of the organisation still has to allow this on GitHub. Open this page again afterwards.', "Kuruluşun bir sahibinin buna GitHub'da izin vermesi gerekiyor. Sonra bu sayfayı yeniden açın.")),
+    ill.length > 0 && note('warn', t('An account needs your attention: {0}.', 'Bir hesapla ilgilenmeniz gerekiyor: {0}.', ill.map((x) => x.login || x.name).join(', ')), ' ', h('a', { href: '#/repos/accounts' }, t('Connected accounts', 'Bağlı hesaplar'))),
     list.items.length ? shelf(list.items)
       : h('div', { class: 'card' }, empty(t('No repositories yet', 'Henüz depo yok'), manage ? t('Connect GitHub, choose a repository, and every new commit can go online by itself.', "GitHub'ı bağlayın, bir depo seçin; her yeni kod kendiliğinden yayına çıkabilsin.") : t('An administrator can give your role access to repositories.', 'Bir yönetici rolünüze depo erişimi verebilir.'), null, true)),
-    accounts.items.length > 0 && h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Connected accounts', 'Bağlı hesaplar')), h('div', { class: 'row' }, btn(t('Another GitHub account', 'Başka GitHub hesabı'), () => connect(), { kind: 's' }), btn(t('Another Git server', 'Başka Git sunucusu'), connectOther, { kind: 's' }))), h('div', { class: 'list' }, accounts.items.map(account))),
   ];
 }
 

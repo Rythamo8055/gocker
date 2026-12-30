@@ -227,7 +227,7 @@ func (s *Service) writeFile(ctx context.Context, app core.App) (text string, hid
 	if err != nil {
 		return "", nil, err
 	}
-	given, err := s.st.GivenEnv(ctx, app.EnvironmentID)
+	given, _, err := s.st.GivenEnv(ctx, app)
 	if err != nil {
 		return "", nil, err
 	}

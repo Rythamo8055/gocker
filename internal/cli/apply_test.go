@@ -294,6 +294,40 @@ func TestApplyNamesSettingsTheFileLeavesOut(t *testing.T) {
 	}
 }
 
+func TestTheFileSaysWhichVariablesAnAppTakes(t *testing.T) {
+	f := statePanel(t)
+	app := func(takes string) {
+		f.json("GET /apps", `{"items":[{"id":"app_shop","slug":"shop","name":"Shop","level":"manage","source":"image","image":"nginx:1","driver":"docker","copies":1,`+takes+`"tags":["web"],"environmentId":"env_live","projectId":"prj_1","currentDeploymentId":"d"}]}`)
+	}
+	f.json("PATCH /apps/app_shop", `{"item":{"id":"app_shop"},"needsDeploy":false}`)
+	is := func(file, want string) {
+		t.Helper()
+		before := len(f.requests())
+		r := gocker(t, "apply", "--yes", writeFile(t, "apps: {shop: {"+file+"}}"))
+		if r.code != 0 {
+			t.Fatalf("%s: %s", file, r.err)
+		}
+		var got string
+		for _, x := range f.requests()[before:] {
+			if strings.HasPrefix(x, "PATCH ") {
+				got = f.body("PATCH /apps/app_shop")
+			}
+		}
+		if want == "" && got != "" || !strings.Contains(got, want) {
+			t.Errorf("%s: sent %q, want %q", file, got, want)
+		}
+	}
+	app("") // a panel from before does not know it
+	is(`takes: ["*"]`, "")
+	is(`takes: [REGION]`, `"takes":["REGION"]`)
+	app(`"takes":["REGION"],`)
+	gocker(t, "export").want(t, 0, "takes:", "- REGION")
+	is(`takes: [REGION]`, "")
+	is(`takes: []`, `"takes":[]`)
+	is(`tags: []`, `"tags":[]`)
+	is(`takes: ["*"]`, `"takes":["*"]`)
+}
+
 func TestApplyReadsSettingsAsThePanelDoes(t *testing.T) {
 	f := statePanel(t)
 	f.json("GET /apps", `{"items":[{"id":"app_shop","slug":"shop","name":"Shop","level":"manage","source":"git","driver":"docker","buildMethod":"dockerfile","dockerfile":"docker/Dockerfile","rootDir":"web","watch":["libs"],"cpuMilli":333,"copies":1,"currentDeploymentId":"d"}]}`)

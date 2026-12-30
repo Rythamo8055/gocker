@@ -445,7 +445,11 @@ ALTER TABLE alert_rules ADD COLUMN word TEXT NOT NULL DEFAULT ''; -- what a line
 const version13 = `
 ALTER TABLE deployments ADD COLUMN tests_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live without waiting for the tests`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13}
+// version14 came with 0.7.15.
+const version14 = `
+ALTER TABLE apps ADD COLUMN takes TEXT NOT NULL DEFAULT ''; -- which variables of its project it gets, with commas between; '' = all, '-' = none`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13, version14}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

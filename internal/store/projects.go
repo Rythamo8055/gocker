@@ -137,6 +137,25 @@ func (s *Store) GroupEnv(ctx context.Context, owner string) ([]core.EnvVar, erro
 	})
 }
 
+// GroupEnvCounts tells how many variables each project and each environment has.
+func (s *Store) GroupEnvCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT owner, COUNT(*) FROM group_env GROUP BY owner`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var owner string
+		var n int
+		if err := rows.Scan(&owner, &n); err != nil {
+			return nil, err
+		}
+		out[owner] = n
+	}
+	return out, rows.Err()
+}
+
 // SetGroupEnv replaces them.
 func (s *Store) SetGroupEnv(ctx context.Context, owner string, env []core.EnvVar) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
@@ -153,8 +172,22 @@ func (s *Store) SetGroupEnv(ctx context.Context, owner string, env []core.EnvVar
 	})
 }
 
-// GivenEnv returns what an app gets from its environment and its project. The nearer one wins.
-func (s *Store) GivenEnv(ctx context.Context, environmentID string) ([]core.EnvVar, error) {
+// GivenEnv returns what an app gets from its environment and its project, and the names of what it does not take.
+func (s *Store) GivenEnv(ctx context.Context, app core.App) (given []core.EnvVar, left []string, err error) {
+	all, err := s.PlaceEnv(ctx, app.EnvironmentID)
+	given, left = []core.EnvVar{}, []string{}
+	for _, v := range all {
+		if app.Takes.Has(v.Key) {
+			given = append(given, v)
+		} else {
+			left = append(left, v.Key)
+		}
+	}
+	return given, left, err
+}
+
+// PlaceEnv returns the variables of an environment and its project. The nearer one wins.
+func (s *Store) PlaceEnv(ctx context.Context, environmentID string) ([]core.EnvVar, error) {
 	if environmentID == "" {
 		return []core.EnvVar{}, nil
 	}
@@ -197,7 +230,7 @@ func (s *Store) StartEnv(ctx context.Context, app core.App) ([]core.EnvVar, erro
 		given, err := s.StartEnv(ctx, of)
 		return under(own, given), err
 	}
-	given, err := s.GivenEnv(ctx, app.EnvironmentID)
+	given, _, err := s.GivenEnv(ctx, app)
 	return under(own, given), err
 }
 

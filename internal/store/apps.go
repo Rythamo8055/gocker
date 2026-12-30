@@ -13,13 +13,13 @@ import (
 	"github.com/boracomet/gocker/internal/core"
 )
 
-const appCols = `id, slug, name, source, driver, COALESCE(repo_id,''), branch, root_dir, build_method, dockerfile, build_cmd, run_cmd, before_cmd, image, template_id, port, web, health_path, auto_deploy, memory_mb, cpu_milli, tags, noindex, copies, copies_max, copies_now, also_on, desired, current_id, created_by, created_at, updated_at, server_id, compose, from_file, environment_id, watch, COALESCE((SELECT e.project_id FROM environments e WHERE e.id = apps.environment_id),''), preview, tag_pattern, sleep_after, asleep_at, ends_at, ends_told, COALESCE((SELECT p.id FROM environments e JOIN projects p ON p.id = e.project_id WHERE e.id = apps.environment_id AND p.apart = 1),''), follows, stopped_with, compress, hsts, noframes`
+const appCols = `id, slug, name, source, driver, COALESCE(repo_id,''), branch, root_dir, build_method, dockerfile, build_cmd, run_cmd, before_cmd, image, template_id, port, web, health_path, auto_deploy, memory_mb, cpu_milli, tags, noindex, copies, copies_max, copies_now, also_on, desired, current_id, created_by, created_at, updated_at, server_id, compose, from_file, environment_id, watch, COALESCE((SELECT e.project_id FROM environments e WHERE e.id = apps.environment_id),''), preview, tag_pattern, sleep_after, asleep_at, ends_at, ends_told, COALESCE((SELECT p.id FROM environments e JOIN projects p ON p.id = e.project_id WHERE e.id = apps.environment_id AND p.apart = 1),''), follows, stopped_with, compress, hsts, noframes, takes`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanApp(r scanner) (a core.App, err error) {
 	var compose, preview string
-	err = r.Scan(&a.ID, &a.Slug, &a.Name, &a.Source, &a.Driver, &a.RepoID, &a.Branch, &a.RootDir, &a.BuildMethod, &a.Dockerfile, &a.BuildCmd, &a.RunCmd, &a.BeforeCmd, &a.Image, &a.TemplateID, &a.Port, &a.Web, &a.HealthPath, &a.AutoDeploy, &a.MemoryMB, &a.CPUMilli, &a.Tags, &a.NoIndex, &a.Copies, &a.CopiesMax, &a.CopiesNow, &a.AlsoOn, &a.Desired, &a.CurrentID, &a.CreatedBy, &a.CreatedAt, &a.UpdatedAt, &a.ServerID, &compose, &a.FromFile, &a.EnvironmentID, &a.Watch, &a.ProjectID, &preview, &a.TagPattern, &a.SleepAfter, &a.AsleepAt, &a.EndsAt, &a.EndsTold, &a.Room, &a.Follows, &a.StoppedWith, &a.Compress, &a.HSTS, &a.NoFrames)
+	err = r.Scan(&a.ID, &a.Slug, &a.Name, &a.Source, &a.Driver, &a.RepoID, &a.Branch, &a.RootDir, &a.BuildMethod, &a.Dockerfile, &a.BuildCmd, &a.RunCmd, &a.BeforeCmd, &a.Image, &a.TemplateID, &a.Port, &a.Web, &a.HealthPath, &a.AutoDeploy, &a.MemoryMB, &a.CPUMilli, &a.Tags, &a.NoIndex, &a.Copies, &a.CopiesMax, &a.CopiesNow, &a.AlsoOn, &a.Desired, &a.CurrentID, &a.CreatedBy, &a.CreatedAt, &a.UpdatedAt, &a.ServerID, &compose, &a.FromFile, &a.EnvironmentID, &a.Watch, &a.ProjectID, &preview, &a.TagPattern, &a.SleepAfter, &a.AsleepAt, &a.EndsAt, &a.EndsTold, &a.Room, &a.Follows, &a.StoppedWith, &a.Compress, &a.HSTS, &a.NoFrames, &a.Takes)
 	if err == nil && preview != "" {
 		err = json.Unmarshal([]byte(preview), &a.Preview)
 	}
@@ -96,8 +96,8 @@ func (s *Store) App(ctx context.Context, id string) (core.App, error) {
 // CreateApp inserts a, with its variables and volumes. A taken slug gives an error IsUnique recognises.
 func (s *Store) CreateApp(ctx context.Context, a core.App, env []core.EnvVar, vols []core.Volume) error {
 	return s.Tx(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT INTO apps (id, slug, name, source, driver, repo_id, branch, root_dir, build_method, dockerfile, build_cmd, run_cmd, before_cmd, image, template_id, port, web, health_path, auto_deploy, memory_mb, cpu_milli, tags, noindex, copies, also_on, desired, current_id, created_by, created_at, updated_at, server_id, compose, environment_id, preview, watch, tag_pattern, sleep_after, follows, compress, hsts, noframes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			a.ID, a.Slug, a.Name, a.Source, a.Driver, nullable(a.RepoID), a.Branch, a.RootDir, a.BuildMethod, a.Dockerfile, a.BuildCmd, a.RunCmd, a.BeforeCmd, a.Image, a.TemplateID, a.Port, a.Web, a.HealthPath, a.AutoDeploy, a.MemoryMB, a.CPUMilli, a.Tags, a.NoIndex, max(a.Copies, 1), a.AlsoOn, a.Desired, a.CurrentID, a.CreatedBy, a.CreatedAt, a.UpdatedAt, a.ServerID, composeJSON(a), a.EnvironmentID, previewJSON(a), a.Watch, a.TagPattern, a.SleepAfter, a.Follows, a.Compress, a.HSTS, a.NoFrames)
+		_, err := tx.ExecContext(ctx, `INSERT INTO apps (id, slug, name, source, driver, repo_id, branch, root_dir, build_method, dockerfile, build_cmd, run_cmd, before_cmd, image, template_id, port, web, health_path, auto_deploy, memory_mb, cpu_milli, tags, noindex, copies, also_on, desired, current_id, created_by, created_at, updated_at, server_id, compose, environment_id, preview, watch, tag_pattern, sleep_after, follows, compress, hsts, noframes, takes) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			a.ID, a.Slug, a.Name, a.Source, a.Driver, nullable(a.RepoID), a.Branch, a.RootDir, a.BuildMethod, a.Dockerfile, a.BuildCmd, a.RunCmd, a.BeforeCmd, a.Image, a.TemplateID, a.Port, a.Web, a.HealthPath, a.AutoDeploy, a.MemoryMB, a.CPUMilli, a.Tags, a.NoIndex, max(a.Copies, 1), a.AlsoOn, a.Desired, a.CurrentID, a.CreatedBy, a.CreatedAt, a.UpdatedAt, a.ServerID, composeJSON(a), a.EnvironmentID, previewJSON(a), a.Watch, a.TagPattern, a.SleepAfter, a.Follows, a.Compress, a.HSTS, a.NoFrames, a.Takes)
 		if err != nil {
 			return err
 		}
@@ -115,8 +115,8 @@ func (s *Store) CreateApp(ctx context.Context, a core.App, env []core.EnvVar, vo
 
 // UpdateApp saves the settings a person can change. State columns (desired, current_id, asleep_at) are left alone.
 func (s *Store) UpdateApp(ctx context.Context, a core.App) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE apps SET name=?, branch=?, root_dir=?, build_method=?, dockerfile=?, build_cmd=?, run_cmd=?, before_cmd=?, image=?, port=?, web=?, health_path=?, auto_deploy=?, memory_mb=?, cpu_milli=?, tags=?, noindex=?, copies=?, copies_max=?, also_on=?, watch=?, updated_at=?, compose=?, from_file=?, tag_seen=CASE WHEN tag_pattern=? THEN tag_seen ELSE '' END, tag_pattern=?, sleep_after=?, compress=?, hsts=?, noframes=? WHERE id=?`,
-		a.Name, a.Branch, a.RootDir, a.BuildMethod, a.Dockerfile, a.BuildCmd, a.RunCmd, a.BeforeCmd, a.Image, a.Port, a.Web, a.HealthPath, a.AutoDeploy, a.MemoryMB, a.CPUMilli, a.Tags, a.NoIndex, max(a.Copies, 1), a.CopiesMax, a.AlsoOn, a.Watch, core.Now(), composeJSON(a), a.FromFile, a.TagPattern, a.TagPattern, a.SleepAfter, a.Compress, a.HSTS, a.NoFrames, a.ID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE apps SET name=?, branch=?, root_dir=?, build_method=?, dockerfile=?, build_cmd=?, run_cmd=?, before_cmd=?, image=?, port=?, web=?, health_path=?, auto_deploy=?, memory_mb=?, cpu_milli=?, tags=?, noindex=?, copies=?, copies_max=?, also_on=?, watch=?, updated_at=?, compose=?, from_file=?, tag_seen=CASE WHEN tag_pattern=? THEN tag_seen ELSE '' END, tag_pattern=?, sleep_after=?, compress=?, hsts=?, noframes=?, takes=? WHERE id=?`,
+		a.Name, a.Branch, a.RootDir, a.BuildMethod, a.Dockerfile, a.BuildCmd, a.RunCmd, a.BeforeCmd, a.Image, a.Port, a.Web, a.HealthPath, a.AutoDeploy, a.MemoryMB, a.CPUMilli, a.Tags, a.NoIndex, max(a.Copies, 1), a.CopiesMax, a.AlsoOn, a.Watch, core.Now(), composeJSON(a), a.FromFile, a.TagPattern, a.TagPattern, a.SleepAfter, a.Compress, a.HSTS, a.NoFrames, a.Takes, a.ID)
 	return err
 }
 
@@ -258,6 +258,9 @@ func (s *Store) BuildSecretsMark(ctx context.Context, app core.App) (string, err
 	})
 	if err != nil || len(list) == 0 && rules == "" {
 		return "", err
+	}
+	if !app.Takes.All() {
+		rules += "\n" + string(app.Takes)
 	}
 	sum := sha256.Sum256([]byte(strings.Join(append(list, rules), "\n")))
 	return hex.EncodeToString(sum[:8]), nil

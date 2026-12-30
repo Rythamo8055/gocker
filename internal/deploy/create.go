@@ -20,6 +20,7 @@ type createBody struct {
 	Driver      string        `json:"driver"`
 	ServerID    string        `json:"serverId"` // "" = this machine
 	Environment string        `json:"environmentId"`
+	Takes       []string      `json:"takes"` // the variables of that place it gets; missing = all
 	RepoID      string        `json:"repoId"`
 	UploadID    string        `json:"uploadId"` // with the source "upload"
 	Branch      string        `json:"branch"`
@@ -139,6 +140,13 @@ func (s *Service) draft(ctx context.Context, p *core.Principal, b createBody) (d
 	}
 	if err := s.place(ctx, p, a, b.Environment); err != nil {
 		return d, err
+	}
+	if b.Takes != nil {
+		takes, err := pickVariables(b.Takes)
+		if err != nil {
+			return d, err
+		}
+		a.Takes = takes
 	}
 	if a.Driver == core.DriverProcess && !a.HasCode() {
 		return d, core.Bad("driver", "needs_container", core.T(

@@ -60,6 +60,7 @@ type App struct {
 	EnvironmentID string  `json:"environmentId"` // "" = in no project
 	ProjectID     string  `json:"projectId"`     // the project of that environment
 	Room          string  `json:"-"`             // that project too, when it is kept apart from all other apps
+	Takes         Picked  `json:"takes"`         // which of the variables written there it gets
 	FromFile      Covered `json:"fromFile"`      // the settings that the live version takes from gocker.yaml in its code
 	NoIndex       bool    `json:"noIndex"`       // ask search engines to leave its pages out
 	Compress      bool    `json:"compress"`      // pack its texts on the way to the visitor

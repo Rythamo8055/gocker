@@ -9,7 +9,7 @@ import { envEditor, envFrom, noPort, publicOnly, serviceFields, trustBox, folder
 import { coded } from '../code.js';
 import { sender, codeNotes } from '../send.js';
 import { newAddress } from './address.js';
-import { allProjects, environmentField, limitFields } from './projects.js';
+import { allProjects, environmentField, limitFields, takesField } from './projects.js';
 import { listCard } from './recipes.js';
 
 export default async function newapp({ query, signal, refresh }) {
@@ -44,11 +44,24 @@ export default async function newapp({ query, signal, refresh }) {
   let into = query.get('in') || '', named = true;
   const room = h('div', { class: 'stack' }); // the limits that the chosen project asks for
   const showRoom = () => { const all = limitFields(projects.find((p) => p.environments.some((e) => e.id === into))); fill(room, all); room.hidden = !all.length; };
+  // The variables of the chosen project: all of them, or only some.
+  const given = h('div', { class: 'stack-s' });
+  let picks = null;
+  const showGiven = async () => {
+    const place = into;
+    fill(given); given.hidden = true; picks = null;
+    const r = place && await get(`/environments/${place}/env`, { signal }).catch(() => null);
+    if (!r || place !== into) return;
+    const vars = [...r.items, ...r.given.filter((v) => !r.items.some((i) => i.key === v.key))].sort((x, y) => (x.key < y.key ? -1 : 1));
+    if (!vars.length) return;
+    picks = takesField(vars, ['*']);
+    fill(given, picks.el); given.hidden = false;
+  };
   const limitsOf = () => {
     const n = (name) => Number(room.querySelector(`[name=${name}]`)?.value) || 0, memoryMb = n('memoryMb'), cpuMilli = n('cpuMilli');
     return { ...memoryMb && { memoryMb }, ...cpuMilli && { cpuMilli } };
   };
-  const projectField = (web = true) => [environmentField(projects, into, { onchange: (e) => { into = e.target.value; showRoom(); } }), (showRoom(), room), address.host && web && addressField()];
+  const projectField = (web = true) => [environmentField(projects, into, { onchange: (e) => { into = e.target.value; showRoom(); showGiven(); } }), (showGiven(), given), (showRoom(), room), address.host && web && addressField()];
   const addressField = () => {
     const box = check('named', t('Give it an address under {0}', '{0} altında bir adres ver', address.host), named, t('Everybody who knows the address can then open the app. A database or a worker gets none.', 'Adresi bilen herkes uygulamayı açabilir. Veritabanına ya da arka plan işine adres verilmez.'));
     box.querySelector('input').onchange = (e) => { named = e.target.checked; };
@@ -61,7 +74,7 @@ export default async function newapp({ query, signal, refresh }) {
     showAddress();
     return h('div', null, box, why);
   };
-  const publish = (app) => post('/apps', { ...app, ...limitsOf(), environmentId: into, address: named });
+  const publish = (app) => post('/apps', { ...app, ...limitsOf(), environmentId: into, ...picks && { takes: picks.pick() }, address: named });
   const created = (r) => go(`/apps/${r.item.id}/versions/${r.deployment.id}`);
 
   function shelf(category) {

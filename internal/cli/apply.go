@@ -690,6 +690,9 @@ func (l *settings) list(word, api string, want, have []string) {
 		return
 	}
 	want, have = slices.Compact(slices.Sorted(slices.Values(want))), slices.Sorted(slices.Values(have))
+	if want == nil { // an empty list takes everything away; null would change nothing
+		want = []string{}
+	}
 	l.add(setting{word: word, api: api, was: shownText(strings.Join(have, ", ")), is: shownText(strings.Join(want, ", ")), same: slices.Equal(want, have), body: map[string]any{api: want}})
 }
 
@@ -748,6 +751,10 @@ func compare(want, have appfile.PanelApp) settings {
 	see(&l, "hsts", "hsts", want.HSTS, have.HSTS, strconv.FormatBool, plain[bool])
 	see(&l, "noframes", "noFrames", want.NoFrames, have.NoFrames, strconv.FormatBool, plain[bool])
 	l.list("tags", "tags", want.Tags, have.Tags)
+	if have.Takes == nil {
+		have.Takes = core.Picked("").List()
+	}
+	l.list("takes", "takes", want.Takes, have.Takes)
 	return l
 }
 

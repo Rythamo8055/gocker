@@ -66,22 +66,33 @@ func (s *Service) place(ctx context.Context, p *core.Principal, app *core.App, i
 	return nil
 }
 
-// replace does that for an app that exists, and tells whether it has to be published again to get other variables.
-func (s *Service) replace(ctx context.Context, p *core.Principal, app *core.App, id string) (needsDeploy bool, err error) {
-	before, err := s.st.StartEnv(ctx, *app)
-	if err != nil {
-		return false, err
-	}
+// replace does that for an app that exists.
+func (s *Service) replace(ctx context.Context, p *core.Principal, app *core.App, id string) error {
 	if err := s.place(ctx, p, app, id); err != nil {
-		return false, err
+		return err
 	}
 	if p.LevelOn(*app) < core.LevelManage {
-		return false, core.Conflict("would_lose_access", core.T(
+		return core.Conflict("would_lose_access", core.T(
 			"You see this app because it is in this project. Somebody with more rights has to take it out.",
 			"Bu uygulamayı, bu projede olduğu için görüyorsunuz. Projeden daha yetkili birinin çıkarması gerekir."))
 	}
-	after, err := s.st.StartEnv(ctx, *app)
-	return !sameValues(before, after), err
+	return nil
+}
+
+// pickVariables reads which variables of its project an app wants. A name that is not there yet may stand in it: then
+// the app gets that variable as soon as somebody adds it.
+func pickVariables(names []string) (core.Picked, error) {
+	if len(names) > 2*maxGroupEnv {
+		return "", core.Bad("takes", "too_many_variables", core.Tf("At most %d variables fit here.", "Buraya en fazla %d değişken sığar.", 2*maxGroupEnv))
+	}
+	for _, name := range names {
+		if name != "*" && !envKey.MatchString(name) {
+			return "", core.Bad("takes", "bad_variable_name", core.Tf(
+				"%q cannot be the name of a variable. Use letters, digits and _, and do not start with a digit.",
+				"%q bir değişken adı olamaz. Harf, rakam ve _ kullanın, rakamla başlamayın.", cut(name, 40)))
+		}
+	}
+	return core.Pick(names), nil
 }
 
 // sameValues tells whether an app would notice a difference.
@@ -113,20 +124,23 @@ type projectView struct {
 	core.Project
 	Level        core.Level        `json:"level"`
 	Used         projectUse        `json:"used"`
+	Variables    int               `json:"variables"` // how many are written for all of it
 	Environments []environmentView `json:"environments"`
 }
 
 type environmentView struct {
 	core.Environment
-	Level core.Level `json:"level"`
-	Used  int        `json:"used"` // by how many apps
-	Apps  []groupApp `json:"apps"` // those the person may see
+	Level     core.Level `json:"level"`
+	Used      int        `json:"used"`      // by how many apps
+	Variables int        `json:"variables"` // how many are written for it alone
+	Apps      []groupApp `json:"apps"`      // those the person may see
 }
 
 type groupApp struct {
 	ID    string     `json:"id"`
 	Name  string     `json:"name"`
 	Level core.Level `json:"level"`
+	Picks bool       `json:"picks"` // it gets only the variables somebody chose for it
 }
 
 // projectViews shows what p may see: a project with rights on it, and one that holds an app p may see.
@@ -143,11 +157,15 @@ func (s *Service) projectViews(ctx context.Context, p *core.Principal) ([]projec
 	if err != nil {
 		return nil, err
 	}
+	variables, err := s.st.GroupEnvCounts(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := []projectView{}
 	for _, pr := range list {
-		v := projectView{Project: pr, Level: projectLevel(p, pr.ID), Used: use(pr, apps, tried), Environments: []environmentView{}}
+		v := projectView{Project: pr, Level: projectLevel(p, pr.ID), Used: use(pr, apps, tried), Variables: variables[pr.ID], Environments: []environmentView{}}
 		for _, e := range pr.Environments {
-			ev := environmentView{Environment: e, Level: environmentLevel(p, e), Apps: []groupApp{}}
+			ev := environmentView{Environment: e, Level: environmentLevel(p, e), Variables: variables[e.ID], Apps: []groupApp{}}
 			for _, a := range apps {
 				if a.EnvironmentID != e.ID {
 					continue
@@ -157,7 +175,7 @@ func (s *Service) projectViews(ctx context.Context, p *core.Principal) ([]projec
 					continue
 				}
 				if l := p.LevelOn(a); l >= core.LevelView {
-					ev.Apps = append(ev.Apps, groupApp{a.ID, a.Name, l})
+					ev.Apps = append(ev.Apps, groupApp{a.ID, a.Name, l, !a.Takes.All()})
 				}
 			}
 			if ev.Level >= core.LevelView || len(ev.Apps) > 0 {
@@ -549,7 +567,7 @@ func (s *Service) saveGroupEnv(ctx context.Context, p *core.Principal, id string
 			continue // it gets them with its app
 		}
 		if l := p.LevelOn(a); l >= core.LevelView && a.CurrentID != "" && !sameValues(before[a.ID], after) {
-			late = append(late, groupApp{a.ID, a.Name, l})
+			late = append(late, groupApp{a.ID, a.Name, l, !a.Takes.All()})
 		}
 	}
 	return g, changed, late, nil

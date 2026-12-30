@@ -48,6 +48,7 @@ type patchBody struct {
 
 	Tags          *[]string `json:"tags"`
 	EnvironmentID *string   `json:"environmentId"` // "" takes the app out of its project
+	Takes         *[]string `json:"takes"`         // the variables of the project that it gets, ["*"] = all
 }
 
 func set[T any](to *T, from *T) {
@@ -157,6 +158,7 @@ func changes(old, now core.App) (fields []string, needsDeploy bool) {
 		{"composeFile", old.Compose.File != now.Compose.File, true},
 		{"composeService", old.Compose.Service != now.Compose.Service, true},
 		{"trusted", old.Compose.Trusted != now.Compose.Trusted, true},
+		{"takes", old.Takes != now.Takes, false}, // saveApp looks whether that makes a difference
 	} {
 		if f.differs {
 			fields = append(fields, f.name)
@@ -168,7 +170,8 @@ func changes(old, now core.App) (fields []string, needsDeploy bool) {
 
 // otherProgram tells whether a change makes an app that may use the machine start something else.
 func otherProgram(old, now core.App) bool {
-	return old.Compose.File != now.Compose.File || (now.Compose.Trusted && !old.Compose.Trusted) || old.Branch != now.Branch || old.TagPattern != now.TagPattern || old.RootDir != now.RootDir || old.BuildCmd != now.BuildCmd || old.RunCmd != now.RunCmd || old.BeforeCmd != now.BeforeCmd
+	return old.Compose.File != now.Compose.File || (now.Compose.Trusted && !old.Compose.Trusted) || old.Branch != now.Branch || old.TagPattern != now.TagPattern || old.RootDir != now.RootDir || old.BuildCmd != now.BuildCmd || old.RunCmd != now.RunCmd || old.BeforeCmd != now.BeforeCmd ||
+		old.Takes != now.Takes // a variable can start any program
 }
 
 func (s *Service) patchApp(c *gin.Context) {
@@ -214,6 +217,11 @@ func (s *Service) saveApp(ctx context.Context, p *core.Principal, id string, b p
 	b.apply(&app)
 	if b.Tags != nil {
 		if app.Tags, err = checkTags(*b.Tags); err != nil {
+			return app, false, err
+		}
+	}
+	if b.Takes != nil {
+		if app.Takes, err = pickVariables(*b.Takes); err != nil {
 			return app, false, err
 		}
 	}
@@ -264,14 +272,23 @@ func (s *Service) saveApp(ctx context.Context, p *core.Principal, id string, b p
 		if old.Follows != "" {
 			return app, false, errIsProcess
 		}
-		other, err := s.replace(ctx, p, &app, *b.EnvironmentID)
-		if err != nil {
+		if err := s.replace(ctx, p, &app, *b.EnvironmentID); err != nil {
 			return app, false, err
 		}
-		needsDeploy = needsDeploy || other
 	}
 	if app.EnvironmentID != old.EnvironmentID {
 		fields = append(fields, "environment")
+	}
+	if app.EnvironmentID != old.EnvironmentID || app.Takes != old.Takes {
+		before, err := s.st.StartEnv(ctx, old)
+		if err != nil {
+			return app, false, err
+		}
+		after, err := s.st.StartEnv(ctx, app)
+		if err != nil {
+			return app, false, err
+		}
+		needsDeploy = needsDeploy || !sameValues(before, after)
 	}
 	for _, name := range fields {
 		if old.FromFile.Has(name) {
@@ -334,8 +351,9 @@ func (s *Service) getEnv(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	given, err := s.st.GivenEnv(c.Request.Context(), app.EnvironmentID)
+	given, left, err := s.st.GivenEnv(c.Request.Context(), app)
 	if app.Preview.Of != "" || app.Follows != "" { // what its app lets it have
+		left = []string{}
 		if given, err = s.st.StartEnv(c.Request.Context(), app); err == nil {
 			given = slices.DeleteFunc(given, func(v core.EnvVar) bool {
 				return slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == v.Key })
@@ -358,7 +376,7 @@ func (s *Service) getEnv(c *gin.Context) {
 			return
 		}
 	}
-	httpx.OK(c, gin.H{"items": unseen(env), "reaches": to, "given": unseen(given), "fromFile": f.WithEnv([]core.EnvVar{})})
+	httpx.OK(c, gin.H{"items": unseen(env), "reaches": to, "given": unseen(given), "left": left, "fromFile": f.WithEnv([]core.EnvVar{})})
 }
 
 // errNoList stops a request that forgot its list. Read as an empty one it would delete everything.
