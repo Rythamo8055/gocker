@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  attestations: read
 
 jobs:
   install:
@@ -39,6 +40,13 @@ jobs:
           cd files && ls -l && sha256sum --check checksums.txt
           test "$(ls | wc -l)" -eq "$(($(wc -l < checksums.txt) + 1))" # nothing that has no checksum
           test "$(ls gocker-* | wc -l)" -eq 8
+      - name: The proof of origin holds # since v0.7.14
+        if: runner.os != 'Windows'
+        run: |
+          [ -f files/gocker.spdx.json ] || exit 0
+          for f in files/gocker-* files/gocker.spdx.json files/install.sh; do
+            gh attestation verify "$f" -R "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/release.yml" --source-ref "refs/tags/$WANT"
+          done
       - name: Install the newest release
         if: runner.os != 'Windows'
         run: |

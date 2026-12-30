@@ -163,7 +163,7 @@ func compare(dir, tag, list string) error {
 			file = filepath.Join(src, "scripts", name)
 		case name == "LICENSE":
 			file = filepath.Join(src, name)
-		case name == "THIRD_PARTY_LICENSES.txt": // nothing that runs
+		case name == "THIRD_PARTY_LICENSES.txt", name == "gocker.spdx.json": // nothing that runs
 			continue
 		default:
 			return fmt.Errorf("%s is not a file of Gocker", name)

@@ -22,6 +22,8 @@ jobs:
     timeout-minutes: 30 # eight programs from nothing take about eleven
     permissions:
       contents: write
+      id-token: write # for the proof of origin below
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,7 +44,13 @@ jobs:
           done
           cp scripts/install.sh LICENSE dist/
           scripts/licenses.sh > dist/THIRD_PARTY_LICENSES.txt
-          (cd dist && sha256sum gocker-* install.sh LICENSE THIRD_PARTY_LICENSES.txt > checksums.txt)
+          go run ./scripts/parts "$GITHUB_REF_NAME" dist/gocker-* > "$RUNNER_TEMP/gocker.spdx.json"
+          mv "$RUNNER_TEMP/gocker.spdx.json" dist/
+          (cd dist && sha256sum gocker-* gocker.spdx.json install.sh LICENSE THIRD_PARTY_LICENSES.txt > checksums.txt)
+      - name: Prove where the files come from # gh attestation verify FILE -R boracomet/gocker
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/checksums.txt
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,6 +62,9 @@ jobs:
 
   try:
     needs: publish
+    permissions:
+      contents: read
+      attestations: read
     uses: ./.github/workflows/published.yml
     with:
       version: ${{ github.ref_name }}

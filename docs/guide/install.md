@@ -64,6 +64,16 @@ Later, [a private tunnel](private-access.md) lets your phone and your laptop in 
 - **Without Docker**, for example on FreeBSD, apps can run directly on the machine.
 - **Ports 80 and 443** open to the internet, if you want to use your own domain with a certificate.
 
+## Check what you download
+
+The installer compares every file with its checksum by itself. Since version 0.7.14 you can also see for yourself that a file was built from the public code by GitHub, and by nobody else. With [GitHub's command line](https://cli.github.com) it takes one line:
+
+```sh
+gh attestation verify gocker-linux-amd64 -R boracomet/gocker
+```
+
+Each release also has `gocker.spdx.json`. It lists every library that is inside the programs, in the SPDX format that security scanners read.
+
 ## Update
 
 Run the same command as the first time again, with `sudo` if you used it then and without it if you did not. Or let Gocker install its own new versions. You find the switch in the panel under **Settings → Panel**.

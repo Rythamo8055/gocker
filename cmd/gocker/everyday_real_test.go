@@ -146,7 +146,7 @@ func TestRealEveryday(t *testing.T) {
 		}
 		b.callNet("POST", "/repos", m{"cloneUrl": "https://github.com/docker/welcome-to-docker"}, &repo, 200) // what the page sends after "Continue"
 		var seen struct {
-			Dockerfile string
+			Dockerfile bool
 			Port       int
 		}
 		b.callNet("GET", "/repos/"+repo.Item.ID+"/inspect?branch="+repo.Item.DefaultBranch+"&dir=", nil, &seen, 200)
@@ -220,7 +220,7 @@ func TestRealEveryday(t *testing.T) {
 		}
 		s.b.call("GET", "/apps/"+s.id+"/deployments", nil, &log, 200)
 		t.Logf("versions: %+v", log.Items)
-		if n := len(log.Items); n > 3 {
+		if n := len(log.Items); n != 2 {
 			t.Errorf("one push made %d versions", n-1)
 		}
 	})

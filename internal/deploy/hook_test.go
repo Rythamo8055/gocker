@@ -200,3 +200,54 @@ func TestDeployAddressWaitsForApproval(t *testing.T) {
 		t.Error("it went live by itself")
 	}
 }
+
+// A registry of the Distribution project tells about everything that happens in it.
+func TestEventsOfARegistry(t *testing.T) {
+	event := func(action, repo, tag string) string {
+		return `{"id":"x","action":"` + action + `","target":{"mediaType":"application/vnd.oci.image.index.v1+json","repository":"` + repo + `","tag":"` + tag + `"}}`
+	}
+	image := core.App{Source: core.SourceImage, Image: "registry.example.com:5000/team/shop"}
+	tagged, code := image, core.App{Source: core.SourceGit}
+	tagged.Image += ":v2"
+	for _, c := range []struct {
+		app    core.App
+		events string
+		want   bool
+	}{
+		{image, event("push", "team/shop", "latest"), true},
+		{image, event("push", "team/shop", ""), false}, // a layer, or one half of an image
+		{image, event("pull", "team/shop", "latest"), false},
+		{image, event("push", "team/workshop", "latest"), false},
+		{image, event("push", "shop", "latest"), true}, // a registry that has the first part of the path from a proxy
+		{image, event("push", "team/shop", "v2"), false},
+		{tagged, event("push", "team/shop", "v2"), true},
+		{tagged, event("push", "team/shop", "latest"), false},
+		{image, event("pull", "team/shop", "latest") + "," + event("push", "team/shop", "latest"), true},
+		{code, event("push", "team/base", "v1"), true},
+		{code, event("pull", "team/base", "v1"), false},
+		{image, "", false},
+	} {
+		if got := newInside(strings.NewReader(`{"events":[`+c.events+`]}`), c.app); got != c.want {
+			t.Errorf("%s %s: %v", c.app.Image, c.events, got)
+		}
+	}
+	if newInside(strings.NewReader("no list"), image) {
+		t.Error("something that cannot be read starts a version")
+	}
+
+	w := newWeb(t)
+	app := w.addApp(func(a *core.App) { a.Image = image.Image }, nil, nil)
+	path, before := w.hook(app.ID), hookCalls+5
+	for range before { // they do not count as calls either
+		r := httptest.NewRequest("POST", path, strings.NewReader(`{"events":[`+event("pull", "team/shop", "latest")+`]}`))
+		r.Header.Set("Content-Type", "application/vnd.docker.distribution.events.v2+json")
+		rec := httptest.NewRecorder()
+		w.HookHandler().ServeHTTP(rec, r)
+		if rec.Code != 200 {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+	}
+	if all, err := w.st.Deployments(context.Background(), app.ID, 10); err != nil || len(all) != 0 {
+		t.Fatalf("%d versions, %v", len(all), err)
+	}
+}

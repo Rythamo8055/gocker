@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"strings"
 	"sync"
@@ -102,6 +104,9 @@ func (s *Service) HookHandler() http.Handler {
 			status, body = e.Status, gin.H{"error": gin.H{"code": e.Code, "message": e.Message}}
 		} else {
 			body["ok"], body["version"] = true, d.Number
+			if d.Number == 0 {
+				status = http.StatusOK // nothing was started, and the caller has no reason to try again
+			}
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
@@ -110,7 +115,8 @@ func (s *Service) HookHandler() http.Handler {
 	})
 }
 
-// receiveCall starts a version. What the caller sends in the body is not read: registries all write something else there.
+// receiveCall starts a version. What the caller sends in the body is only read when it is a list of events, see newInside.
+// All others write something of their own there. A version with the number 0 means that there was nothing to do.
 func (s *Service) receiveCall(r *http.Request) (*core.Deployment, error) {
 	secret, ok := strings.CutPrefix(r.URL.Path, HookPath)
 	if !ok || r.Method != http.MethodPost || secret == "" || len(secret) > 100 { // a GET could be the preview of a link
@@ -136,6 +142,9 @@ func (s *Service) receiveCall(r *http.Request) (*core.Deployment, error) {
 	case !commitSHA.MatchString(commit):
 		return nil, errBadCommit
 	}
+	if isEvents(r) && !newInside(r.Body, app) {
+		return &core.Deployment{}, nil
+	}
 	if !s.called.allow(app.ID, s.now()) {
 		return nil, errHookOften
 	}
@@ -147,6 +156,41 @@ func (s *Service) receiveCall(r *http.Request) (*core.Deployment, error) {
 		slog.Warn("use of a deploy address not written down", "app", app.ID, "err", err)
 	}
 	return d, nil
+}
+
+// isEvents tells that the caller is the registry of the Distribution project, which many others are built on.
+func isEvents(r *http.Request) bool {
+	kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	return err == nil && strings.HasPrefix(kind, "application/vnd.docker.distribution.events.")
+}
+
+// newInside looks for a new image of the app among the events of a registry. It reports every layer, every other image,
+// and also when somebody fetches one, as we do for each version: without this look one version would call the next.
+func newInside(body io.Reader, app core.App) bool {
+	var in struct {
+		Events []struct {
+			Action string `json:"action"`
+			Target struct {
+				Repository string `json:"repository"`
+				Tag        string `json:"tag"` // only a whole image has one
+			} `json:"target"`
+		} `json:"events"`
+	}
+	if json.NewDecoder(io.LimitReader(body, httpx.MaxBody)).Decode(&in) != nil {
+		return false
+	}
+	name, _, _ := strings.Cut(app.Image, "@")
+	tag := "latest"
+	if i := strings.LastIndex(name, ":"); i > strings.LastIndex(name, "/") {
+		name, tag = name[:i], name[i+1:]
+	}
+	for _, e := range in.Events {
+		// An app that is built here may start from any image, so there every new one counts.
+		if e.Action == "push" && e.Target.Tag != "" && (app.Source != core.SourceImage || e.Target.Tag == tag && strings.HasSuffix("/"+name, "/"+e.Target.Repository)) {
+			return true
+		}
+	}
+	return false
 }
 
 func hookHash(secret string) string {
