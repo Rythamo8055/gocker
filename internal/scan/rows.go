@@ -129,7 +129,7 @@ const (
 func (s *Service) unscanned(ctx context.Context, failedToo bool) ([]string, error) {
 	return s.ids(ctx, `SELECT a.id FROM apps a JOIN deployments d ON d.id = a.current_id LEFT JOIN scans s ON s.app_id = a.id
 		LEFT JOIN uploads u ON u.app_id = a.id AND a.source = 'upload'
-		WHERE COALESCE(s.status, '') <> 'running' AND (
+		WHERE a.follows = '' AND COALESCE(s.status, '') <> 'running' AND (
 			(u.id IS NOT NULL OR a.source = 'git' AND a.repo_id IS NOT NULL AND d.commit_sha <> '')
 				AND (COALESCE(s.commit_sha, '') <> COALESCE(u.id, d.commit_sha) OR ?1 = 1 AND s.status = 'failed')
 			OR a.driver <> 'process' AND (`+lookedAt+` <> a.current_id
@@ -139,7 +139,7 @@ func (s *Service) unscanned(ctx context.Context, failedToo bool) ([]string, erro
 
 // outdated finds the reports with packages whose last complete answer is older than before.
 func (s *Service) outdated(ctx context.Context, before int64) ([]string, error) {
-	return s.ids(ctx, `SELECT app_id FROM scans WHERE report <> '' AND status <> 'running'
+	return s.ids(ctx, `SELECT app_id FROM scans WHERE report <> '' AND status <> 'running' AND app_id IN (SELECT id FROM apps WHERE follows = '')
 		AND CAST(json_extract(report, '$.packages') AS BIGINT) + CAST(COALESCE(json_extract(report, '$.image.count'), '0') AS BIGINT) > 0
 		AND CAST(json_extract(report, '$.checkedAt') AS BIGINT) < ?`, before)
 }

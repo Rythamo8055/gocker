@@ -19,6 +19,9 @@ var (
 	errUnsupported = core.Conflict("scan_unsupported", core.T(
 		"There is nothing to scan: this app has neither code that we can get nor an image.",
 		"Taranacak bir şey yok: bu uygulamanın ne alabileceğimiz bir kodu ne de bir imajı var."))
+	errProcess = core.Conflict("scan_the_app", core.T(
+		"This process runs the code of its app. Scan that app instead.",
+		"Bu süreç, ait olduğu uygulamanın kodunu çalıştırır. Bunun yerine o uygulamayı tarayın."))
 	errNoFinding = core.Bad("key", "finding_unknown", core.T(
 		"This finding is not in the last scan any more. Reload the page.",
 		"Bu bulgu son taramada artık yok. Sayfayı yenileyin."))
@@ -42,8 +45,8 @@ func (s *Service) app(c *gin.Context, need core.Level) (core.App, bool) {
 	return app, true
 }
 
-// hasScan tells whether an app has anything to look at: code, or an image.
-func hasScan(a core.App) bool { return a.HasCode() || a.Driver != core.DriverProcess }
+// hasScan tells whether an app has anything to look at: code, or an image. A process has those of its app.
+func hasScan(a core.App) bool { return a.Follows == "" && (a.HasCode() || a.Driver != core.DriverProcess) }
 
 type view struct {
 	Status     string      `json:"status"`
@@ -120,6 +123,10 @@ func (s *Service) getScan(c *gin.Context) {
 func (s *Service) startScan(c *gin.Context) {
 	app, ok := s.app(c, core.LevelUse)
 	if !ok {
+		return
+	}
+	if app.Follows != "" {
+		httpx.Fail(c, errProcess)
 		return
 	}
 	if !scannable(app) && (app.Driver == core.DriverProcess || app.CurrentID == "") {

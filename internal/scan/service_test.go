@@ -600,3 +600,27 @@ func TestUrgentBeforeAVersion(t *testing.T) {
 		t.Error("an image that could not be read counts as fine")
 	}
 }
+
+// A process runs the code and the image of its app: looked at there, and nowhere else.
+func TestProcessesAreNotScanned(t *testing.T) {
+	b := newBench(t)
+	b.code["c1"] = map[string]string{"a.txt": token(1)}
+	b.app("app_1")
+	b.app("app_2", func(a *core.App) { a.Follows = "app_1" })
+	b.version("app_2", "c1")
+	if ids, err := b.s.unscanned(context.Background(), true); err != nil || len(ids) != 0 {
+		t.Errorf("%v %v", ids, err)
+	}
+	b.run()
+	b.live("app_1", "c1")
+	b.scanned("app_1", "c1")
+	if code, raw := b.call("owner", "POST", "/apps/app_2/scan", ""); code != 409 || !strings.Contains(raw, "scan_the_app") {
+		t.Error(code, raw)
+	}
+	if v := b.get("app_2"); v.Status != "unsupported" {
+		t.Errorf("%+v", v)
+	}
+	if _, raw := b.call("owner", "GET", "/scans", ""); strings.Contains(raw, "app_2") || !strings.Contains(raw, "app_1") {
+		t.Error(raw)
+	}
+}
