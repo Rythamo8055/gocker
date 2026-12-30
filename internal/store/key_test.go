@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/secret"
@@ -128,6 +129,26 @@ func TestOpenTogether(t *testing.T) {
 			return
 		}
 	}
+}
+
+// On a slow disk the other process may hold the database for longer than busy_timeout.
+func TestOpenWaitsForASlowNeighbour(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "gocker.db")
+	other, err := sql.Open("sqlite", "file:"+path+"?_txlock=immediate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	tx, err := other.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(7*time.Second, func() { _ = tx.Rollback() })
+	s, err := Open(path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
 }
 
 func TestNewerDatabaseIsRefused(t *testing.T) {

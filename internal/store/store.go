@@ -472,8 +472,8 @@ func Open(source string, box *secret.Box) (*Store, error) {
 	db.SetMaxIdleConns(2)
 	s := &Store{DB: db, Box: box}
 	// When two processes open a new database at the same moment, SQLite tells one of them at once that the file is
-	// locked; busy_timeout does not cover that.
-	for end := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	// locked; busy_timeout does not cover that. On a slow disk the other one may also need longer than one such wait.
+	for end := time.Now().Add(time.Minute); ; time.Sleep(20 * time.Millisecond) {
 		if err = s.prepare(context.Background()); !isBusy(err) || time.Now().After(end) {
 			break
 		}
