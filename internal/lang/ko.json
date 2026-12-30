@@ -7003,7 +7003,7 @@
 "{0}: {1} leads to the app in another way than the file says (https, service, port or via). That cannot be changed while it is in use: take it away with gocker domain {2} --remove {3}, then run this command again. Nothing was changed.": "{0}: {1}은(는) 파일에 적힌 것과 다른 방식(https, service, port 또는 via)으로 앱에 연결돼요. 사용 중일 때는 바꿀 수 없어요. gocker domain {2} --remove {3}(으)로 먼저 없앤 다음 이 명령을 다시 실행하세요. 아무것도 바뀌지 않았어요.",
 "{0}: {1} leads to {2} on the panel. Write that app with its domains in the file too and add --delete, so that the name can move. Nothing was changed.": "{0}: {1}은(는) 패널에서 {2}(으)로 연결돼요. 이름이 옮겨갈 수 있도록 그 앱과 도메인도 파일에 적고 --delete를 추가하세요. 아무것도 바뀌지 않았어요.",
 "{0}: {1} of {2}": "{0}: {2} 중 {1}",
-"{0}: “{1}” in the output, {2} times or more within {3} min": "{0}: 출력에 “{1}”이(가) {3}분 안에 {2}번 이상",
+"{0}: “{1}” in the output, at least {2}× within {3} min": "{0}: 출력에 “{1}”이(가) {3}분 안에 {2}번 이상",
 "“/*” would open the whole site to everybody.": "“/*”는 사이트 전체를 모두에게 열게 돼요.",
 "“Download” gives you all of it as one file. On another computer, “git clone” works with that file just as with an address.": "“다운로드”를 누르면 전체를 파일 하나로 내려받아요. 다른 컴퓨터에서 주소를 쓰듯이 그 파일로 “git clone”을 실행할 수 있어요.",
 "“service” must name the part of the compose file that answers visitors.": "“service”는 compose 파일에서 방문자에게 응답하는 부분을 지정해야 해요.",

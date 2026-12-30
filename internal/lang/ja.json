@@ -7003,7 +7003,7 @@
 "{0}: {1} leads to the app in another way than the file says (https, service, port or via). That cannot be changed while it is in use: take it away with gocker domain {2} --remove {3}, then run this command again. Nothing was changed.": "{0}：{1}はファイルに書かれているのとは別の方法（https、service、port、via）でアプリにつながっています。使用中は変更できないため、gocker domain {2} --remove {3} で削除してから、このコマンドをもう一度実行してください。何も変更していません。",
 "{0}: {1} leads to {2} on the panel. Write that app with its domains in the file too and add --delete, so that the name can move. Nothing was changed.": "{0}：{1}はパネル上で{2}につながっています。そのアプリとドメインもファイルに書き、--delete を付けて名前を移動できるようにしてください。何も変更していません。",
 "{0}: {1} of {2}": "{0}：{2}のうち{1}",
-"{0}: “{1}” in the output, {2} times or more within {3} min": "{0}: 出力に「{1}」が{3}分以内に{2}回以上",
+"{0}: “{1}” in the output, at least {2}× within {3} min": "{0}: 出力に「{1}」が{3}分以内に{2}回以上",
 "“/*” would open the whole site to everybody.": "「/*」はサイト全体を全員に公開してしまいます。",
 "“Download” gives you all of it as one file. On another computer, “git clone” works with that file just as with an address.": "「ダウンロード」を使うと、すべてを1つのファイルとして取得できます。別のコンピューターでは、アドレスと同じようにそのファイルに対して「git clone」が使えます。",
 "“service” must name the part of the compose file that answers visitors.": "「service」には、composeファイルの中で訪問者に応答する部分の名前を指定してください。",

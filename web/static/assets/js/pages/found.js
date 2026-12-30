@@ -4,7 +4,7 @@ import { h, fill, note, logView } from '../ui.js';
 
 // found shows an answer of the search. who names the app or version of a line; gap says what could not be read.
 export function found(who, gap) {
-  const log = logView(t('What was found', 'Bulunanlar')), msg = h('div', { role: 'status' }), el = h('div', { hidden: true, class: 'stack-s' }, msg, log.el), when = new Intl.DateTimeFormat(lang(), { dateStyle: 'short', timeStyle: 'medium' });
+  const log = logView(t('What was found', 'Bulunanlar')), msg = h('div', { role: 'status', class: 'stack-s' }), el = h('div', { hidden: true, class: 'stack-s' }, msg, log.el), when = new Intl.DateTimeFormat(lang(), { dateStyle: 'short', timeStyle: 'medium' });
   return { el, show({ items, more, missing }) {
     log.clear();
     for (const l of items) log.add([l.at ? when.format(l.at) : '', who(l), l.line].join('  '));

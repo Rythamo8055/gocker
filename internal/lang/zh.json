@@ -7003,7 +7003,7 @@
 "{0}: {1} leads to the app in another way than the file says (https, service, port or via). That cannot be changed while it is in use: take it away with gocker domain {2} --remove {3}, then run this command again. Nothing was changed.": "{0}：{1} 指向应用的方式与文件中不同（https、service、port 或 via）。使用中无法更改：请先用 gocker domain {2} --remove {3} 移除它，然后再运行此命令。未作任何更改。",
 "{0}: {1} leads to {2} on the panel. Write that app with its domains in the file too and add --delete, so that the name can move. Nothing was changed.": "{0}：{1} 在面板上指向 {2}。请把该应用及其域名也写入文件中并加上 --delete，这样名称才能转移。未作任何更改。",
 "{0}: {1} of {2}": "{0}：{1} / {2}",
-"{0}: “{1}” in the output, {2} times or more within {3} min": "{0}：{3} 分钟内输出中出现“{1}”至少 {2} 次",
+"{0}: “{1}” in the output, at least {2}× within {3} min": "{0}：{3} 分钟内输出中出现“{1}”至少 {2} 次",
 "“/*” would open the whole site to everybody.": "“/*”会把整个网站向所有人开放。",
 "“Download” gives you all of it as one file. On another computer, “git clone” works with that file just as with an address.": "“下载”会将所有内容打包成一个文件。在另一台电脑上，“git clone”可以像使用地址一样直接使用该文件。",
 "“service” must name the part of the compose file that answers visitors.": "“service”必须指定 compose 文件中回应访问者的部分。",

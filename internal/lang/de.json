@@ -7003,7 +7003,7 @@
 "{0}: {1} leads to the app in another way than the file says (https, service, port or via). That cannot be changed while it is in use: take it away with gocker domain {2} --remove {3}, then run this command again. Nothing was changed.": "{0}: {1} führt anders zur App, als die Datei sagt (https, service, port oder via). Das lässt sich nicht ändern, solange es genutzt wird: Entfernen Sie es mit gocker domain {2} --remove {3} und führen Sie diesen Befehl dann noch einmal aus. Es wurde nichts geändert.",
 "{0}: {1} leads to {2} on the panel. Write that app with its domains in the file too and add --delete, so that the name can move. Nothing was changed.": "{0}: {1} führt im Panel zu {2}. Schreiben Sie diese App mit ihren Domains auch in die Datei und fügen Sie --delete hinzu, damit der Name umziehen kann. Es wurde nichts geändert.",
 "{0}: {1} of {2}": "{0}: {1} von {2}",
-"{0}: “{1}” in the output, {2} times or more within {3} min": "{0}: „{1}“ in der Ausgabe, mindestens {2}-mal in {3} Min.",
+"{0}: “{1}” in the output, at least {2}× within {3} min": "{0}: „{1}“ in der Ausgabe, mindestens {2}-mal in {3} Min.",
 "“/*” would open the whole site to everybody.": "„/*“ würde die ganze Website für alle öffnen.",
 "“Download” gives you all of it as one file. On another computer, “git clone” works with that file just as with an address.": "„Herunterladen“ gibt Ihnen alles als eine Datei. Auf einem anderen Computer funktioniert „git clone“ mit dieser Datei genauso wie mit einer Adresse.",
 "“service” must name the part of the compose file that answers visitors.": "„service“ muss den Teil der Compose-Datei nennen, der Besuchern antwortet.",

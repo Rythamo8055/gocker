@@ -55,7 +55,7 @@ export default async function monitoring({ signal, refresh }) {
 
   const manage = can('alerts.manage'), appName = (id) => apps.items.find((a) => a.id === id)?.name || id;
   const sentence = (r) => {
-    if (r.metric === 'words') return t('{0}: “{1}” in the output, {2} times or more within {3} min', '{0}: çıktıda “{1}”, {3} dakikada en az {2} kez', appName(r.appId), r.word, num(r.threshold), num(r.forSeconds / 60));
+    if (r.metric === 'words') return t('{0}: “{1}” in the output, at least {2}× within {3} min', '{0}: çıktıda “{1}”, {3} dakikada en az {2} kez', appName(r.appId), r.word, num(r.threshold), num(r.forSeconds / 60));
     const what = metricName(r.metric) + (r.appId ? ' · ' + appName(r.appId) : r.servers.length ? ' · ' + t('every machine', 'her makine') : ''), limit = r.metric === 'load' ? num(r.threshold, 1) : r.metric === 'slow' ? t('{0} ms', '{0} ms', num(r.threshold)) : percent(r.threshold), min = num(r.forSeconds / 60);
     return t('{0}: above {1} for {2} min', '{0}: {2} dakika boyunca {1} üstünde', what, limit, min);
   };
