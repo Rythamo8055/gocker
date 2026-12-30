@@ -52,7 +52,7 @@ func TestSteps(t *testing.T) {
 	p := newPanel(t, "127.0.0.1:9000")
 	guides := func(when string) {
 		for _, os := range allOS {
-			for _, method := range []string{"wireguard", "ssh", "tailscale"} {
+			for _, method := range []string{"wireguard", "ssh", "tailscale", "zrok"} {
 				var g guide
 				if body := p.ok("GET", "/tunnel/guide?method="+method+"&os="+os, nil, &g); g.Title.TR == "" || g.Intro.TR == "" || strings.Contains(string(body), ":null") {
 					t.Errorf("%s %s %s: %s", when, method, os, body)

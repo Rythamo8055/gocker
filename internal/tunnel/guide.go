@@ -39,6 +39,8 @@ func (s *Service) getGuide(c *gin.Context) {
 		httpx.OK(c, s.tailscaleGuide(s.host, os))
 	case "cloudflare":
 		httpx.OK(c, s.cloudflareGuide())
+	case "zrok":
+		httpx.OK(c, s.zrokGuide(s.host, os))
 	default:
 		httpx.Fail(c, errMethod)
 	}
@@ -196,6 +198,11 @@ func (s *Service) tailscaleGuide(host, os string) guide {
 	}
 }
 
+// tellNameStep is for every public name that a program beside Gocker passes on.
+var tellNameStep = step(core.T("Tell the panel its name", "Panele adını bildirin"),
+	core.T("Open Private access → Who can open it → Names the panel answers to, add the name and save. Without this the panel refuses the name, so that no foreign website can reach it through your browser. Leave the choice above it as it is.",
+		"Özel erişim → Kim açabilir → Panelin yanıt verdiği adlar bölümünü açın, adı ekleyip kaydedin. Bu olmadan panel adı reddeder; böylece hiçbir yabancı site tarayıcınız üzerinden ona ulaşamaz. Üstteki seçimi olduğu gibi bırakın."))
+
 // https://developers.cloudflare.com/tunnel/get-started/
 func (s *Service) cloudflareGuide() guide {
 	address := cmd(s.host, "Service URL", "Service URL", "http://"+s.localAddr())
@@ -216,9 +223,7 @@ func (s *Service) cloudflareGuide() guide {
 			step(core.T("Lead a name to the panel", "Bir adı panele yönlendirin"),
 				core.T("In the tunnel choose Add route → Published application. Type a name such as panel.example.com and this address as Service URL. Take a name directly under your domain: the free certificate covers no deeper ones.",
 					"Tünelde Add route → Published application seçeneğini seçin. panel.ornek.com gibi bir ad ve Service URL olarak bu adresi yazın. Alan adınızın hemen altında bir ad seçin: ücretsiz sertifika daha derindekileri kapsamaz."), address),
-			step(core.T("Tell the panel its name", "Panele adını bildirin"),
-				core.T("Open Private access → Who can open it → Names the panel answers to, add the name and save. Without this the panel refuses the name, so that no foreign website can reach it through your browser. Leave the choice above it as it is.",
-					"Özel erişim → Kim açabilir → Panelin yanıt verdiği adlar bölümünü açın, adı ekleyip kaydedin. Bu olmadan panel adı reddeder; böylece hiçbir yabancı site tarayıcınız üzerinden ona ulaşamaz. Üstteki seçimi olduğu gibi bırakın.")),
+			tellNameStep,
 			step(core.T("Let Cloudflare ask at the door (recommended)", "Kapıda Cloudflare de sorsun (önerilir)"),
 				core.T("At Cloudflare open Zero Trust → Access controls → Applications and add a self-hosted application for the same name. Only the e-mail addresses you list there get as far as the sign-in page. GitHub can then no longer tell Gocker about new commits; Gocker looks for them by itself.",
 					"Cloudflare'de Zero Trust → Access controls → Applications bölümünü açın ve aynı ad için bir self-hosted application ekleyin. Giriş sayfasına yalnızca orada yazdığınız e-posta adresleri ulaşır. O zaman GitHub yeni commit'leri Gocker'a bildiremez; Gocker onlara kendisi bakar.")),
