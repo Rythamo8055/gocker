@@ -61,7 +61,7 @@ The page then shows a second address, for example `ssh root@10.77.5.194`.
 
 - **Only this machine:** the safest. From elsewhere you connect over SSH.
 - **The whole internet:** with a domain, https and two-step sign-in. A tunnel to your own devices is safer and just as easy to use.
-- **Tailscale or SSH:** the steps are under **Private access → Other ways**.
+- **Tailscale, SSH or zrok:** the steps are under **Private access → Other ways**.
 
 ### Through a Cloudflare tunnel
 
@@ -80,6 +80,19 @@ Good to know:
 - Everybody on the internet can see the sign-in page. To let only certain people get that far, add a self-hosted application for the same name at Cloudflare, under **Zero Trust → Access controls**. GitHub can then no longer tell Gocker about new commits; Gocker looks for them by itself.
 - Cloudflare can read what passes through, as with every site behind it.
 - If the tunnel does not open, you still get in on the machine itself or over SSH.
+
+### Through zrok
+
+[zrok](https://zrok.io) is open source and needs neither an open port nor a domain. You need a free account there. **Private access → Other ways** shows every step; how to install it on your system stands in [the guide of zrok](https://docs.zrok.io/docs/get-started).
+
+- **Private share, best for most people:** only your zrok account reaches the panel. Your device needs the program `zrok2`, for Linux, macOS or Windows.
+- **Public share:** a fixed address such as `https://my-panel-web.shares.zrok.io` that works in every browser, also on a phone. Everybody can then see the sign-in page, so turn on two-step sign-in first. Gocker sees all visitors as this machine and cannot insist on it.
+
+Good to know:
+
+- **Let somebody else in:** add `--access-grant` and the e-mail address of their zrok account to the line that makes the private share.
+- **Your own zrok server:** run `zrok2 config set apiEndpoint` with its address before you connect.
+- Whoever runs the zrok service can read what passes through a public share.
 
 ## Two-step sign-in
 
