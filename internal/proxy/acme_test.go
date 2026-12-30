@@ -48,6 +48,8 @@ type authority struct {
 	accounts int           // made here
 	eab      string        // the only account it ties ours to, and only once; its secret is "secret"
 	noMail   bool          // refuses accounts with a contact
+	window   [2]time.Time  // when certificates should be renewed
+	asked    []string      // the certificates somebody asked that about
 	shift    time.Duration // how far its clock is ahead of ours
 }
 
@@ -107,9 +109,19 @@ func (a *authority) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		challenges = append(challenges, c)
 	}
+	if id, ok := strings.CutPrefix(r.URL.Path, "/renew/"); ok {
+		a.asked = append(a.asked, id)
+		if a.window[0].IsZero() {
+			answer(404, nil)
+			return
+		}
+		w.Header().Set("Retry-After", "21600")
+		answer(200, map[string]any{"suggestedWindow": map[string]any{"start": a.window[0], "end": a.window[1]}})
+		return
+	}
 	switch r.URL.Path {
 	case "/dir":
-		answer(200, map[string]string{"newNonce": url + "/nonce", "newAccount": url + "/account", "newOrder": url + "/order"})
+		answer(200, map[string]string{"newNonce": url + "/nonce", "newAccount": url + "/account", "newOrder": url + "/order", "renewalInfo": url + "/renew/"})
 	case "/account":
 		if payload["onlyReturnExisting"] == true && a.accounts == 0 {
 			answer(400, map[string]string{"type": "urn:ietf:params:acme:error:accountDoesNotExist"})

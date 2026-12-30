@@ -63,6 +63,7 @@ type certs struct {
 
 	// Replaced in tests.
 	issue  func(ctx context.Context, host string) ([]byte, error)
+	hint   func(ctx context.Context, leaf *x509.Certificate) (at time.Time, wait time.Duration, err error)
 	lookup func(ctx context.Context, host string) ([]string, error)
 	now    func() time.Time
 
@@ -93,6 +94,8 @@ type certState struct {
 	next    time.Time // no try before this
 	asked   time.Time // until then the authority wants to be left alone; nothing may shorten that
 	settled time.Time // when the authority has forgiven all failed checks
+	renewAt time.Time // the authority wants it renewed then; zero = it did not say
+	hintAt  time.Time // when to ask it again
 }
 
 func newCerts(o Options, needs certNeeds) *certs {
@@ -102,7 +105,7 @@ func newCerts(o Options, needs certNeeds) *certs {
 		// Without Round a machine that slept would count the days wrong.
 		now: func() time.Time { return time.Now().Round(0) },
 	}
-	c.issue = c.issuer.issue
+	c.issue, c.hint = c.issuer.issue, c.issuer.hint
 	c.pauses = c.files.pauses()
 	c.life, c.end = context.WithCancel(context.Background())
 	return c
@@ -330,6 +333,7 @@ func (c *certs) try(host string, s *certState, era int) {
 		c.failed(host, s, err)
 	} else {
 		s.cert, s.cause, s.unsaved, s.fails = cert, nil, nil, 0
+		s.renewAt, s.hintAt = time.Time{}, time.Time{}
 		// With a wrong clock a new certificate can look old. Without this it would be renewed again and again.
 		s.next = s.last.Add(cert.Leaf.NotAfter.Sub(cert.Leaf.NotBefore) / 6)
 		if full != nil { // used all the same: the authority only gives out a few per week
@@ -430,13 +434,14 @@ func (s *certState) problem(now time.Time) *core.Error {
 	return nil
 }
 
-// due tells whether a new certificate is needed: 30 days or a third of its life before the end. This looks at
+// due tells whether a new certificate is needed: 30 days or a third of its life before the end, or earlier when the
+// authority says so. This looks at
 // the clock on the wall every time, because timers stand still while a machine sleeps.
 func (s *certState) due(now time.Time) bool {
 	if s.cert == nil {
 		return true
 	}
-	return EndsSoon(s.cert.Leaf, now)
+	return EndsSoon(s.cert.Leaf, now) || !s.renewAt.IsZero() && !now.Before(s.renewAt)
 }
 
 // news returns the function that tells OnCert, which does nothing when there is nothing new.
@@ -465,6 +470,7 @@ func (c *certs) run(ctx context.Context) {
 	for {
 		if c.open() {
 			c.round(ctx)
+			c.hints(ctx)
 		}
 		select {
 		case <-ctx.Done():

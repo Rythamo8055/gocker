@@ -101,7 +101,7 @@ If your domains are at Cloudflare, Gocker can also
 
 ## A certificate of your own
 
-Normally you do nothing: Gocker gets free certificates from Let's Encrypt and renews them. If your company gives you its own certificate, or a name cannot be checked from the internet, add it under **Settings → Panel → Your own certificates**. Paste the certificate, with its whole chain, and the private key.
+Normally you do nothing: Gocker gets free certificates from Let's Encrypt and renews them in the last third of their life, or earlier when Let's Encrypt says so, for example because it has to take many back at once. If your company gives you its own certificate, or a name cannot be checked from the internet, add it under **Settings → Panel → Your own certificates**. Paste the certificate, with its whole chain, and the private key.
 
 - It is used at once for every name in it, also for names with a star such as `*.example.com`.
 - The key is kept encrypted and is never shown again. A server that receives its visitors itself gets a copy, because it cannot answer without it.

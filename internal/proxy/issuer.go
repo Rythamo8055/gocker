@@ -149,20 +149,16 @@ func (i *issuer) join(ctx context.Context) (*acme.Client, error) {
 // elsewhere tells that it is not Let's Encrypt.
 func (i *issuer) elsewhere() bool { return i.authority != nil && i.authority().URL != "" }
 
-// register makes our account at an authority, or finds the one from before.
-func (i *issuer) register(ctx context.Context, at core.Authority) (*acme.Client, error) {
-	hc := &http.Client{Timeout: 30 * time.Second}
-	client := &acme.Client{DirectoryURL: at.URL, UserAgent: "gocker", RetryBackoff: again, HTTPClient: hc}
-	file := accountFile
-	if at.URL == "" {
-		client.DirectoryURL = i.usual.DirectoryURL
+// reach returns what talks to an authority, and the address where it tells its other addresses.
+func (i *issuer) reach(at core.Authority) (hc *http.Client, directory string) {
+	hc, directory = &http.Client{Timeout: 30 * time.Second}, at.URL
+	if directory == "" {
+		directory = i.usual.DirectoryURL
 		if i.usual.HTTPClient != nil {
 			hc.Transport = i.usual.HTTPClient.Transport
 		}
 	} else {
 		hc.Transport = httpx.Careful()
-		sum := sha256.Sum256([]byte(at.URL + "\n" + at.KeyID)) // another account there is another key here
-		file += "-" + hex.EncodeToString(sum[:6])
 	}
 	if at.Root != "" {
 		pool, err := x509.SystemCertPool()
@@ -174,7 +170,18 @@ func (i *issuer) register(ctx context.Context, at core.Authority) (*acme.Client,
 		tr.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}
 		hc.Transport = tr
 	}
-	if at.URL != "" { // a wrong address is not the fault of the key
+	return hc, directory
+}
+
+// register makes our account at an authority, or finds the one from before.
+func (i *issuer) register(ctx context.Context, at core.Authority) (*acme.Client, error) {
+	hc, directory := i.reach(at)
+	client := &acme.Client{DirectoryURL: directory, UserAgent: "gocker", RetryBackoff: again, HTTPClient: hc}
+	file := accountFile
+	if at.URL != "" {
+		sum := sha256.Sum256([]byte(at.URL + "\n" + at.KeyID)) // another account there is another key here
+		file += "-" + hex.EncodeToString(sum[:6])
+		// A wrong address is not the fault of the key.
 		_, err := client.Discover(ctx)
 		var p *acme.Error
 		var u *url.Error
