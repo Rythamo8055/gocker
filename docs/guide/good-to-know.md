@@ -26,7 +26,7 @@ Every tool has limits. These are the ones of Gocker, so that you find them here 
 
 ## Languages
 
-The panel, its mails and the terminal speak English, German, Spanish, French, Portuguese, Turkish, Chinese, Japanese and Korean. Everybody chooses their own. This documentation is in English for now.
+The panel, its mails and the terminal speak English, German, Spanish, French, Portuguese, Turkish, Chinese, Japanese and Korean. Everybody chooses their own. [This list](https://github.com/boracomet/gocker/blob/main/docs/LANGUAGES.md) shows which others are being translated. This documentation is in English for now.
 
 ## License
 

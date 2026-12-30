@@ -49,7 +49,7 @@ One small Go program for Linux, macOS, Windows and FreeBSD. No Docker knowledge 
 - **Nothing holds you here.** An app can be downloaded with its data as a package that any Docker starts without Gocker.
 - **Small or shared database.** Everything sits in one SQLite file; one setting puts it into PostgreSQL instead.
 - **New versions of Gocker** come from the releases on GitHub and install themselves. If one does not start, the one from before comes back.
-- **Nine languages**: English, German, Spanish, French, Portuguese, Turkish, Chinese, Japanese and Korean. Light and dark.
+- **Nine languages**: English, German, Spanish, French, Portuguese, Turkish, Chinese, Japanese and Korean. [More are on their way](docs/LANGUAGES.md). Light and dark.
 
 ## How much memory it needs
 
