@@ -651,6 +651,7 @@
 "Before a version goes live": "版本上线之前",
 "Begin with tls://, tcp:// or udp:// and write the port. Only tls:// is encrypted on its way.": "以 tls://、tcp:// 或 udp:// 开头，并写上端口。只有 tls:// 在传输途中是加密的。",
 "Behind Cloudflare": "位于 Cloudflare 之后",
+"Behind it comes the port the program listens on, for example {0}. Enter that port in the settings, and the whole address stands here.": "后面要加上程序监听的端口，例如 {0}。在设置中填写该端口后，这里会显示完整地址。",
 "Being checked": "正在检查",
 "Being deleted": "正在删除",
 "Being opened": "正在开通",

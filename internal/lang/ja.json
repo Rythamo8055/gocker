@@ -651,6 +651,7 @@
 "Before a version goes live": "バージョンを公開する前に",
 "Begin with tls://, tcp:// or udp:// and write the port. Only tls:// is encrypted on its way.": "tls://、tcp://、udp:// のいずれかで始め、ポートも書いてください。通信が暗号化されるのは tls:// だけです。",
 "Behind Cloudflare": "Cloudflareの後ろ",
+"Behind it comes the port the program listens on, for example {0}. Enter that port in the settings, and the whole address stands here.": "後ろに、プログラムが待ち受けるポートを付けます。例: {0}。設定でそのポートを入力すると、ここにアドレス全体が表示されます。",
 "Being checked": "確認中",
 "Being deleted": "削除中",
 "Being opened": "作成中",

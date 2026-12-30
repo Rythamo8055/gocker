@@ -129,7 +129,7 @@ Gocker reads the list when somebody opens the page, at most once an hour. If the
 
 ## One app reaches another
 
-Apps in containers on one panel share a private network, unless their project is kept apart. An app answers there under its short name and its port. The page of the app shows the whole address with a button to copy it, for example `http://shop-api:3000` for an API or `postgresql://...@shop-db:5432/shop` for a database.
+Apps in containers on one panel share a private network, unless their project is kept apart. An app answers there under its short name and its port. The page of the app shows the whole address with a button to copy it, for example `http://shop-api:3000` for an API or `postgresql://...@shop-db:5432/shop` for a database. For an image of your own without a port in its settings, it shows the name, and you add the port the program listens on.
 
 Write that address into a variable of the other app, such as `API_URL`. Then it needs no public address, and between two apps on one server the traffic never leaves it. On different servers of the panel, Gocker makes the way between them.
 

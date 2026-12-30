@@ -651,6 +651,7 @@
 "Before a version goes live": "버전을 게시하기 전에",
 "Begin with tls://, tcp:// or udp:// and write the port. Only tls:// is encrypted on its way.": "tls://, tcp:// 또는 udp://로 시작하고 포트를 적으세요. 전송 중에 암호화되는 것은 tls://뿐이에요.",
 "Behind Cloudflare": "Cloudflare 뒤",
+"Behind it comes the port the program listens on, for example {0}. Enter that port in the settings, and the whole address stands here.": "뒤에 프로그램이 수신하는 포트를 붙입니다. 예: {0}. 설정에 그 포트를 입력하면 여기에 전체 주소가 표시됩니다.",
 "Being checked": "확인하는 중",
 "Being deleted": "삭제 중",
 "Being opened": "여는 중",

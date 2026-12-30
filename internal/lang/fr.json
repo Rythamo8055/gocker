@@ -651,6 +651,7 @@
 "Before a version goes live": "Avant la mise en ligne d’une version",
 "Begin with tls://, tcp:// or udp:// and write the port. Only tls:// is encrypted on its way.": "Commencez par tls://, tcp:// ou udp:// et indiquez le port. Seul tls:// est chiffré en chemin.",
 "Behind Cloudflare": "Derrière Cloudflare",
+"Behind it comes the port the program listens on, for example {0}. Enter that port in the settings, and the whole address stands here.": "Ajoutez derrière le port sur lequel le programme écoute, par exemple {0}. Indiquez ce port dans les réglages et l’adresse complète s’affichera ici.",
 "Being checked": "Vérification en cours",
 "Being deleted": "En cours de suppression",
 "Being opened": "En cours d’ouverture",
