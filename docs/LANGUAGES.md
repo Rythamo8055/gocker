@@ -5,8 +5,8 @@ What Gocker speaks today and what still waits. This list is brought up to date w
 | | Languages |
 | --- | --- |
 | Part of Gocker | 9 |
-| Fetched when somebody chooses them | 28 |
-| Waiting | 128 |
+| Fetched when somebody chooses them | 34 |
+| Waiting | 122 |
 
 ## Part of Gocker
 
@@ -56,12 +56,18 @@ Choose one in the panel like any other. Gocker then fetches its file from this r
 | Български | Bulgarian | `bg` | 97% |
 | Hrvatski | Croatian | `hr` | 98% |
 | Српски | Serbian (Cyrillic) | `sr` | 97% |
+| Slovenščina | Slovenian | `sl` | 98% |
 | Lietuvių | Lithuanian | `lt` | 98% |
 | Latviešu | Latvian | `lv` | 98% |
+| Català | Catalan | `ca` | 98% |
+| Azərbaycanca | Azerbaijani (Latin) | `az` | 98% |
+| Қазақ тілі | Kazakh (Cyrillic) | `kk` | 98% |
+| Oʻzbekcha | Uzbek (Latin) | `uz` | 98% |
+| Bahasa Melayu | Malay | `ms` | 98% |
 
 ## Waiting
 
-Traditional Chinese (Taiwan), Slovenian, Estonian, Catalan, Azerbaijani (Latin), Kazakh (Cyrillic), Uzbek (Latin), Malay, Filipino, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi (Gurmukhi), Sinhala, Nepali, Burmese, Khmer, Lao, Georgian, Armenian (Eastern), Albanian, Macedonian, Bosnian (Latin), Belarusian, Galician, Basque, Icelandic, Irish, Welsh, Maltese, Luxembourgish, Afrikaans, Swahili, Amharic, Hausa (Latin), Yoruba, Igbo, Zulu, Xhosa, Somali, Kyrgyz, Tajik, Turkmen (Latin), Mongolian (Cyrillic), Tatar (Cyrillic), Uyghur (Arabic script), Pashto, Sindhi (Arabic script), Central Kurdish (Sorani), Northern Kurdish (Kurmanji, Latin), Yiddish, Javanese (Latin), Sundanese (Latin), Cebuano, Malagasy, Assamese, Odia, Esperanto, Latin, Norwegian Nynorsk, Faroese, Western Frisian, Scottish Gaelic, Breton, Occitan, Corsican, Haitian Creole, Māori, Samoan, Tongan, Fijian, Hawaiian, Shona, Southern Sotho, Northern Sotho, Tswana, Tsonga, Venda, Swati, Chichewa, Kinyarwanda, Kirundi, Luganda, Lingala, Oromo, Tigrinya, Wolof, Fulah (Latin), Bambara (Latin), Ewe, Akan (Twi), Sanskrit, Maithili, Bhojpuri, Dogri, Konkani (Devanagari), Kashmiri (Arabic script), Manipuri (Bengali script), Santali (Ol Chiki), Mizo, Dhivehi, Tibetan, Dzongkha, Ilocano, Hiligaynon, Waray, Bashkir, Chuvash, Crimean Tatar (Latin), Ossetian, Yakut (Sakha), Romansh, Sardinian, Sicilian, Friulian, Asturian, Aragonese, Upper Sorbian, Northern Sami, Greenlandic, Quechua, Guarani, Aymara, Papiamento, Tok Pisin.
+Traditional Chinese (Taiwan), Estonian, Filipino, Tamil, Telugu, Marathi, Gujarati, Kannada, Malayalam, Punjabi (Gurmukhi), Sinhala, Nepali, Burmese, Khmer, Lao, Georgian, Armenian (Eastern), Albanian, Macedonian, Bosnian (Latin), Belarusian, Galician, Basque, Icelandic, Irish, Welsh, Maltese, Luxembourgish, Afrikaans, Swahili, Amharic, Hausa (Latin), Yoruba, Igbo, Zulu, Xhosa, Somali, Kyrgyz, Tajik, Turkmen (Latin), Mongolian (Cyrillic), Tatar (Cyrillic), Uyghur (Arabic script), Pashto, Sindhi (Arabic script), Central Kurdish (Sorani), Northern Kurdish (Kurmanji, Latin), Yiddish, Javanese (Latin), Sundanese (Latin), Cebuano, Malagasy, Assamese, Odia, Esperanto, Latin, Norwegian Nynorsk, Faroese, Western Frisian, Scottish Gaelic, Breton, Occitan, Corsican, Haitian Creole, Māori, Samoan, Tongan, Fijian, Hawaiian, Shona, Southern Sotho, Northern Sotho, Tswana, Tsonga, Venda, Swati, Chichewa, Kinyarwanda, Kirundi, Luganda, Lingala, Oromo, Tigrinya, Wolof, Fulah (Latin), Bambara (Latin), Ewe, Akan (Twi), Sanskrit, Maithili, Bhojpuri, Dogri, Konkani (Devanagari), Kashmiri (Arabic script), Manipuri (Bengali script), Santali (Ol Chiki), Mizo, Dhivehi, Tibetan, Dzongkha, Ilocano, Hiligaynon, Waray, Bashkir, Chuvash, Crimean Tatar (Latin), Ossetian, Yakut (Sakha), Romansh, Sardinian, Sicilian, Friulian, Asturian, Aragonese, Upper Sorbian, Northern Sami, Greenlandic, Quechua, Guarani, Aymara, Papiamento, Tok Pisin.
 
 ## How they are made
 
