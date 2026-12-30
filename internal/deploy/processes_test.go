@@ -168,6 +168,34 @@ func TestProcessesStopAndStartWithTheirApp(t *testing.T) {
 	}
 }
 
+// A look that comes while another one is at work must not get lost: the next one by the clock is seconds away.
+func TestALookAtProcessesIsNotLost(t *testing.T) {
+	b, _, _, _ := twoMachines(t)
+	app, _ := b.shop("node worker.js")
+	apps := []core.App{app, {ID: "gone", Follows: app.ID}}
+	for len(b.soon) > 0 {
+		<-b.soon
+	}
+	b.aligning.Store(true)
+	b.align(apps)
+	if len(b.soon) > 0 || !b.realign.Load() {
+		t.Fatal("the look was not kept for later")
+	}
+	b.aligning.Store(false)
+	b.align(apps) // it covers the one before
+	b.wg.Wait()
+	if b.realign.Load() || b.aligning.Load() {
+		t.Error("it still waits for a look")
+	}
+	for range 50 { // side by side, some come while one is at work
+		b.align(apps)
+	}
+	b.wg.Wait()
+	if b.realign.Load() || b.aligning.Load() {
+		t.Error("a look got lost")
+	}
+}
+
 func TestWhatOnlyTheAppDecides(t *testing.T) {
 	b := withProcesses(t)
 	app, worker := b.shop("node worker.js")

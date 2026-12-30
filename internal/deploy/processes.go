@@ -332,11 +332,21 @@ func processFailed(a core.App, why core.Text) *core.Error {
 // align sees to it that processes run when their app does, and with the same version. That is not so after a version
 // that failed in one of them, after a trial that was opened for everybody, and after Gocker was away meanwhile.
 func (s *Service) align(apps []core.App) {
-	if !slices.ContainsFunc(apps, func(a core.App) bool { return a.Follows != "" }) || !s.aligning.CompareAndSwap(false, true) {
+	if !slices.ContainsFunc(apps, func(a core.App) bool { return a.Follows != "" }) {
 		return
 	}
+	s.realign.Store(true) // before the question, so that the one at work sees it or is done
+	if !s.aligning.CompareAndSwap(false, true) {
+		return
+	}
+	s.realign.Store(false)
 	ok := s.spawn(func() {
-		defer s.aligning.Store(false)
+		defer func() {
+			s.aligning.Store(false)
+			if s.realign.Swap(false) { // what it has looked at already may have changed since
+				s.checkSoon()
+			}
+		}()
 		for _, a := range apps {
 			if a.Follows == "" || s.base.Err() != nil {
 				continue

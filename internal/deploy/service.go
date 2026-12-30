@@ -162,6 +162,7 @@ type Service struct {
 
 	asking   atomic.Bool // registries, about newer images
 	aligning atomic.Bool // processes, with the versions of their apps
+	realign  atomic.Bool // somebody asked for that while it went on
 
 	renewing sync.Mutex // the notes about newer versions
 
