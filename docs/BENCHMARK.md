@@ -1,6 +1,6 @@
 # What the panel itself costs
 
-A panel runs all day, also when nobody looks at it. This compares what Gocker, Dokploy and Coolify need in that time: first empty, then [with WordPress, n8n and Uptime Kuma installed](#with-three-apps-installed). The empty panels were measured on 22 December 2026 with Gocker 0.1. [What Gocker needs today](#gocker-today) is from 24 and 25 December, and the measurement with apps from 24 December.
+A panel runs all day, also when nobody looks at it. This compares what Gocker, Dokploy and Coolify need in that time: first empty, then [with WordPress, n8n and Uptime Kuma installed](#with-three-apps-installed). The empty panels were measured on 22 December 2026 with Gocker 0.1. [What Gocker needs today](#gocker-today) is from 24 to 30 December, and the measurement with apps from 24 December.
 
 ## Linux with Docker
 
@@ -24,19 +24,19 @@ Two fresh machines per product: GitHub's `ubuntu-24.04` runners with 2 processor
 
 ### Gocker today
 
-Servers, moving, Compose, Git servers, checks, PostgreSQL and much more came after version 0.1, and they cost something. Gocker alone was measured again on 24 December 2026 (commit 44a1bbb, which became 0.3.0), on 25 December (commit fc0c7da, shortly before 0.4) and on 26 December (commit cff33a0, shortly before 0.5), the same way on two fresh machines each:
+Servers, moving, Compose, Git servers, checks, PostgreSQL and much more came after version 0.1, and they cost something. Gocker alone was measured again on 24 December 2026 (commit 44a1bbb, which became 0.3.0), on 25 December (commit fc0c7da, shortly before 0.4) on 26 December (commit cff33a0, shortly before 0.5) and on 30 December (version 0.7.13), the same way on two fresh machines each:
 
-| | 0.1 | 0.3 | | 0.4 | | 0.5 | |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Machine | 1 | 1 | 2 | 1 | 2 | 1 | 2 |
-| Memory of all processes, PSS (MB) | 33.3 | 41.6 | 41.7 | 45.0 | 45.1 | 45.6 | 45.2 |
-| Memory as `docker stats` counts it (MB) | 10.5 | 12.3 | 12.3 | 12.8 | 13.2 | 13.0 | 13.3 |
-| Highest sample of that (MB) | 10.8 | 12.7 | 12.5 | 13.3 | 13.5 | 13.5 | 13.4 |
-| Processor, percent of one core | 0.02 | 0.05 | 0.05 | 0.06 | 0.04 | 0.05 | 0.05 |
-| Disk after the installation (MB) | 33.5 | 48.5 | 46.4 | 51.1 | 49.1 | 49.9 | 49.9 |
-| The Docker engine at the same time (MB) | 142 | 143 | 142 | 142 | 141 | 143 | 143 |
+| | 0.1 | 0.3 | | 0.4 | | 0.5 | | 0.7.13 | |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Machine | 1 | 1 | 2 | 1 | 2 | 1 | 2 | 1 | 2 |
+| Memory of all processes, PSS (MB) | 33.3 | 41.6 | 41.7 | 45.0 | 45.1 | 45.6 | 45.2 | 46.4 | 46.7 |
+| Memory as `docker stats` counts it (MB) | 10.5 | 12.3 | 12.3 | 12.8 | 13.2 | 13.0 | 13.3 | 13.4 | 13.5 |
+| Highest sample of that (MB) | 10.8 | 12.7 | 12.5 | 13.3 | 13.5 | 13.5 | 13.4 | 13.7 | 13.9 |
+| Processor, percent of one core | 0.02 | 0.05 | 0.05 | 0.06 | 0.04 | 0.05 | 0.05 | 0.06 | 0.05 |
+| Disk after the installation (MB) | 33.5 | 48.5 | 46.4 | 51.1 | 49.1 | 49.9 | 49.9 | 51.7 | 51.7 |
+| The Docker engine at the same time (MB) | 142 | 143 | 142 | 142 | 141 | 143 | 143 | 142 | 75 |
 
-The 3 MB more in 0.4 are mostly the larger program itself: `docker stats`, which leaves out most of a program's own code, hardly changed. 0.5 needs about as much as 0.4. On 24 December GitHub gave larger machines, with 4 processors and 15 GB of memory instead of 2 and 7.7 GB. The size of the machine hardly matters: later that day all three were measured empty once more on such larger machines. Dokploy needed 350.6 and 355.0 MB (PSS) and Coolify 650.0 and 650.6 MB, as on the smaller ones, and Gocker 41.9 and 41.6 MB.
+The 3 MB more in 0.4 are mostly the larger program itself: `docker stats`, which leaves out most of a program's own code, hardly changed. 0.5 needs about as much as 0.4, and 0.7.13 about 1 MB more than 0.5. About 35 of its 46 MB are pages of the program file, which the kernel can drop and read again when an app needs the room. On 24 December GitHub gave larger machines, with 4 processors and 15 GB of memory instead of 2 and 7.7 GB. The size of the machine hardly matters: later that day all three were measured empty once more on such larger machines. Dokploy needed 350.6 and 355.0 MB (PSS) and Coolify 650.0 and 650.6 MB, as on the smaller ones, and Gocker 41.9 and 41.6 MB.
 
 ### Two ways to count memory
 

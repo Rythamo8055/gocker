@@ -113,3 +113,13 @@ func FuzzReadRun(f *testing.F) {
 		}
 	})
 }
+
+func FuzzComposeFiles(f *testing.F) {
+	f.Add("services:\n  web:\n    image: nginx\n    ports: [\"80:80\"]\n")
+	f.Add("a: &a [*a]\nservices: *a\n")
+	f.Add("services: {web: {build: ., volumes: [{type: bind}]}}")
+	f.Fuzz(func(_ *testing.T, text string) {
+		_, _ = Peek([]byte(text))
+		_, _ = Parse([]byte(text))
+	})
+}

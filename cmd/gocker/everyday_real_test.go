@@ -327,7 +327,11 @@ func TestRealStorages(t *testing.T) {
 			dockerRun(t, "run", "-d", "--name", "e2e-front", "nginx:alpine", "sh", "-c", cert+`echo 'server { listen 443 ssl; ssl_certificate /cert.pem; ssl_certificate_key /key.pem; client_max_body_size 0; location / { proxy_pass http://`+address("e2e-store")+`; proxy_set_header Host $host; } }' > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'`)
 			eventually(t, "Nextcloud to be set up", 5*time.Minute, func() bool {
 				out, _ := exec.Command("docker", "exec", "-u", "www-data", "e2e-store", "php", "occ", "status").CombinedOutput()
-				return strings.Contains(string(out), "installed: true")
+				if !strings.Contains(string(out), "installed: true") {
+					return false
+				}
+				out, _ = exec.Command("docker", "exec", "e2e-front", "wget", "-qO-", "http://"+address("e2e-store")+"/status.php").CombinedOutput()
+				return strings.Contains(string(out), `"installed":true`)
 			})
 			return "davs://" + address("e2e-front") + "/remote.php/dav/files/ada"
 		}},
@@ -337,6 +341,7 @@ LoadModule ssl_module modules/mod_ssl.so
 LoadModule dav_module modules/mod_dav.so
 LoadModule dav_fs_module modules/mod_dav_fs.so
 Listen 443
+DavLockDBType sdbm
 DavLockDB /locks/db
 Alias /dav /files
 <VirtualHost *:443>
@@ -356,11 +361,11 @@ exec httpd-foreground`)
 			return "davs://" + address("e2e-store") + "/dav"
 		}},
 		{"vsftpd", "21", "/home/ada", func() string {
-			dockerRun(t, "run", "-d", "--name", "e2e-store", "alpine:3", "sh", "-c", cert+`apk add -q --no-cache vsftpd && adduser -D ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' listen=YES background=NO anonymous_enable=NO local_enable=YES write_enable=YES seccomp_sandbox=NO ssl_enable=YES force_local_data_ssl=YES force_local_logins_ssl=YES require_ssl_reuse=YES rsa_cert_file=/cert.pem rsa_private_key_file=/key.pem > /ftp.conf && exec vsftpd /ftp.conf`)
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "alpine:3", "sh", "-c", cert+`apk add -q --no-cache vsftpd && adduser -D ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' listen=YES background=NO anonymous_enable=NO local_enable=YES write_enable=YES seccomp_sandbox=NO ssl_enable=YES force_local_data_ssl=YES force_local_logins_ssl=YES require_ssl_reuse=YES rsa_cert_file=/cert.pem rsa_private_key_file=/key.pem xferlog_enable=YES xferlog_std_format=NO log_ftp_protocol=YES debug_ssl=YES vsftpd_log_file=/ftp.log > /ftp.conf && exec vsftpd /ftp.conf`)
 			return "ftps://" + address("e2e-store")
 		}},
 		{"proftpd", "21", "/home/ada", func() string {
-			dockerRun(t, "run", "-d", "--name", "e2e-store", "debian:stable-slim", "sh", "-c", debianCert+`useradd -m -s /bin/sh ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' 'ModulePath /usr/lib/proftpd' 'LoadModule mod_tls.c' 'ServerName nas' 'ServerType standalone' 'Port 21' 'UseIPv6 off' 'User proftpd' 'Group nogroup' 'DefaultRoot ~' 'RequireValidShell off' 'TLSEngine on' 'TLSRequired on' 'TLSRSACertificateFile /cert.pem' 'TLSRSACertificateKeyFile /key.pem' > /ftp.conf && exec proftpd -n -c /ftp.conf`)
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "debian:stable-slim", "sh", "-c", debianCert+`useradd -m -s /bin/sh ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' 'LoadModule mod_tls.c' 'DefaultRoot ~' 'TLSEngine on' 'TLSRequired on' 'TLSRSACertificateFile /cert.pem' 'TLSRSACertificateKeyFile /key.pem' 'TLSLog /ftp.log' > /etc/proftpd/conf.d/tls.conf && proftpd -l && exec proftpd -n`)
 			return "ftps://" + address("e2e-store")
 		}},
 	} {
@@ -372,6 +377,8 @@ exec httpd-foreground`)
 				for _, name := range []string{"e2e-store", "e2e-front"} {
 					if out, err := exec.Command("docker", "logs", "--tail", "40", name).CombinedOutput(); err == nil && t.Failed() {
 						t.Logf("%s: %s", name, out)
+						out, _ = exec.Command("docker", "exec", name, "tail", "-n", "60", "/ftp.log").CombinedOutput()
+						t.Logf("its own words: %s", out)
 					}
 					_ = exec.Command("docker", "rm", "-f", "-v", name).Run()
 				}

@@ -53,16 +53,16 @@ One small Go program for Linux, macOS, Windows and FreeBSD. No Docker knowledge 
 
 ## How much memory it needs
 
-![Idle memory: Gocker 45 MB, Dokploy 354 MB, Coolify 649 MB](docs/img/memory.svg)
+![Idle memory: Gocker 47 MB, Dokploy 354 MB, Coolify 649 MB](docs/img/memory.svg)
 
-Measured on fresh Linux machines (Ubuntu 24.04, Docker 28), Dokploy and Coolify on 22 December 2026, Gocker 0.5 on 26 December. Each product was installed with its own official command, then came ten minutes of rest and five minutes of samples. Two machines per product, averages:
+Measured on fresh Linux machines (Ubuntu 24.04, Docker 28), Dokploy and Coolify on 22 December 2026, Gocker 0.7.13 on 30 December. Each product was installed with its own official command, then came ten minutes of rest and five minutes of samples. Two machines per product, averages:
 
 | Linux with Docker, idle | Gocker | Dokploy 0.31.13 | Coolify 4.7.13 |
 |---|---:|---:|---:|
-| Memory of all its processes (PSS) | **45 MB** | 354 MB | 649 MB |
-| Memory as `docker stats` counts it | **13.2 MB** | 195 MB | 475 MB |
+| Memory of all its processes (PSS) | **47 MB** | 354 MB | 649 MB |
+| Memory as `docker stats` counts it | **13.5 MB** | 195 MB | 475 MB |
 | Processor, percent of one core | **0.05 %** | 0.2 % | 6 % |
-| Disk after the installation | **50 MB** | 2.1 GB | 1.8 GB |
+| Disk after the installation | **52 MB** | 2.1 GB | 1.8 GB |
 | Containers it needs for itself | **0** | 3 | 6 |
 
 With WordPress, n8n and Uptime Kuma installed, the same images in each product, everything together needs (PSS):

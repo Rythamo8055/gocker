@@ -8,12 +8,11 @@ import (
 
 // yamlLine splits the simple YAML these tools write into depth, key and value.
 func yamlLine(line string) (depth int, key, value string, ok bool) {
-	text := strings.TrimLeft(line, " ")
+	text := strings.TrimSpace(line)
 	if text == "" || text[0] == '#' {
 		return 0, "", "", false
 	}
-	depth = len(line) - len(text)
-	text = strings.TrimSpace(text)
+	depth = len(line) - len(strings.TrimLeft(line, " "))
 	if q := text[0]; q == '"' || q == '\'' {
 		end := strings.IndexByte(text[1:], q)
 		if end < 0 {

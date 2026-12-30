@@ -237,7 +237,11 @@ func (d *dav) List(ctx context.Context, prefix string, limit int) ([]s3.Object, 
 		if !ok || err != nil || len(out) == limit {
 			continue
 		}
-		out = append(out, s3.Object{Key: prefix + path.Base(u.Path), Size: size, Modified: at})
+		name := path.Base(u.Path)
+		if name == "." || name == ".." || name == "/" {
+			continue
+		}
+		out = append(out, s3.Object{Key: prefix + name, Size: size, Modified: at})
 	}
 	return out, nil
 }

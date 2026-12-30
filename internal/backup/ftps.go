@@ -91,6 +91,10 @@ func (c *ftpConn) say(want int, format string, args ...any) (string, error) {
 	_ = c.raw.SetReadDeadline(time.Now().Add(2 * time.Minute))
 	defer func() { _ = c.raw.SetReadDeadline(time.Time{}) }()
 	_, text, err := c.ReadResponse(want)
+	if err != nil {
+		verb, _, _ := strings.Cut(fmt.Sprintf(format, args...), " ") // without what follows: it may be the password
+		err = fmt.Errorf("%s: %w", verb, err)
+	}
 	return text, err
 }
 
