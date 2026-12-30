@@ -261,7 +261,7 @@ func (r *rollout) handAll(ctx context.Context, all []core.App) error {
 		names[i] = a.Name
 	}
 	r.say(core.Tf("It works. Its processes get the same version now: %s", "Çalışıyor. Süreçleri de şimdi aynı sürümü alıyor: %s", strings.Join(names, ", ")))
-	r.s.spawn(func() { <-r.job.done; r.s.checkSoon() }) // whatever comes of it, they end up with what is live
+	r.s.spawn(func() { r.s.alignAfter(r.job, all) }) // whatever comes of it, they end up with what is live
 	given := make([]core.Deployment, 0, len(all))
 	drop := func() {
 		for _, d := range given {
@@ -301,6 +301,26 @@ func (r *rollout) handAll(ctx context.Context, all []core.App) error {
 		}
 	}
 	return nil
+}
+
+// alignAfter has the check look at the processes as soon as the app and all of them are done. A look that comes while
+// one of them is still tidying up leaves that one out, and the next would only come seconds later.
+func (s *Service) alignAfter(j *job, all []core.App) {
+	select {
+	case <-j.done:
+	case <-s.base.Done():
+		return
+	}
+	tick := time.NewTicker(min(s.tm.healthTick, 200*time.Millisecond))
+	defer tick.Stop()
+	for slices.ContainsFunc(all, func(a core.App) bool { return s.isBusy(s.lane(a.ID)) }) {
+		select {
+		case <-tick.C:
+		case <-s.base.Done():
+			return
+		}
+	}
+	s.checkSoon()
 }
 
 func processFailed(a core.App, why core.Text) *core.Error {
