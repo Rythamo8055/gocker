@@ -41,7 +41,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: # the slow packages do not share a machine with the others
-        part: [deploy, slow, rest]
+        part: [deploy-1, deploy-2, slow, rest-1, rest-2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,15 +50,15 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Formatting
-        if: matrix.part == 'rest'
+        if: matrix.part == 'rest-1'
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: No library with a known hole # the Go team's list, only what Gocker really calls
-        if: matrix.part == 'rest'
+        if: matrix.part == 'rest-1'
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Every name in the pages exists # they have no build step that would notice
-        if: matrix.part == 'rest'
+        if: matrix.part == 'rest-1'
         run: scripts/pages.sh
-      - if: matrix.part == 'rest'
+      - if: matrix.part == 'rest-1'
         run: go vet ./...
       - name: Tests, with real Docker
         env:
@@ -68,12 +68,16 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           slow='internal/(rent|backup|auth|gitsrc)$'
-          case $PART in
-            deploy) list=$(go list ./... | grep -E 'internal/deploy$') ;;
-            slow) list=$(go list ./... | grep -E "$slow") ;;
-            rest) list=$(go list ./... | grep -vE "internal/deploy$|$slow") ;;
+          others() { go list ./... | grep -vE "internal/deploy$|$slow" | awk "NR % 2 == $1"; }
+          case $PART in # the second half takes whatever the first leaves out, so that no test gets lost
+            deploy-*)
+              half=$(go test -race -list . ./internal/deploy | grep -E '^(Test|Fuzz|Example)' | awk 'NR % 2' | paste -sd '|')
+              [ $PART = deploy-1 ] && which=-run || which=-skip
+              go test -race -timeout 20m $which "^($half)\$" ./internal/deploy ;;
+            slow) go test -race -timeout 20m $(go list ./... | grep -E "$slow") ;;
+            rest-1) go test -race -timeout 20m $(others 1) ;;
+            rest-2) go test -race -timeout 20m $(others 0) ;;
           esac
-          go test -race -timeout 20m $list
 
   budget:
     name: Memory and size stay small
