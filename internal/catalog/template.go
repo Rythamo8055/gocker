@@ -2,6 +2,7 @@
 package catalog
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"strconv"
 	"strings"
@@ -53,6 +54,7 @@ type Field struct {
 	Lines     bool      `json:"lines"` // the value may have several lines
 
 	rule *rule // what a typed value must look like; nil = anything
+	hex  int   // a generated value consists of so many digits and letters a-f, up to 64
 }
 
 // Connection is one line of "how to connect" on the app's page. {{env:KEY}} is the app's current variable.
@@ -75,6 +77,9 @@ func (t Template) Render(slug string, values map[string]string) ([]core.EnvVar, 
 			v[f.Key] = values[f.Key]
 		case f.Generated:
 			v[f.Key] = core.NewSecret(20)
+			if f.hex > 0 {
+				v[f.Key] = fmt.Sprintf("%x", sha256.Sum256([]byte(v[f.Key])))[:f.hex]
+			}
 		case f.Default != "":
 			v[f.Key] = f.Default
 		default:

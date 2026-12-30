@@ -37,6 +37,9 @@ var (
 	emailRule = &rule{lazyre.New(`^[^\s@]+@[^\s@]+\.[^\s@]+$`).MatchString, core.T(
 		"Write an e-mail address such as you@example.com",
 		"siz@example.com gibi bir e-posta adresi yazın.")}
+	bucketRule = &rule{lazyre.New(`^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$`).MatchString, core.T(
+		"Use 3 to 63 small letters (a-z), digits or -, and begin and end with a letter or a digit.",
+		"3 ile 63 arasında küçük harf (a-z), rakam ya da - kullanın; harf ya da rakamla başlayıp bitirin.")}
 	zoneRule = &rule{lazyre.New(`^[A-Za-z]+(/[A-Za-z0-9_+-]+){0,2}$`).MatchString, core.T(
 		"Write a time zone such as Europe/Istanbul or UTC.",
 		"Europe/Istanbul ya da UTC gibi bir saat dilimi yazın.")}
@@ -108,4 +111,14 @@ func searchKey() Field {
 
 func searchLines(port, key string) []Connection {
 	return []Connection{line(core.T("Address for your other apps", "Diğer uygulamalarınız için adres"), "http://{{slug}}:"+port), hidden(core.T("Main key", "Ana anahtar"), "{{env:"+key+"}}")}
+}
+
+// hexKey is for programs that take nothing but such a number.
+func hexKey(key string, digits int, label core.Text) Field {
+	fits := lazyre.New(`^[0-9a-f]+$`)
+	return Field{Key: key, Label: label, Secret: true, Generated: true, hex: digits,
+		Help: core.T("Leave it empty and we make one. You find it on the app's page afterwards.", "Boş bırakın, bir tane üretilir. Sonra uygulamanın sayfasında görebilirsiniz."),
+		rule: &rule{func(s string) bool { return len(s) == digits && fits.MatchString(s) }, core.Tf(
+			"Use exactly %d digits or small letters from a to f, or leave it empty and we make one.",
+			"Tam %d rakam ya da a ile f arasında küçük harf kullanın. Boş bırakırsanız bir tane üretilir.", digits)}}
 }

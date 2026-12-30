@@ -1,6 +1,10 @@
 package catalog
 
-import "github.com/boracomet/gocker/internal/core"
+import (
+	"strings"
+
+	"github.com/boracomet/gocker/internal/core"
+)
 
 // more holds further apps of a single container. A few of their makers offer exact versions or the newest one, nothing
 // in between; those have the newest, because with an exact one security fixes would never arrive.
@@ -125,5 +129,36 @@ var more = []Template{
 		Env:        []core.EnvVar{secret("TYPESENSE_API_KEY", "{{key}}"), plain("TYPESENSE_DATA_DIR", "/data")},
 		Volumes:    []core.Volume{volume("data", "/data")},
 		Connection: searchLines("8108", "TYPESENSE_API_KEY"),
+	},
+	{
+		ID: "linkding", Name: "linkding", Category: categoryApp, Icon: "note", Web: true, MemoryMB: 256,
+		Description: core.T(
+			"Keeps your bookmarks in one place, with tags and a quick search. If you add a domain later, type its address into the variable LD_CSRF_TRUSTED_ORIGINS, or you cannot sign in there.",
+			"Yer imlerinizi etiketler ve hızlı bir aramayla tek yerde tutar. Alan adını sonradan eklerseniz adresini LD_CSRF_TRUSTED_ORIGINS değişkenine yazın, yoksa oradan giriş yapamazsınız."),
+		Fields: []Field{address("http://localhost:9090", "LD_CSRF_TRUSTED_ORIGINS"), adminUser(), adminPassword()},
+		Image:  "sissbruecker/linkding:latest-alpine", Port: 9090, HealthPath: "/health",
+		Env: []core.EnvVar{
+			plain("LD_CSRF_TRUSTED_ORIGINS", "{{address}}"), plain("LD_SUPERUSER_NAME", "{{adminUser}}"), secret("LD_SUPERUSER_PASSWORD", "{{adminPassword}}"),
+		},
+		Volumes:    []core.Volume{volume("data", "/etc/linkding/data")},
+		Connection: signIn("LD_SUPERUSER_NAME", "LD_SUPERUSER_PASSWORD"),
+	},
+	{
+		ID: "pocket-id", Name: "Pocket ID", Category: categoryApp, Icon: "lock", Web: true, MemoryMB: 128,
+		Description: core.T(
+			"One account for all your apps, without passwords: people sign in with a fingerprint, their face or a security key. It speaks OpenID Connect, so Gocker can use it too. It needs a domain with https. Open the page /setup right away, because its first visitor becomes the administrator.",
+			"Bütün uygulamalarınız için şifresiz tek bir hesap: insanlar parmak izi, yüz ya da güvenlik anahtarıyla girer. OpenID Connect konuşur, bu yüzden Gocker da onu kullanabilir. https ile çalışan bir alan adı ister. /setup sayfasını hemen açın, çünkü oraya ilk giren kişi yönetici olur."),
+		Fields: []Field{
+			{Key: "address", Label: core.T("Web address", "Web adresi"), rule: urlRule,
+				Help: core.T("The https address at which people will open it. The keys of all accounts belong to this address, so it must not change later.", "İnsanların onu açacağı https adresi. Bütün hesapların anahtarları bu adrese bağlıdır, bu yüzden sonradan değişmemelidir.")},
+			secretKey(),
+		},
+		Image: "ghcr.io/pocket-id/pocket-id:v3", Port: 1411, HealthPath: "/healthz",
+		Env: []core.EnvVar{
+			plain("APP_URL", "{{address}}"), secret("ENCRYPTION_KEY", "{{secretKey}}"), plain("ANALYTICS_DISABLED", "true"),
+			plain("TRUST_PROXY", strings.ReplaceAll(privateNets, " ", ",")),
+		},
+		Volumes:    []core.Volume{volume("data", "/app/data")},
+		Connection: []Connection{line(core.T("Page for the first account", "İlk hesabın sayfası"), "/setup")},
 	},
 }

@@ -74,4 +74,34 @@ var databases = []Template{
 		Volumes:    []core.Volume{volume("data", "/data/db"), volume("config", "/data/configdb")},
 		Connection: connect("27017", "", "{{env:MONGO_INITDB_ROOT_USERNAME}}", "{{env:MONGO_INITDB_ROOT_PASSWORD}}", "mongodb://{{env:MONGO_INITDB_ROOT_USERNAME}}:{{env:MONGO_INITDB_ROOT_PASSWORD}}@{{slug}}:27017/?authSource=admin"),
 	},
+	{
+		ID: "couchdb", Name: "CouchDB", Category: categoryDatabase, Icon: "database", MemoryMB: 512,
+		Description: core.T(
+			"A database that stores documents and copies them between devices, also when one was offline for a while. Choose it when an app asks for CouchDB, such as the note app Obsidian with LiveSync.",
+			"Belgeleri saklayan ve bir süre çevrimdışı kalsalar bile cihazlar arasında eşitleyen bir veritabanı. Bir uygulama CouchDB istiyorsa bunu seçin, örneğin not uygulaması Obsidian'ın LiveSync eklentisi."),
+		Fields: []Field{databaseUser("admin"), databasePassword()},
+		Image:  "couchdb:3", Port: 5984,
+		// Without this line it waits for somebody who tells it that no other server belongs to it.
+		Command:    `printf '[couchdb]\nsingle_node=true\n' > /opt/couchdb/etc/local.d/10-single.ini; exec tini -- /docker-entrypoint.sh /opt/couchdb/bin/couchdb`,
+		Env:        []core.EnvVar{plain("COUCHDB_USER", "{{user}}"), secret("COUCHDB_PASSWORD", "{{password}}")},
+		Volumes:    []core.Volume{volume("data", "/opt/couchdb/data")},
+		Connection: connect("5984", "", "{{env:COUCHDB_USER}}", "{{env:COUCHDB_PASSWORD}}", "http://{{env:COUCHDB_USER}}:{{env:COUCHDB_PASSWORD}}@{{slug}}:5984"),
+	},
+	{
+		ID: "rabbitmq", Name: "RabbitMQ", Category: categoryDatabase, Icon: "flow", MemoryMB: 512,
+		Description: core.T(
+			"Passes messages from one app to another and keeps them until somebody has dealt with them. Choose it when an app asks for RabbitMQ or AMQP.",
+			"İletileri bir uygulamadan diğerine taşır ve biri onları işleyene kadar saklar. Bir uygulama RabbitMQ ya da AMQP istiyorsa bunu seçin."),
+		Fields: []Field{databaseUser("app"), databasePassword()},
+		Image:  "rabbitmq:4-alpine", Port: 5672,
+		// Its files lie under the name of the machine, and a container gets a new one with every version. It takes no
+		// more messages before its memory is used up, instead of being ended by the system.
+		Command: `m=$(cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null | head -n 1); ` +
+			`case $m in ''|*[!0-9]*) ;; *) echo "vm_memory_high_watermark.absolute = $((m / 10 * 6))" > /etc/rabbitmq/conf.d/20-memory.conf;; esac; exec docker-entrypoint.sh rabbitmq-server`,
+		Env: []core.EnvVar{
+			plain("RABBITMQ_DEFAULT_USER", "{{user}}"), secret("RABBITMQ_DEFAULT_PASS", "{{password}}"), plain("RABBITMQ_NODENAME", "rabbit@localhost"),
+		},
+		Volumes:    []core.Volume{volume("data", "/var/lib/rabbitmq")},
+		Connection: connect("5672", "", "{{env:RABBITMQ_DEFAULT_USER}}", "{{env:RABBITMQ_DEFAULT_PASS}}", "amqp://{{env:RABBITMQ_DEFAULT_USER}}:{{env:RABBITMQ_DEFAULT_PASS}}@{{slug}}:5672"),
+	},
 }

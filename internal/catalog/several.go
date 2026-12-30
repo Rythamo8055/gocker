@@ -503,4 +503,98 @@ volumes:
   files:
 `,
 	},
+	{
+		ID: "garage", Name: "Garage (S3)", Category: categoryApp, Icon: "cloud", Web: true, MemoryMB: 256,
+		Description: core.T(
+			"Storage for the files of your apps that speaks the language of Amazon S3: pictures, uploads, backups. It needs very little memory. It has no page to look at; your apps use it with the lines on its page. A first bucket is there already. Choose “path style” addresses where an app asks.",
+			"Uygulamalarınızın dosyaları için Amazon S3'ün dilini konuşan bir depo: resimler, yüklemeler, yedekler. Çok az bellek ister. Bakılacak bir sayfası yoktur; uygulamalarınız onu sayfasındaki satırlarla kullanır. İlk bucket hazır gelir. Bir uygulama sorarsa “path style” adresleri seçin."),
+		Fields: []Field{
+			{Key: "bucket", Label: core.T("First bucket", "İlk bucket"), Default: "files", rule: bucketRule,
+				Help: core.T("A bucket is a folder with a name of its own. You can leave it as it is.", "Bucket, kendi adı olan bir klasördür. Olduğu gibi bırakabilirsiniz.")},
+			hexKey("accessKey", 32, core.T("Access key", "Erişim anahtarı")),
+			hexKey("secretAccessKey", 64, core.T("Secret access key", "Gizli erişim anahtarı")),
+			hexKey("inside", 64, core.T("Key between its own parts", "Kendi parçaları arasındaki anahtar")),
+		},
+		Service: "garage", Port: 3900,
+		Env: []core.EnvVar{
+			plain("BUCKET", "{{bucket}}"), secret("ACCESS_KEY", "GK{{accessKey}}"), secret("SECRET_KEY", "{{secretAccessKey}}"), secret("RPC_SECRET", "{{inside}}"),
+		},
+		Connection: []Connection{
+			line(core.T("Address for your other apps", "Diğer uygulamalarınız için adres"), "http://{{slug}}:3900"), line(core.T("Region", "Bölge"), "us-east-1"),
+			line(core.T("Bucket", "Bucket"), "{{env:BUCKET}}"),
+			hidden(core.T("Access key", "Erişim anahtarı"), "{{env:ACCESS_KEY}}"), hidden(core.T("Secret access key", "Gizli erişim anahtarı"), "{{env:SECRET_KEY}}"),
+		},
+		// Port 3901 is for further servers of the same storage and stays inside the container.
+		Compose: `services:
+  garage:
+    image: dxflrs/garage:v2.6.0
+    restart: unless-stopped
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${RPC_SECRET}
+      GARAGE_DEFAULT_BUCKET: ${BUCKET}
+      GARAGE_DEFAULT_ACCESS_KEY: ${ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${SECRET_KEY}
+    configs:
+      - source: garage
+        target: /etc/garage.toml
+    volumes:
+      - meta:/var/lib/garage/meta
+      - data:/var/lib/garage/data
+
+configs:
+  garage:
+    content: |
+      metadata_dir = "/var/lib/garage/meta"
+      data_dir = "/var/lib/garage/data"
+      db_engine = "sqlite"
+      replication_factor = 1
+      rpc_bind_addr = "127.0.0.1:3901"
+      rpc_public_addr = "127.0.0.1:3901"
+
+      [s3_api]
+      s3_region = "us-east-1"
+      api_bind_addr = "0.0.0.0:3900"
+
+volumes:
+  meta:
+  data:
+`,
+	},
+	{
+		ID: "docmost", Name: "Docmost", Category: categoryApp, Icon: "note", Web: true, MemoryMB: 1024,
+		Description: core.T(
+			"A shared notebook and handbook for a team: several people write on one page at the same time, with spaces, comments and drawings. The first visitor creates the owner's account, so open it right away.",
+			"Bir ekip için ortak defter ve el kitabı: birkaç kişi aynı sayfaya aynı anda yazar; alanlar, yorumlar ve çizimler vardır. İlk giren kişi sahip hesabını oluşturur, bu yüzden hemen açın."),
+		Fields:  []Field{address("http://localhost:3000", "ADDRESS"), secretKey(), insidePassword()},
+		Service: "docmost", Port: 3000, HealthPath: "/api/health", StartTime: slowStart,
+		Env: []core.EnvVar{plain("ADDRESS", "{{address}}"), secret("SECRET_KEY", "{{secretKey}}"), secret("DB_PASSWORD", "{{dbPassword}}")},
+		// It refuses a key below 32 characters, and one that somebody typed may be shorter.
+		Compose: `services:
+  docmost:
+    image: docmost/docmost:0.98
+    restart: unless-stopped
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+    environment:
+      APP_URL: ${ADDRESS}
+      APP_SECRET: docmost-app-secret-${SECRET_KEY}
+      DATABASE_URL: postgresql://docmost:${DB_PASSWORD}@db:5432/docmost?schema=public
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - storage:/app/data/storage
+
+  redis:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    volumes:
+      - redis:/data
+` + postgresPart("docmost", "docmost") + `
+volumes:
+  storage:
+  redis:
+  database:
+`,
+	},
 }

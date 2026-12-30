@@ -48,7 +48,7 @@ func TestEveryTemplate(t *testing.T) {
 	icons := []string{"database", "globe", "chart", "lock", "cloud", "note", "code", "rss", "flow", "pulse", "mail", "photo", "archive", "bell", "check", "play", "stack", "search"}
 	image := regexp.MustCompile(`^(ghcr\.io/)?[a-z0-9-]+(/[a-z0-9-]+)?:v?[0-9]+[a-z0-9.-]*$`) // a version, not "latest" ...
 	newest := []string{"vaultwarden/server:latest-alpine", "listmonk/listmonk:latest", "deluan/navidrome:latest", "actualbudget/actual-server:latest",
-		"stirlingtools/stirling-pdf:latest", "ghcr.io/open-webui/open-webui:main"} // ... except where an exact version would never get a security fix
+		"stirlingtools/stirling-pdf:latest", "sissbruecker/linkding:latest-alpine", "ghcr.io/open-webui/open-webui:main"} // ... except where an exact version would never get a security fix
 	good := func(s string) bool { return image.MatchString(s) || slices.Contains(newest, s) }
 	volumeName, envName := regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`), regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	ids := map[string]bool{}
@@ -86,7 +86,7 @@ func TestEveryTemplate(t *testing.T) {
 				}
 			}
 			for _, c := range tpl.Connection {
-				if texts = append(texts, c.Label); (strings.Contains(c.Value, "PASSWORD") || strings.Contains(c.Value, "KEY")) != c.Secret && !strings.Contains(c.Value, "TOKEN") {
+				if texts = append(texts, c.Label); (strings.Contains(c.Value, "PASS") || strings.Contains(c.Value, "KEY")) != c.Secret && !strings.Contains(c.Value, "TOKEN") {
 					t.Errorf("connection line %s: secret is %v", c.Label.EN, c.Secret)
 				}
 			}

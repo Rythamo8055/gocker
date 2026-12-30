@@ -238,7 +238,7 @@ func (s *Service) notifyNewer(apps []core.App) {
 
 // databases are programs that cannot open the files of another main version, by the last part of their image's name.
 var databases = []string{"postgres", "postgresql", "postgis", "pgvector", "timescaledb", "timescaledb-ha", "mysql", "mysql-server", "percona", "mariadb", "mongo", "mongodb",
-	"redis", "valkey", "keydb", "clickhouse", "clickhouse-server", "elasticsearch", "opensearch", "influxdb", "cassandra", "couchdb", "neo4j", "cockroach", "rabbitmq", "meilisearch", "typesense", "surrealdb", "arangodb", "scylla", "questdb"}
+	"redis", "valkey", "keydb", "clickhouse", "clickhouse-server", "elasticsearch", "opensearch", "influxdb", "cassandra", "couchdb", "neo4j", "cockroach", "rabbitmq", "meilisearch", "typesense", "surrealdb", "arangodb", "scylla", "questdb", "garage"}
 
 func (s *Service) isDatabase(app core.App) bool {
 	if s.o.Template != nil && app.TemplateID != "" {

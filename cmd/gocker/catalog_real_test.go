@@ -17,6 +17,7 @@ import (
 	"github.com/boracomet/gocker/internal/catalog"
 	"github.com/boracomet/gocker/internal/config"
 	"github.com/boracomet/gocker/internal/core"
+	"github.com/boracomet/gocker/internal/s3"
 )
 
 // templateFields is what a person has to fill in, because Gocker cannot know it.
@@ -26,6 +27,7 @@ var templateFields = map[string][]m{
 	"directus":   {{"key": "email", "value": "owner@example.com"}},
 	"open-webui": {{"key": "email", "value": "owner@example.com"}},
 	"adminer":    {{"key": "server", "value": "shop-database"}},
+	"pocket-id":  {{"key": "address", "value": "https://id.example.com"}},
 	"static":     {{"key": "title", "value": "Opening soon"}, {"key": "text", "value": "Come back on Monday."}},
 }
 
@@ -103,9 +105,14 @@ func TestReadyMadeApps(t *testing.T) {
 			start := time.Now()
 			s.waitLiveWithin(1, 12*time.Minute)
 			t.Logf("live after %s", time.Since(start).Round(time.Second))
-			s.answers(x.Web, cmp.Or(firstPage[x.ID], "/"))
+			answers := func() { s.answers(x.Web, cmp.Or(firstPage[x.ID], "/")) }
+			if x.ID == "garage" { // it has no page: what counts is a file that stays
+				again := false
+				answers = func() { s.keepsFiles(again); again = true }
+			}
+			answers()
 			s.b.call("POST", "/apps/"+s.id+"/restart", m{}, nil, 200)
-			s.answers(x.Web, cmp.Or(firstPage[x.ID], "/"))
+			answers()
 		})
 	}
 }
@@ -126,6 +133,45 @@ func (s site) answers(web bool, path string) {
 	})
 	if web {
 		s.t.Logf("a visitor gets %d with %d bytes", code, len(body))
+	}
+}
+
+// keepsFiles uses a storage with what stands on the app's page, the way another app does.
+func (s site) keepsFiles(again bool) {
+	s.t.Helper()
+	var v struct {
+		Connection []struct {
+			Label core.Text
+			Value string
+		}
+	}
+	s.b.call("GET", "/apps/"+s.id, nil, &v, 200)
+	have := map[string]string{}
+	for _, c := range v.Connection {
+		have[c.Label.EN] = c.Value
+	}
+	_, port, _ := strings.Cut(s.cfg.HTTPAddr, ":")
+	b := s3.Bucket{Endpoint: "http://" + s.slug + ".localhost:" + port, Region: have["Region"], Name: have["Bucket"], AccessKey: have["Access key"], Secret: have["Secret access key"]}
+	ctx, before := s.t.Context(), ""
+	eventually(s.t, "the storage to take a file", 5*time.Minute, func() bool {
+		if f, _, err := b.Get(ctx, "kept.txt"); err == nil {
+			out, _ := io.ReadAll(f)
+			f.Close()
+			before = string(out)
+		}
+		err := b.Put(ctx, "kept.txt", 5, func(off, n int64) io.Reader { return strings.NewReader("hello"[off : off+n]) })
+		if err != nil {
+			s.t.Log(err)
+		}
+		return err == nil
+	})
+	s.t.Logf("the storage held %q and took a file", before)
+	if again != (before == "hello") {
+		s.t.Errorf("after a restart: %v, and there was %q", again, before)
+	}
+	b.Secret = strings.Repeat("0", 64)
+	if _, _, err := b.Get(ctx, "kept.txt"); err == nil {
+		s.t.Error("a wrong key opens it")
 	}
 }
 
