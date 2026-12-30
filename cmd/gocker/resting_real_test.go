@@ -27,7 +27,8 @@ type realBox struct {
 	addrs            []string
 }
 
-// TestRealResting lets apps sleep and wakes them, runs a worker three times and keeps a project apart, with one restart
+// TestRealResting lets apps sleep and wakes them, runs a worker three times, gives an app a process and keeps a
+// project apart, with one restart
 // of Gocker in the middle for all of them. It needs a container engine that it has for itself.
 func TestRealResting(t *testing.T) {
 	if os.Getenv("GOCKER_RESTING_TEST") != "1" {
@@ -244,6 +245,56 @@ func TestRealResting(t *testing.T) {
 			must(t, "kill", id)
 			workers(t, 3, "three workers after "+id[:12]+" was killed")
 		}
+	})
+	pair := create("Pair", says("pair"))
+	t.Run("a process runs the version of its app", func(t *testing.T) {
+		s, b := in(t, pair), in(t, pair).b
+		var made appAnswer
+		b.call("POST", "/apps/"+pair.id+"/processes", m{"name": "queue", "runCmd": "exec sleep 100000"}, &made, 200)
+		queue := site{t, b, cfg, made.Item.ID, made.Item.Slug} // it is deleted with its app
+		queue.waitLive(1)
+
+		b.call("PUT", "/apps/"+pair.id+"/env", m{"items": []m{{"key": "GREETING", "value": "good morning"}}}, nil, 200)
+		b.call("POST", "/apps/"+pair.id+"/deploy", nil, nil, 200)
+		s.waitLive(2)
+		eventually(t, "the old versions to be gone", time.Minute, func() bool { return len(boxes(t, pair)) == 1 && len(boxes(t, queue)) == 1 })
+		web, work := only(t, pair), only(t, queue)
+		for _, box := range []realBox{web, work} {
+			if got := must(t, "exec", box.id, "printenv", "GREETING"); got != "good morning" {
+				t.Errorf("%s has the variable %q", box.id[:12], got)
+			}
+		}
+		if a, b := must(t, "inspect", "-f", "{{.Image}}", web.id), must(t, "inspect", "-f", "{{.Image}}", work.id); a != b {
+			t.Errorf("they run different images: %s and %s", a, b)
+		}
+
+		// A process that ends at once keeps the whole new version away.
+		b.call("PATCH", "/apps/"+queue.id, m{"runCmd": "exit 3"}, nil, 200)
+		var d struct{ Deployment struct{ ID string } }
+		b.call("POST", "/apps/"+pair.id+"/deploy", nil, &d, 200)
+		var now struct{ Item struct{ Status string } }
+		eventually(t, "the new version to fail", 3*time.Minute, func() bool {
+			b.call("GET", "/deployments/"+d.Deployment.ID, nil, &now, 200)
+			return now.Item.Status == "failed" || now.Item.Status == "live"
+		})
+		if now.Item.Status != "failed" || only(t, pair).id != web.id || only(t, queue).id != work.id || !only(t, queue).running {
+			t.Fatalf("it is %s, %+v and %+v, before %+v and %+v", now.Item.Status, boxes(t, pair), boxes(t, queue), web, work)
+		}
+		if code, body := s.visit(); code != 200 || !strings.Contains(body, "this is pair") {
+			t.Errorf("a visitor sees %d %s", code, body)
+		}
+		b.call("PATCH", "/apps/"+queue.id, m{"runCmd": "exec sleep 100000"}, nil, 200)
+
+		runs := func(want bool) func() bool {
+			return func() bool {
+				up := func(s site) bool { return slices.ContainsFunc(boxes(t, s), func(b realBox) bool { return b.running }) }
+				return up(pair) == want && up(queue) == want
+			}
+		}
+		b.call("POST", "/apps/"+pair.id+"/stop", nil, nil, 200)
+		eventually(t, "both to stop", time.Minute, runs(false))
+		b.call("POST", "/apps/"+pair.id+"/start", nil, nil, 200)
+		eventually(t, "both to start", 2*time.Minute, runs(true))
 	})
 	t.Run("a project is kept apart while its apps run", func(t *testing.T) {
 		if last := wrong(t, false); len(last) > 0 {
