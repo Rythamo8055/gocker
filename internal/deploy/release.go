@@ -37,10 +37,10 @@ func errFrozen(until time.Time) error {
 }
 
 // gate tells what a version that is ready still waits for, "" = nothing. Going back, moving and arriving with the
-// panel start something that was live before, so they never wait. Neither does a trial that only testers get.
+// panel start something that was live before, so they never wait. Neither does a process, whose app has waited, nor a trial that only testers get.
 func (s *Service) gate(ctx context.Context, d core.Deployment) (string, time.Time, error) {
 	switch d.Trigger {
-	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive:
+	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerFollow:
 		return "", time.Time{}, nil
 	case core.TriggerTakeover:
 		if s.taken.letsGo(d.AppID) {
@@ -104,7 +104,7 @@ func (r *rollout) wait(ctx context.Context, why string, until time.Time) error {
 // skipOlder ends what still waits when a newer version is ready.
 func (s *Service) skipOlder(ctx context.Context, app core.App, d core.Deployment) {
 	switch d.Trigger {
-	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive:
+	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerFollow:
 		return // not newer code
 	}
 	switch d.Status {
@@ -363,6 +363,10 @@ func (s *Service) getRelease(c *gin.Context) {
 func (s *Service) patchRelease(c *gin.Context) {
 	app, p, ok := s.app(c, core.LevelManage)
 	if !ok {
+		return
+	}
+	if app.Follows != "" {
+		httpx.Fail(c, errIsProcess)
 		return
 	}
 	var b struct {

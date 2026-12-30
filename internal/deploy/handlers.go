@@ -78,7 +78,12 @@ func (s *Service) getApp(c *gin.Context) {
 	if app.Driver == core.DriverDocker && v.Level >= core.LevelManage {
 		bring = append(bring, movein.Load(app.TemplateID, "label=dev.gocker.app="+app.ID, vols)...)
 	}
-	httpx.OK(c, gin.H{"item": v, "volumes": vols, "folders": folders, "connection": conn, "bring": bring, "canTry": s.mayTry(ctx, app) == nil, "you": you})
+	more, of, err := s.kin(ctx, p, app)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	httpx.OK(c, gin.H{"item": v, "processes": more, "of": of, "volumes": vols, "folders": folders, "connection": conn, "bring": bring, "canTry": s.mayTry(ctx, app) == nil, "you": you})
 }
 
 // connection tells how to reach a ready-made app, e.g. a database. Secrets are left empty unless reveal is set.
@@ -168,6 +173,10 @@ func (s *Service) deployApp(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	if app.Follows != "" && (b.UploadID != "" || b.Renew || b.Trial || b.CommitSHA != "") {
+		httpx.Fail(c, errIsProcess)
+		return
+	}
 	if b.Renew {
 		if err := allow(p, app, core.LevelManage); err != nil {
 			httpx.Fail(c, err)

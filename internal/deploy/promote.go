@@ -29,7 +29,7 @@ var (
 // sameCode tells whether a version of one app can run as the other one.
 func sameCode(from, to core.App) bool {
 	fits := func(a core.App) bool {
-		return a.Source == core.SourceGit && a.Driver == core.DriverDocker && a.Preview.Of == ""
+		return a.Source == core.SourceGit && a.Driver == core.DriverDocker && a.Preview.Of == "" && a.Follows == ""
 	}
 	return from.ID != to.ID && fits(from) && fits(to) && from.RepoID != "" && from.RepoID == to.RepoID && from.RootDir == to.RootDir
 }
@@ -77,7 +77,15 @@ func (s *Service) Promote(ctx context.Context, appID, deploymentID string, r cor
 	return s.enqueue(ctx, app, d)
 }
 
-// fetch copies a version from the machine it was tried on when the app runs on another one.
+// versionGone says that the version which was built for another app is no longer there.
+func (r *rollout) versionGone() error {
+	if r.d.Trigger == core.TriggerFollow {
+		return errAppVersionGone
+	}
+	return errTestedGone
+}
+
+// fetch copies a version from the machine it was built or tried on when the app runs on another one.
 func (r *rollout) fetch(ctx context.Context) error {
 	dst, ok := r.drv.(mover)
 	if !ok {
@@ -94,7 +102,7 @@ func (r *rollout) fetch(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	gone := error(errTestedGone)
+	gone := r.versionGone()
 	for _, server := range servers {
 		if server == r.d.ServerID {
 			continue

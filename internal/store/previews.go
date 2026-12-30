@@ -126,9 +126,13 @@ func (s *Store) sourceOf(ctx context.Context, app core.App) (from core.App, r co
 }
 
 // StartFiles returns the files an app starts with. A preview has its own, then those of the app it is a copy of; the
-// secret ones only when somebody chose them.
+// secret ones only when somebody chose them. A process has its own, then all of its app.
 func (s *Store) StartFiles(ctx context.Context, app core.App) ([]core.ConfigFile, error) {
 	files, err := s.ConfigFiles(ctx, app.ID)
+	if err == nil && app.Follows != "" {
+		more, err := s.ConfigFiles(ctx, app.Follows)
+		return addFiles(files, more), err
+	}
 	if err != nil || app.Preview.Of == "" {
 		return files, err
 	}
@@ -144,4 +148,14 @@ func (s *Store) StartFiles(ctx context.Context, app core.App) ([]core.ConfigFile
 		}
 	}
 	return files, err
+}
+
+// addFiles adds those of more whose place is still free.
+func addFiles(files, more []core.ConfigFile) []core.ConfigFile {
+	for _, f := range more {
+		if !slices.ContainsFunc(files, func(o core.ConfigFile) bool { return o.Path == f.Path }) {
+			files = append(files, f)
+		}
+	}
+	return files
 }

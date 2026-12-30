@@ -77,6 +77,8 @@ func (r *rollout) fail(ctx context.Context, err error) {
 		r.d = before
 		r.say(core.T("Gocker is stopping. This version starts over when it is back.", "Gocker kapanıyor. Geri geldiğinde bu sürüm baştan başlar."))
 		return
+	case cause != nil && r.d.Trigger == core.TriggerFollow: // align looks which version it needs then
+		r.d.Status, r.d.Error = core.DeploySuperseded, core.Text{}
 	case cause != nil: // Gocker is stopping
 		r.d.Status, r.d.Error = core.DeployFailed, interrupted(before)
 		r.say(r.d.Error)
@@ -180,8 +182,15 @@ func (r *rollout) prepare(ctx context.Context) (err error) {
 	from := r.app.ID
 	if r.app.Preview.Of != "" { // its variables come from there
 		from = r.app.Preview.Of
+	} else if r.app.Follows != "" {
+		from = r.app.Follows
 	}
 	behind, err := s.readShared(ctx, from)
+	if err == nil && r.app.Follows != "" { // and it may have some of its own
+		var own []string
+		own, err = s.readShared(ctx, r.app.ID)
+		behind = append(behind, own...)
+	}
 	if err != nil {
 		return err
 	}
@@ -308,8 +317,8 @@ func (r *rollout) artifact(ctx context.Context) error {
 	switch {
 	case r.moving():
 		err = r.bring(ctx)
-	case r.d.Trigger == core.TriggerPromote && r.d.Artifact == "": // never something else than what was tried
-		return errTestedGone
+	case (r.d.Trigger == core.TriggerPromote || r.d.Trigger == core.TriggerFollow) && r.d.Artifact == "": // never something else than what was tried
+		return r.versionGone()
 	case r.d.Artifact != "":
 		if r.d.Trigger == core.TriggerRollback {
 			r.say(core.T("Going back to a version that is already built.", "Daha önce hazırlanmış bir sürüme dönülüyor."))
@@ -317,6 +326,8 @@ func (r *rollout) artifact(ctx context.Context) error {
 			r.say(core.T("This version is built already. It goes on from here.", "Bu sürüm zaten hazırlanmış. Buradan devam ediliyor."))
 		} else if r.d.Trigger == core.TriggerPromote {
 			r.say(core.T("This version was built and tried in another app. It goes live unchanged.", "Bu sürüm başka bir uygulamada hazırlandı ve denendi. Değiştirilmeden yayına giriyor."))
+		} else if r.d.Trigger == core.TriggerFollow {
+			r.say(core.T("This process takes the version of its app.", "Bu süreç, uygulamasının sürümünü alıyor."))
 		} else {
 			r.say(core.T("The waiting is over. This version is put live now.", "Bekleme bitti. Bu sürüm şimdi yayına alınıyor."))
 		}
@@ -326,6 +337,11 @@ func (r *rollout) artifact(ctx context.Context) error {
 				return err
 			}
 			if err := r.checkImages(ctx); err != nil {
+				return err
+			}
+		}
+		if r.d.Trigger == core.TriggerFollow {
+			if err := r.fetch(ctx); err != nil {
 				return err
 			}
 		}
@@ -492,6 +508,9 @@ func (r *rollout) sideBySide(ctx context.Context) error {
 		return err
 	}
 	r.addCopies(ctx)
+	if err := r.bringAlong(ctx, inst); err != nil {
+		return err
+	}
 	if err := r.goLive(ctx, inst); err != nil {
 		return err
 	}
@@ -527,6 +546,9 @@ func (r *rollout) replace(ctx context.Context) error {
 	var inst core.Instance
 	if err == nil {
 		inst, err = r.start(ctx)
+	}
+	if err == nil {
+		err = r.bringAlong(ctx, inst)
 	}
 	if err == nil {
 		err = r.goLive(ctx, inst)

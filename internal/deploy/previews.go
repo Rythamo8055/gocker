@@ -45,6 +45,8 @@ func mayPreview(a core.App) error {
 	switch {
 	case a.Preview.Of != "":
 		return errIsPreview
+	case a.Follows != "":
+		return errIsProcess
 	case a.Source != core.SourceGit:
 		return errPreviewSource
 	case a.OnMachine() || a.Compose.Project != "":

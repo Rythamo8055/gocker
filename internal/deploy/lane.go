@@ -116,6 +116,9 @@ func (s *Service) Deploy(ctx context.Context, r core.DeployRequest) (*core.Deplo
 	if err != nil {
 		return nil, err
 	}
+	if app.Follows != "" {
+		return s.deployProcess(ctx, app, r)
+	}
 	if automatic(r.Trigger) && app.Desired == core.StateStopped {
 		return nil, errStopped
 	}
@@ -179,6 +182,9 @@ func (s *Service) Rollback(ctx context.Context, appID, deploymentID, userID stri
 	if old.AppID != app.ID {
 		return nil, core.ErrNotFound
 	}
+	if app.Follows != "" {
+		return nil, errIsProcess
+	}
 	if !canRollback(app, old) {
 		return nil, errNoRollback
 	}
@@ -193,7 +199,7 @@ func (s *Service) Rollback(ctx context.Context, appID, deploymentID, userID stri
 }
 
 func canRollback(app core.App, d core.Deployment) bool {
-	return d.Status == core.DeployReplaced && d.Artifact != "" && d.ID != app.CurrentID && d.ServerID == app.ServerID
+	return app.Follows == "" && d.Status == core.DeployReplaced && d.Artifact != "" && d.ID != app.CurrentID && d.ServerID == app.ServerID
 }
 
 func (s *Service) enqueue(ctx context.Context, app core.App, d core.Deployment) (*core.Deployment, error) {
@@ -478,10 +484,13 @@ func (s *Service) recover(ctx context.Context) {
 		if err == nil && d.Status == core.DeployStarting {
 			err = s.noteUnlaid(ctx, d)
 		}
-		if err == nil && (d.Status == core.DeployQueued || s.onceMore(ctx, d)) {
+		if err == nil && d.Trigger != core.TriggerFollow && (d.Status == core.DeployQueued || s.onceMore(ctx, d)) {
 			err = s.requeue(ctx, d)
 		} else if err == nil {
 			d.Status, d.Error, d.FinishedAt = core.DeployFailed, interrupted(d), core.Now()
+			if d.Trigger == core.TriggerFollow { // align looks which version it needs now
+				d.Status, d.Error = core.DeploySuperseded, core.Text{}
+			}
 			s.finish(ctx, d)
 			s.announce(ctx, d)
 		}

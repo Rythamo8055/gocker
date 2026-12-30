@@ -24,7 +24,7 @@ type holes struct {
 // wantsCheck tells whether this version is to be checked before it goes live.
 func (r *rollout) wantsCheck(ctx context.Context) (bool, error) {
 	switch r.d.Trigger {
-	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerTakeover: // it was live before
+	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerTakeover, core.TriggerFollow: // it was live before, or looked at for its app
 		return false, nil
 	}
 	if r.s.o.Urgent == nil || r.d.HolesOK || r.moving() {

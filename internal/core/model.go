@@ -76,6 +76,9 @@ type App struct {
 	CreatedAt     int64   `json:"createdAt"`
 	UpdatedAt     int64   `json:"updatedAt"`
 
+	Follows     string `json:"follows"` // the app this one is a process of: it always runs the same version, "" = an app of its own
+	StoppedWith bool   `json:"-"`       // it was stopped together with that app, and starts with it again
+
 	Compose Compose `json:"compose"` // only with DriverCompose
 	Preview Preview `json:"preview"` // only of a copy for a change request
 }
@@ -303,6 +306,7 @@ const (
 	TriggerPoll     = "poll" // found by checking the branch
 	TriggerRollback = "rollback"
 	TriggerPromote  = "promote" // built and tried in another app
+	TriggerFollow   = "follow"  // the app it is a process of has this version
 	TriggerCreate   = "create"
 	TriggerConfig   = "config"   // settings or variables changed
 	TriggerMove     = "move"     // to another machine

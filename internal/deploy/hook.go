@@ -77,6 +77,8 @@ func (s *Service) checkHook(app core.App) error {
 	switch {
 	case app.Preview.Of != "":
 		return errHookPreview
+	case app.Follows != "":
+		return errIsProcess
 	case app.Source == core.SourceUpload:
 		return errHookUpload
 	case app.Driver == core.DriverDocker && !app.HasCode():

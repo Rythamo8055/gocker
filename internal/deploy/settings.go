@@ -208,6 +208,9 @@ func (s *Service) saveApp(ctx context.Context, p *core.Principal, id string, b p
 			return app, false, err
 		}
 	}
+	if err := checkProcess(old, &app); err != nil {
+		return app, false, err
+	}
 	if err := checkApp(&app); err != nil {
 		return app, false, err
 	}
@@ -248,7 +251,10 @@ func (s *Service) saveApp(ctx context.Context, p *core.Principal, id string, b p
 		return app, false, err
 	}
 	fields, needsDeploy := changes(old, app)
-	if b.EnvironmentID != nil {
+	if b.EnvironmentID != nil && *b.EnvironmentID != old.EnvironmentID {
+		if old.Follows != "" {
+			return app, false, errIsProcess
+		}
 		other, err := s.replace(ctx, p, &app, *b.EnvironmentID)
 		if err != nil {
 			return app, false, err
@@ -298,7 +304,13 @@ func (s *Service) saveApp(ctx context.Context, p *core.Principal, id string, b p
 	}
 	app, err = s.st.App(ctx, id)
 	if err == nil && app.Room != old.Room {
-		s.moveRooms(context.WithoutCancel(ctx), []string{id})
+		ids := []string{id}
+		if more, err := s.st.Processes(ctx, id); err == nil {
+			for _, a := range more {
+				ids = append(ids, a.ID)
+			}
+		}
+		s.moveRooms(context.WithoutCancel(ctx), ids)
 	}
 	return app, needsDeploy, err
 }
@@ -314,7 +326,7 @@ func (s *Service) getEnv(c *gin.Context) {
 		return
 	}
 	given, err := s.st.GivenEnv(c.Request.Context(), app.EnvironmentID)
-	if app.Preview.Of != "" { // what its app lets it have
+	if app.Preview.Of != "" || app.Follows != "" { // what its app lets it have
 		if given, err = s.st.StartEnv(c.Request.Context(), app); err == nil {
 			given = slices.DeleteFunc(given, func(v core.EnvVar) bool {
 				return slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == v.Key })

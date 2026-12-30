@@ -67,6 +67,9 @@ func (s *Service) duplicate(ctx context.Context, p *core.Principal, from core.Ap
 	if from.Preview.Of != "" {
 		return made, errIsPreview
 	}
+	if from.Follows != "" {
+		return made, errIsProcess
+	}
 	if err := onHost(p, from); err != nil {
 		return made, err
 	}

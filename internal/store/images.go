@@ -46,7 +46,7 @@ func (s *Store) ForgetImageNews(ctx context.Context, appID string) error {
 // ImagesDue lists the running apps from a registry that were not asked about since their time came. One far ahead of
 // horizon means that the clock was changed.
 func (s *Store) ImagesDue(ctx context.Context, now, horizon int64) ([]core.App, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+appCols+` FROM apps WHERE source IN ('image','template') AND driver='docker' AND desired='running' AND current_id<>'' AND image NOT LIKE '%@%'
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+appCols+` FROM apps WHERE source IN ('image','template') AND driver='docker' AND desired='running' AND current_id<>'' AND follows='' AND image NOT LIKE '%@%'
 		AND NOT EXISTS (SELECT 1 FROM app_images i WHERE i.app_id=apps.id AND i.image=apps.image AND i.next_at>?1 AND i.next_at<?2) ORDER BY created_at`, now, horizon)
 	return collect(rows, err, scanApp)
 }

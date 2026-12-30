@@ -156,7 +156,8 @@ type Service struct {
 	taken takeover  // the conversion of another panel on this machine
 	data  movedData // of apps that came from another machine
 
-	asking atomic.Bool // registries, about newer images
+	asking   atomic.Bool // registries, about newer images
+	aligning atomic.Bool // processes, with the versions of their apps
 
 	renewing sync.Mutex // the notes about newer versions
 
@@ -358,6 +359,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.GET("/apps/:id/compose", s.getCompose)
 	api.PUT("/apps/:id/compose", s.putCompose)
 	api.GET("/apps/:id/services", s.appServices)
+	api.POST("/apps/:id/processes", httpx.Need(core.CapAppsCreate), s.addProcess)
 	api.POST("/apps/:id/copy", httpx.Need(core.CapAppsCreate), s.duplicateApp)
 	api.POST("/apps/:id/move", httpx.Need(core.CapAppsCreate), s.moveApp)
 	api.GET("/apps/:id/left", s.getLeft)

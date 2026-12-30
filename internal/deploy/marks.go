@@ -14,7 +14,7 @@ func (s *Service) markCommit(ctx context.Context, app core.App, d core.Deploymen
 		return
 	}
 	switch d.Trigger {
-	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerTakeover:
+	case core.TriggerRollback, core.TriggerMove, core.TriggerArrive, core.TriggerTakeover, core.TriggerFollow:
 		return
 	}
 	m, note := core.CommitMark{SHA: d.CommitSHA}, core.Text{}

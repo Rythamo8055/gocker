@@ -123,6 +123,9 @@ func (s *Service) Restart(ctx context.Context, appID string) error {
 
 // Start implements core.Deployer.
 func (s *Service) Start(ctx context.Context, appID string) error {
+	if done, err := s.startProcess(ctx, appID); done || err != nil {
+		return err
+	}
 	ctx, err := s.fetch(ctx, appID)
 	if err != nil {
 		return err
@@ -163,9 +166,7 @@ func (s *Service) up(ctx context.Context, drv core.Driver, app core.App, cur *co
 	if err != nil {
 		slog.Warn("version on trial not started, trying again later", "app", app.ID, "err", err)
 	}
-	if app.Several() || len(app.Others()) > 0 {
-		s.checkSoon()
-	}
+	s.checkSoon() // for its copies and processes
 	return nil
 }
 
@@ -200,6 +201,7 @@ func (s *Service) Stop(ctx context.Context, appID string) error {
 			}
 			return plain(err, "stop_failed", textNotStopped)
 		}
+		s.checkSoon() // for its processes
 		return nil
 	})
 }
@@ -568,6 +570,17 @@ func (s *Service) deleteIf(ctx context.Context, app core.App, withData, gone boo
 	defer s.release(l)
 	if still != nil && !still() {
 		return nil, errBusy
+	}
+	more, err := s.st.Processes(ctx, app.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, a := range more { // they are nothing without it
+		left, err := s.deleteIf(ctx, a, withData, gone, nil)
+		if err != nil && !errors.Is(err, core.ErrNotFound) {
+			return nil, err
+		}
+		later = append(later, left...)
 	}
 	err = s.removeAll(ctx, app, withData)
 	if err != nil && gone && app.ServerID != "" {

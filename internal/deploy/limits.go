@@ -77,7 +77,7 @@ func (s *Service) fit(ctx context.Context, app core.App, now portion) error {
 		case a.ID == app.ID:
 		case a.ProjectID == pr.ID:
 			others = others.plus(shareOf(a, tried[a.ID]))
-		case a.Preview.Of == app.ID: // they come along
+		case a.Preview.Of == app.ID, a.Follows == app.ID: // they come along
 			now = now.plus(shareOf(a, tried[a.ID]))
 		}
 	}

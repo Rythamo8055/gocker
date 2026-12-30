@@ -10,6 +10,9 @@ func (s *Service) notifyDeployment(ctx context.Context, app core.App, d core.Dep
 	link := "/apps/" + app.ID
 	switch d.Status {
 	case core.DeployLive:
+		if d.Trigger == core.TriggerFollow {
+			return // its app says so
+		}
 		body := core.Tf("Version #%d is live.", "#%d numaralı sürüm yayında.", d.Number)
 		if d.CommitMessage != "" {
 			body = core.Tf("Version #%d is live: %s", "#%d numaralı sürüm yayında: %s", d.Number, d.CommitMessage)

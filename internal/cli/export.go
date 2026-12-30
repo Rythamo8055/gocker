@@ -100,7 +100,8 @@ func listOf[T any](ctx context.Context, s *session, path string) ([]T, error) {
 	return list.Items, err
 }
 
-// look reads the apps and projects of the panel. Previews come and go with their app and are left out.
+// look reads the apps and projects of the panel. Previews come and go with their app and are left out, and so
+// are its processes: a file cannot say yet what they belong to.
 func (s *session) look(ctx context.Context) (w world, err error) {
 	if err := s.signedIn(); err != nil {
 		return w, err
@@ -108,7 +109,7 @@ func (s *session) look(ctx context.Context) (w world, err error) {
 	if w.apps, err = listOf[appRow](ctx, s, "/apps"); err != nil {
 		return w, err
 	}
-	w.apps = slices.DeleteFunc(w.apps, func(a appRow) bool { return a.Preview.Of != "" })
+	w.apps = slices.DeleteFunc(w.apps, func(a appRow) bool { return a.Preview.Of != "" || a.Follows != "" })
 	slices.SortFunc(w.apps, func(a, b appRow) int { return strings.Compare(a.Slug, b.Slug) })
 	if w.projects, err = listOf[projectRow](ctx, s, "/projects"); err != nil {
 		return w, err

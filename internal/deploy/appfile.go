@@ -200,7 +200,7 @@ func (s *Service) getAppFile(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if app.Driver == core.DriverCompose || !app.HasCode() {
+	if app.Driver == core.DriverCompose || !app.HasCode() || app.Follows != "" {
 		httpx.Fail(c, core.Conflict("no_code", core.T(
 			"Only an app that is built from its own code can bring its settings along.",
 			"Ayarlarını yalnızca kendi kodundan hazırlanan bir uygulama yanında getirebilir.")))

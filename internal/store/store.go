@@ -428,7 +428,12 @@ ALTER TABLE deployments ADD COLUMN holes TEXT NOT NULL DEFAULT '{}'; -- core.Tex
 ALTER TABLE deployments ADD COLUMN holes_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live all the same
 ALTER TABLE domains ADD COLUMN straight INTEGER NOT NULL DEFAULT 0; -- 1 = a name with a star goes straight to the app's server`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10}
+// version11 came with 0.7.10.
+const version11 = `
+ALTER TABLE apps ADD COLUMN follows TEXT NOT NULL DEFAULT ''; -- the app it is a process of, '' = an app of its own
+ALTER TABLE apps ADD COLUMN stopped_with INTEGER NOT NULL DEFAULT 0; -- it was stopped together with that app`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {
