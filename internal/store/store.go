@@ -437,7 +437,8 @@ ALTER TABLE apps ADD COLUMN stopped_with INTEGER NOT NULL DEFAULT 0; -- it was s
 const version12 = `
 ALTER TABLE apps ADD COLUMN compress INTEGER NOT NULL DEFAULT 0; -- pack its texts on the way to the visitor
 ALTER TABLE apps ADD COLUMN hsts INTEGER NOT NULL DEFAULT 0; -- browsers that were here once come over https alone
-ALTER TABLE apps ADD COLUMN noframes INTEGER NOT NULL DEFAULT 0; -- other sites cannot show it inside theirs`
+ALTER TABLE apps ADD COLUMN noframes INTEGER NOT NULL DEFAULT 0; -- other sites cannot show it inside theirs
+ALTER TABLE alert_rules ADD COLUMN word TEXT NOT NULL DEFAULT ''; -- what a line of the app contains, for a rule about words`
 
 var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12}
 

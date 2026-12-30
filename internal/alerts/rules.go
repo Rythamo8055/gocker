@@ -16,6 +16,7 @@ const (
 	metricLoad   = "load"
 	metricErrors = "errors" // percent of the answers to visitors, for one app
 	metricSlow   = "slow"   // milliseconds within which 95 of 100 answers are given, for one app
+	metricWords  = "words"  // lines of one app that contain a word, within the time of the rule
 
 	seededKey = "alerts.seeded"
 )
@@ -27,6 +28,7 @@ type rule struct {
 	ForSeconds int     `json:"forSeconds"`
 	AppID      string  `json:"appId"`
 	Enabled    bool    `json:"enabled"`
+	Word       string  `json:"word"` // only for metricWords
 }
 
 var defaultRules = []rule{
@@ -54,7 +56,7 @@ func (s *Service) seed(ctx context.Context) error {
 }
 
 func (s *Service) rules(ctx context.Context) ([]rule, error) {
-	rows, err := s.st.DB.QueryContext(ctx, `SELECT id, metric, threshold, for_seconds, app_id, enabled FROM alert_rules ORDER BY created_at, id`)
+	rows, err := s.st.DB.QueryContext(ctx, `SELECT id, metric, threshold, for_seconds, app_id, enabled, word FROM alert_rules ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +64,7 @@ func (s *Service) rules(ctx context.Context) ([]rule, error) {
 	out := []rule{}
 	for rows.Next() {
 		var r rule
-		if err := rows.Scan(&r.ID, &r.Metric, &r.Threshold, &r.ForSeconds, &r.AppID, &r.Enabled); err != nil {
+		if err := rows.Scan(&r.ID, &r.Metric, &r.Threshold, &r.ForSeconds, &r.AppID, &r.Enabled, &r.Word); err != nil {
 			return nil, err
 		}
 		out = append(out, r)
@@ -72,8 +74,8 @@ func (s *Service) rules(ctx context.Context) ([]rule, error) {
 
 func (s *Service) rule(ctx context.Context, id string) (rule, error) {
 	var r rule
-	err := s.st.DB.QueryRowContext(ctx, `SELECT id, metric, threshold, for_seconds, app_id, enabled FROM alert_rules WHERE id = ?`, id).
-		Scan(&r.ID, &r.Metric, &r.Threshold, &r.ForSeconds, &r.AppID, &r.Enabled)
+	err := s.st.DB.QueryRowContext(ctx, `SELECT id, metric, threshold, for_seconds, app_id, enabled, word FROM alert_rules WHERE id = ?`, id).
+		Scan(&r.ID, &r.Metric, &r.Threshold, &r.ForSeconds, &r.AppID, &r.Enabled, &r.Word)
 	return r, store.NotFound(err)
 }
 

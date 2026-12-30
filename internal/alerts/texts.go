@@ -5,6 +5,11 @@ import "github.com/boracomet/gocker/internal/core"
 // amount writes a value the way each language does: "91%" and "%91"; load has no percent sign.
 func amount(metric string, v float64) core.Text {
 	switch metric {
+	case metricWords:
+		if v == 1 {
+			return core.T("1 line", "1 satır")
+		}
+		return core.Tf("%.0f lines", "%.0f satır", v)
 	case metricLoad:
 		return core.Number(v, 1)
 	case metricSlow:
@@ -15,6 +20,11 @@ func amount(metric string, v float64) core.Text {
 
 func firingText(r rule, app string, v float64) (title, body core.Text) {
 	now, limit, min := amount(r.Metric, v), amount(r.Metric, r.Threshold), r.ForSeconds/60
+	if r.Metric == metricWords {
+		return core.Tf("%s wrote “%s”", "%s şunu yazdı: “%s”", app, r.Word), core.Join("\n\n",
+			core.Tf("Within %d minutes, this came in: %s with that text.", "%d dakika içinde bu metni içeren şu kadar çıktı geldi: %s.", min, now),
+			core.T("Open the app and look at its logs. You hear of it again only after the text has stayed away for that long.", "Uygulamayı açıp günlüklerine bakın. Metin bu süre boyunca hiç görülmedikten sonra yeniden çıkarsa tekrar haber alırsınız."))
+	}
 	var what, do core.Text
 	switch {
 	case app != "" && r.Metric == metricMemory:
@@ -70,6 +80,10 @@ func sleepText(app string) (title, body core.Text) {
 }
 
 func resolvedText(r rule, app string, v float64) (title, body core.Text) {
+	if r.Metric == metricWords {
+		return core.Tf("%s no longer writes “%s”", "%s artık şunu yazmıyor: “%s”", app, r.Word),
+			core.Tf("No line with that text came for %d minutes.", "%d dakikadır bu metni içeren bir satır gelmedi.", r.ForSeconds/60)
+	}
 	names := map[string]core.Text{
 		metricCPU:    core.T("processor use", "işlemci kullanımı"),
 		metricMemory: core.T("memory use", "bellek kullanımı"),

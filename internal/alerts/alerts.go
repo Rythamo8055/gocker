@@ -33,8 +33,9 @@ type usage interface {
 type Options struct {
 	Store   *store.Store
 	Metrics *metrics.Service
-	Visits  func(appID string) (failed, slow float64, ok bool) // of the last minutes
-	Servers func() []core.MachineState                         // the other machines of this panel
+	Visits  func(appID string) (failed, slow float64, ok bool)                       // of the last minutes
+	Servers func() []core.MachineState                                               // the other machines of this panel
+	Follow  func(ctx context.Context, appID string, emit func(service, line string)) // what an app writes from now on
 	Notify  core.Notifier
 	Audit   core.Auditor
 }
@@ -45,9 +46,12 @@ type Service struct {
 	usage   usage
 	visits  func(string) (float64, float64, bool)
 	servers func() []core.MachineState
+	follow  func(context.Context, string, func(service, line string))
 	notify  core.Notifier
 	audit   core.Auditor
 	now     func() time.Time
+
+	ears ears
 
 	mu     sync.Mutex // guards state and keeps rule changes and checks apart
 	state  map[spot]*state
@@ -56,7 +60,7 @@ type Service struct {
 
 // New returns the service. Run must be called for rules to be checked.
 func New(o Options) *Service {
-	s := &Service{st: o.Store, usage: o.Metrics, visits: o.Visits, servers: o.Servers, notify: o.Notify, audit: o.Audit, now: time.Now, state: map[spot]*state{}}
+	s := &Service{st: o.Store, usage: o.Metrics, visits: o.Visits, servers: o.Servers, follow: o.Follow, notify: o.Notify, audit: o.Audit, now: time.Now, state: map[spot]*state{}}
 	if s.servers == nil {
 		s.servers = func() []core.MachineState { return nil }
 	}
@@ -67,6 +71,11 @@ func New(o Options) *Service {
 func (s *Service) Run(ctx context.Context) {
 	if err := s.seed(ctx); err != nil && ctx.Err() == nil {
 		slog.Warn("default alert rules not created", "err", err)
+	}
+	if s.follow != nil {
+		var ear sync.WaitGroup
+		defer ear.Wait()
+		ear.Go(func() { calm.Keep(ctx, "warnings about words", s.listen) })
 	}
 	t := time.NewTicker(checkEvery)
 	defer t.Stop()
