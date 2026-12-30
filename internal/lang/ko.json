@@ -1108,7 +1108,7 @@
 "Decide who can even see this panel. The fewer, the safer.": "이 패널을 누가 볼 수 있을지 정해요. 적을수록 안전해요.",
 "Delete": "삭제",
 "Delete apps, data or backups you no longer need, or get a bigger disk.": "필요 없는 앱, 데이터, 백업을 삭제하거나 더 큰 디스크를 마련하세요.",
-"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, this frees what old builds left behind: docker builder prune": "필요 없는 앱, 데이터, 백업을 삭제하거나 더 큰 디스크를 마련하세요. Docker를 쓴다면 이 명령으로 예전 빌드의 찌꺼기를 비울 수 있어요: docker builder prune",
+"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, a button under Resources removes what old builds left behind.": "더 이상 필요 없는 앱, 데이터, 백업을 삭제하거나 더 큰 디스크를 사용하세요. Docker를 쓴다면 리소스 페이지의 버튼으로 이전 빌드가 남긴 것을 지울 수 있습니다.",
 "Delete it at {0}": "{0}에서 삭제하기",
 "Delete it by itself": "혼자서 삭제",
 "Delete its settings and backups": "설정과 백업 삭제하기",

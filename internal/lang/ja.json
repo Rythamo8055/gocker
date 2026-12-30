@@ -1108,7 +1108,7 @@
 "Decide who can even see this panel. The fewer, the safer.": "このパネルを見られる人を決めます。少ないほど安全です。",
 "Delete": "削除",
 "Delete apps, data or backups you no longer need, or get a bigger disk.": "不要なアプリ、データ、バックアップを削除するか、ディスクを大きくしてください。",
-"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, this frees what old builds left behind: docker builder prune": "不要なアプリ、データ、バックアップを削除するか、ディスクを大きくしてください。Dockerの場合、次で古いビルドの残りを削除できます：docker builder prune",
+"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, a button under Resources removes what old builds left behind.": "不要になったアプリ、データ、バックアップを削除するか、より大きなディスクを用意してください。Docker を使っている場合は、「リソース」のボタンで古いビルドの残りを削除できます。",
 "Delete it at {0}": "{0}で削除",
 "Delete it by itself": "これだけを削除する",
 "Delete its settings and backups": "その設定とバックアップを削除する",

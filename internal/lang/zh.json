@@ -1108,7 +1108,7 @@
 "Decide who can even see this panel. The fewer, the safer.": "决定谁能看到这个面板。能看到的人越少越安全。",
 "Delete": "删除",
 "Delete apps, data or backups you no longer need, or get a bigger disk.": "删除不再需要的应用、数据或备份，或换一块更大的磁盘。",
-"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, this frees what old builds left behind: docker builder prune": "删除不再需要的应用、数据或备份，或换一块更大的磁盘。如果用了 Docker，这条命令可以清理旧构建留下的文件：docker builder prune",
+"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, a button under Resources removes what old builds left behind.": "删除不再需要的应用、数据或备份，或换用更大的磁盘。使用 Docker 时，“资源”页面中的一个按钮可以清除旧构建留下的内容。",
 "Delete it at {0}": "在 {0} 中删除它",
 "Delete it by itself": "单独删除",
 "Delete its settings and backups": "删除它的设置和备份",

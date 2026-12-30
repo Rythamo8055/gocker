@@ -1108,7 +1108,7 @@
 "Decide who can even see this panel. The fewer, the safer.": "Decida quem pode pelo menos ver este painel. Quanto menos gente, mais seguro.",
 "Delete": "Apagar",
 "Delete apps, data or backups you no longer need, or get a bigger disk.": "Apague apps, dados ou backups que não precisa mais, ou use um disco maior.",
-"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, this frees what old builds left behind: docker builder prune": "Apague apps, dados ou backups que não precisa mais, ou use um disco maior. Com o Docker, isto libera o que preparações antigas deixaram: docker builder prune",
+"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, a button under Resources removes what old builds left behind.": "Exclua apps, dados ou backups de que não precisa mais, ou use um disco maior. Com Docker, um botão em Recursos remove o que builds antigos deixaram.",
 "Delete it at {0}": "Apagar em {0}",
 "Delete it by itself": "Apagar só ele",
 "Delete its settings and backups": "Excluir as configurações e os backups dele",

@@ -1108,7 +1108,7 @@
 "Decide who can even see this panel. The fewer, the safer.": "Choisissez qui peut voir ce panneau. Moins il y a de monde, plus c’est sûr.",
 "Delete": "Supprimer",
 "Delete apps, data or backups you no longer need, or get a bigger disk.": "Supprimez les applications, les données ou les sauvegardes inutiles, ou prenez un disque plus grand.",
-"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, this frees what old builds left behind: docker builder prune": "Supprimez les applications, les données ou les sauvegardes inutiles, ou prenez un disque plus grand. Avec Docker, ceci libère ce que les anciennes constructions ont laissé : docker builder prune",
+"Delete apps, data or backups you no longer need, or get a bigger disk. With Docker, a button under Resources removes what old builds left behind.": "Supprimez les applications, données ou sauvegardes dont vous n’avez plus besoin, ou prenez un disque plus grand. Avec Docker, un bouton sous Ressources retire ce que les anciennes préparations ont laissé.",
 "Delete it at {0}": "Supprimez-le sur {0}",
 "Delete it by itself": "La supprimer toute seule",
 "Delete its settings and backups": "Supprimer ses réglages et ses sauvegardes",
