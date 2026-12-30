@@ -4,6 +4,7 @@ import { t, setLang, lang } from './i18n.js';
 import { h, fill, btn, confirm, dialog, form, field, note, head, skeleton, toast, themeToggle, keepFocus, unsaved } from './ui.js';
 import { icon as glyph } from './icons.js';
 import * as gate from './pages/gate.js';
+import { quickSearch, searchKeys } from './find.js';
 
 export const state = { me: null, info: null };
 export const can = (cap) => !!state.me && (state.me.caps.includes('*') || state.me.caps.includes(cap));
@@ -57,7 +58,7 @@ function frame() {
   const me = state.me, initials = (me.name || me.email).split(/\s+/).map((w) => [...w][0]).slice(0, 2).join('').toLocaleUpperCase(lang());
   const skip = h('button', { type: 'button', class: 'skip', onclick: () => (main.querySelector('h1') || main).focus() }, t('Skip the menu', 'Menüyü atla')); // for the keyboard
   fill(root, skip, h('header', { class: 'topbar' }, brand(), h('div', { class: 'row', style: 'gap:.2rem' }, themeToggle(), btn('', () => toggle(true), { icon: 'menu', kind: 'quiet icon', aria: t('Open menu', 'Menüyü aç'), expanded: 'false' }))), h('div', { class: 'scrim', onclick: () => toggle(false) }),
-    h('div', { class: 'shell' }, h('aside', { class: 'side', onclick: (e) => e.target.closest('a') && toggle(false) }, h('div', { class: 'brand-row' }, brand(), themeToggle()), nav, h('div', { class: 'me' }, h('a', { href: '#/settings/profile' }, h('span', { class: 'avatar' }, initials), h('span', { class: 'grow' }, h('strong', { class: 'break' }, me.name), h('span', { class: 'small muted', style: 'display:block' }, roleName(me))))) ), main));
+    h('div', { class: 'shell' }, h('aside', { class: 'side', onclick: (e) => e.target.closest('a') && toggle(false) }, h('div', { class: 'brand-row' }, brand(), themeToggle()), h('button', { type: 'button', class: 'find', 'aria-keyshortcuts': 'Control+K Meta+K', onclick: () => quickSearch(menu()) }, glyph('search'), h('span', { class: 'grow' }, t('Search', 'Ara')), h('kbd', null, searchKeys)), nav, h('div', { class: 'me' }, h('a', { href: '#/settings/profile' }, h('span', { class: 'avatar' }, initials), h('span', { class: 'grow' }, h('strong', { class: 'break' }, me.name), h('span', { class: 'small muted', style: 'display:block' }, roleName(me))))) ), main));
 }
 export const roleName = (x) => ({ owner: t('Owner', 'Sahip'), admin: t('Administrator', 'Yönetici'), developer: t('Developer', 'Geliştirici'), viewer: t('Viewer', 'İzleyici') })[x.roleId || x.id] || x.roleName || x.name;
 
@@ -237,6 +238,11 @@ window.addEventListener('hashchange', async () => {
     return;
   }
   route();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !state.me || !main?.isConnected || document.querySelector('dialog[open]') || e.target.closest?.('.xterm')) return;
+  e.preventDefault();
+  quickSearch(menu());
 });
 window.addEventListener('beforeunload', (e) => { if (state.me && unsaved()) e.preventDefault(); });
 // GitHub sends people back to the plain address of the panel. What it brings along goes to the page for repositories.
