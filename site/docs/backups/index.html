@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Backups | Gocker docs</title>
-<meta name="description" content="Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over SFTP, and PostgreSQL back to any second.">
+<meta name="description" content="Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.">
 <link rel="canonical" href="https://gocker.org/docs/backups/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Gocker">
 <meta property="og:url" content="https://gocker.org/docs/backups/">
 <meta property="og:locale" content="en_US">
 <meta property="og:title" content="Backups | Gocker docs">
-<meta property="og:description" content="Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over SFTP, and PostgreSQL back to any second.">
+<meta property="og:description" content="Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.">
 <meta property="og:image" content="https://gocker.org/img/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;800&display=swap">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/docs.css">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Backups", "description": "Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over SFTP, and PostgreSQL back to any second.", "url": "https://gocker.org/docs/backups/", "inLanguage": "en", "image": "https://gocker.org/img/share.png", "isPartOf": {"@type": "WebSite", "name": "Gocker", "url": "https://gocker.org/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Gocker", "item": "https://gocker.org/"}, {"@type": "ListItem", "position": 2, "name": "Documentation", "item": "https://gocker.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Backups", "item": "https://gocker.org/docs/backups/"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Backups", "description": "Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.", "url": "https://gocker.org/docs/backups/", "inLanguage": "en", "image": "https://gocker.org/img/share.png", "isPartOf": {"@type": "WebSite", "name": "Gocker", "url": "https://gocker.org/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Gocker", "item": "https://gocker.org/"}, {"@type": "ListItem", "position": 2, "name": "Documentation", "item": "https://gocker.org/docs/"}, {"@type": "ListItem", "position": 3, "name": "Backups", "item": "https://gocker.org/docs/backups/"}]}]}</script>
 </head>
 <body class="docs">
 <a class="skip" href="#content">Skip to the content</a>
@@ -42,7 +42,7 @@
   </nav>
   <div class="docs-title wrap">
     <p class="crumb"><a href="/docs/">Documentation</a></p><h1>Backups</h1>
-    <p>Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over SFTP, and PostgreSQL back to any second.</p>
+    <p>Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.</p>
   </div>
   <div class="scene" aria-hidden="true">
     <i class="wave far"></i>
@@ -73,7 +73,10 @@
 <p>When the server of an app does not answer at that hour, Gocker tries again for three hours and then tells you.</p>
 <h2 id="a-copy-somewhere-else">A copy somewhere else</h2>
 <p>Backups on the same disk are lost when the disk breaks. Press <b>Connect a storage</b> and enter one of these:</p>
-<ul><li>Any storage that speaks S3.</li><li>Any computer with SFTP, such as a network storage at home, a rented storage box or another server. Write its address as <code>sftp://nas.example.com</code>, with the port behind it when it is not 22, and a user name with a password. Gocker shows the fingerprint of that computer first, and later refuses to send anything to one with another fingerprint.</li></ul>
+<ul><li><b>Any storage that speaks S3.</b> Choose your provider in the list and Gocker fills in the address: Amazon, Cloudflare R2, Backblaze B2, Hetzner, DigitalOcean, Google, Wasabi, Scaleway, OVHcloud, Akamai, Vultr, Storj or Supabase. For another one, such as MinIO or the Garage from Gocker's own catalogue on another server, choose <b>Another one that speaks S3</b> and type its address.</li><li><b>WebDAV</b>, such as Nextcloud, ownCloud or a network storage. Copy the address from its settings; Gocker writes <code>davs://</code> in front of it instead of <code>https://</code>. In Nextcloud it looks like <code>davs://cloud.example.com/remote.php/dav/files/ada</code>. Make an app password there and use that one.</li><li><b>SFTP</b>, such as a network storage at home, a rented storage box or another server: <code>sftp://nas.example.com</code>. Sign in with a password or paste a private key, all of the file. A key must not have a passphrase, because Gocker uses it at night.</li><li><b>FTPS</b>, which is FTP with encryption: <code>ftps://ftp.example.com</code>. FTP without encryption shows your password to everybody on the way, so Gocker does not offer it.</li></ul>
+<p>Put the port behind the name when it is not the usual one, for example <code>sftp://nas.example.com:23</code>.</p>
+<p>A computer at home often proves itself with a key or a certificate that it made itself. Gocker then shows you its fingerprint first, and later sends nothing to one with another fingerprint.</p>
+<p>For Google, open <b>Cloud Storage → Settings → Interoperability</b> and create an HMAC key there; that is the access key and the secret key.</p>
 <p>Copies are encrypted with a passphrase before they leave your machine.</p>
 <p>Write the passphrase down. Without it nobody can open the copies, and neither can we.</p>
 <p>When the storage cannot be reached, Gocker tells you once and keeps trying as long as the backup is on your machine.</p>

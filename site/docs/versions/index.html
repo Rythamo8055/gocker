@@ -94,10 +94,14 @@ gocker rollback blog 12</code></pre></div>
 <ul><li>only people with a link see it,</li><li>certain IP addresses always see it, for example your office,</li><li>or a share of all visitors gets it.</li></ul>
 <p>The panel compares requests, errors and answer times of both. Then open it for everybody or take it back. This is for web apps on the panel's own machine that keep no data in their own folders.</p>
 <h2 id="ask-somebody-first">Ask somebody first</h2>
-<p>Under <b>Settings → Approval, urgent holes and quiet times</b> you decide what has to happen before a version goes live:</p>
+<p>Under <b>Settings → Tests, approval, urgent holes and quiet times</b> you decide what has to happen before a version goes live:</p>
 <ul><li><b>Nobody</b> has to agree. This is the default.</li><li><b>Somebody who manages the app</b> agrees to new code.</li><li><b>Always a second person:</b> nobody approves a version they asked for themselves. Everybody who manages the app can switch this on. Only an owner or an administrator can switch it off, with their password.</li></ul>
 <p>When code comes from a push, Gocker does not know who sent it. It shows the author of the newest commit beside the button, but it does not stop that person from approving. If nobody may do both, protect the branch on your Git server, so that code only gets there after somebody else looked at it.</p>
 <p>You can also keep evenings, weekends or holidays quiet. New code is built during that time and goes live at the end. Going back is always possible.</p>
+<h3 id="wait-for-the-tests">Wait for the tests</h3>
+<p>Do your tests run on GitHub, GitLab or Gitea? In the same place turn on <b>New code waits until the tests of its commit are done</b>. Gocker builds the version meanwhile, so it goes live within seconds after the last test.</p>
+<ul><li>When a test fails, the version stays out and you get a message. Repeat the test within a day, and when it passes the version goes live by itself.</li><li>A commit for which no test has begun after three minutes goes live without.</li><li>What you publish yourself does not wait. <b>Publish without the tests</b> and <code>gocker approve blog --anyway</code> let a waiting version through.</li></ul>
+<p>The repository has to come from a connected account. GitHub may ask for one more permission: “Checks: Read-only” for a connection made in the panel, “Actions: Read-only” for a token.</p>
 <h3 id="stop-a-version-with-an-urgent-hole">Stop a version with an urgent hole</h3>
 <p>In the same place you choose what happens <b>when the security check finds something urgent</b>:</p>
 <ul><li><b>Go on.</b> The version goes live, and you are told what was found. This is the default.</li><li><b>Stop the version.</b> Gocker looks before it goes live. With an urgent finding it waits, and what is live stays. When the check cannot be done, the version goes live.</li><li><b>Stop it, also without an answer.</b> The same, and a version that could not be checked waits too.</li></ul>

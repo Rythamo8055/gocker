@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"os"
 	"strings"
@@ -486,8 +487,28 @@ func Open(source string, box *secret.Box) (*Store, error) {
 		_ = db.Close()
 		return nil, fmt.Errorf("database %s: %w", path, err)
 	}
+	s.shrink(context.Background())
 	return s, nil
 }
+
+// shrink gives room back that deleted history has left in the file. That happens at the start, when nobody waits for an
+// answer, and only when most of the file is empty: what is empty gets used again anyway.
+func (s *Store) shrink(ctx context.Context) {
+	var size, pages, free int64
+	for name, v := range map[string]*int64{"page_size": &size, "page_count": &pages, "freelist_count": &free} {
+		if s.DB.QueryRowContext(ctx, "PRAGMA "+name).Scan(v) != nil {
+			return
+		}
+	}
+	if free*size < shrinkFrom || free*2 < pages || (pages-free)*size > 1<<30 {
+		return
+	}
+	if _, err := s.DB.ExecContext(ctx, "VACUUM"); err != nil { // another process may be using it; the next start tries again
+		slog.Info("database not made smaller", "err", err)
+	}
+}
+
+var shrinkFrom int64 = 32 << 20
 
 // Close closes the database.
 func (s *Store) Close() error { return s.DB.Close() }
