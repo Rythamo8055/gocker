@@ -353,3 +353,22 @@ func TestVersions(t *testing.T) {
 		}
 	}
 }
+
+// What the packages of a PHP project need is there too, not only what the project itself asks for.
+func TestPHPPackagesGetTheirExtensions(t *testing.T) {
+	p, err := Detect(project(t, files{"artisan": "", "public/index.php": "<?php", "composer.json": `{"require":{"php":"^8.2","laravel/horizon":"^5"}}`,
+		"composer.lock": `{"packages":[{"name":"laravel/horizon","require":{"php":"^8.0","ext-json":"*","ext-pcntl":"*","ext-posix":"*"}},{"name":"a/b","require":{"ext-pcntl":"*","ext-odd":"*"}},{"name":"c/d","require":{"ext-odd":"*"}}],"packages-dev":[{"name":"e/f","require":{"ext-soap":"*"}}]}`}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := p.Dockerfile(core.App{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(text, "docker-php-ext-install bcmath mysqli pcntl pdo_mysql pdo_pgsql") || strings.Contains(text, "soap") {
+		t.Error(text)
+	}
+	if last := p.Notes[len(p.Notes)-1].EN; !strings.Contains(last, "by itself: odd.") {
+		t.Error(last)
+	}
+}

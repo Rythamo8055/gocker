@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	maxLock    = 16 << 20  // lists of all packages grow with them
 	maxFile    = 512 << 10 // manifests and entry files are small; anything larger is not read
 	maxEntries = 2000      // directory entries looked at in one folder
 	maxFolders = 2000      // folders looked at when a whole project is searched
@@ -115,7 +116,10 @@ func (s source) read(name string) string {
 }
 
 // head returns the beginning of a file of any size, or "" when it cannot be read.
-func (s source) head(name string) string {
+func (s source) head(name string) string { return s.upTo(name, maxFile) }
+
+// upTo is head with another limit.
+func (s source) upTo(name string, limit int64) string {
 	if st := s.stat(name); st == nil || !st.Mode().IsRegular() {
 		return ""
 	}
@@ -124,7 +128,7 @@ func (s source) head(name string) string {
 		return ""
 	}
 	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, maxFile))
+	b, err := io.ReadAll(io.LimitReader(f, limit))
 	if err != nil {
 		return ""
 	}

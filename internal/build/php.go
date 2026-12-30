@@ -3,6 +3,7 @@ package build
 import (
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -13,6 +14,13 @@ import (
 type composerJSON struct {
 	Require      map[string]string `json:"require"`
 	Repositories json.RawMessage   `json:"repositories"`
+}
+
+// composerLock lists every package that gets installed, with what each of them needs.
+type composerLock struct {
+	Packages []struct {
+		Require map[string]string `json:"require"`
+	} `json:"packages"`
 }
 
 var (
@@ -75,7 +83,9 @@ func detectPHP(s source) (Plan, bool) {
 		p.Label, symfony = "PHP (Symfony)", true
 	}
 
-	ext, unknown := phpWanted(c, laravel)
+	var lock composerLock
+	_ = json.Unmarshal([]byte(s.upTo("composer.lock", maxLock)), &lock)
+	ext, unknown := phpWanted(c, lock, laravel)
 	if len(unknown) > 0 {
 		names := strings.Join(unknown, ", ")
 		p.Notes = append(p.Notes, core.Tf(
@@ -159,12 +169,17 @@ func phpServer(goos, public string) string {
 }
 
 // phpWanted returns the extensions to compile, and those the project asks for that we cannot.
-func phpWanted(c composerJSON, laravel bool) (ext, unknown []string) {
+// The packages of a project ask too: Laravel's Horizon cannot start without pcntl, and no project names that itself.
+func phpWanted(c composerJSON, lock composerLock, laravel bool) (ext, unknown []string) {
 	ext = []string{"mysqli", "pdo_mysql"}
 	if laravel {
 		ext = append(ext, "bcmath", "pdo_pgsql")
 	}
-	for name := range c.Require {
+	names := slices.Collect(maps.Keys(c.Require))
+	for _, p := range lock.Packages {
+		names = slices.AppendSeq(names, maps.Keys(p.Require))
+	}
+	for _, name := range names {
 		name, ok := strings.CutPrefix(strings.ToLower(name), "ext-")
 		if !ok || slices.Contains(phpBuiltin, name) {
 			continue
@@ -177,7 +192,7 @@ func phpWanted(c composerJSON, laravel bool) (ext, unknown []string) {
 	}
 	slices.Sort(ext)
 	slices.Sort(unknown)
-	return slices.Compact(ext), unknown
+	return slices.Compact(ext), slices.Compact(unknown)
 }
 
 func phpExtensionLines(ext []string) string {
