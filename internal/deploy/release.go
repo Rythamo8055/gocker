@@ -65,6 +65,8 @@ func (s *Service) gate(ctx context.Context, d core.Deployment) (string, time.Tim
 	}
 	until := r.FrozenUntil(s.now())
 	switch {
+	case r.Tests && !s.tested(ctx, d):
+		return core.WaitsForTests, until, nil
 	case !r.Agreed(d):
 		return core.WaitsForApproval, until, nil
 	case holes:
@@ -86,6 +88,9 @@ func (r *rollout) wait(ctx context.Context, why string, until time.Time) error {
 	case core.WaitsForSwitch:
 		r.say(core.T("This version is ready. It starts as soon as the data of the old panel is here.",
 			"Bu sürüm hazır. Eski panelin verileri gelir gelmez başlar."))
+	case core.WaitsForTests:
+		r.say(core.T("This version is ready. It goes live as soon as the tests of its commit are done on the Git server.",
+			"Bu sürüm hazır. Commit'inin testleri Git sunucusunda bitince yayına girer."))
 	case core.WaitsForApproval:
 		r.say(core.T("This version is ready. It goes live when somebody who manages the app agrees.",
 			"Bu sürüm hazır. Uygulamayı yöneten biri onayladığında yayına girer."))
@@ -151,7 +156,7 @@ func (s *Service) Approve(ctx context.Context, id, userID string, now, holes boo
 	if !r.Agreed(d) {
 		d.ApprovedBy = userID
 	}
-	d.InFreeze, d.HolesOK = d.InFreeze || now, d.HolesOK || asked
+	d.InFreeze, d.HolesOK, d.TestsOK = d.InFreeze || now, d.HolesOK || asked, d.TestsOK || d.WaitsFor == core.WaitsForTests
 	why, _, err := s.gate(ctx, d)
 	if err != nil {
 		return d, err
@@ -234,7 +239,12 @@ func (s *Service) thaw(ctx context.Context) {
 		return
 	}
 	for _, d := range waiting {
-		if d.WaitsFor != core.WaitsForFreeze {
+		switch d.WaitsFor {
+		case core.WaitsForFreeze:
+		case core.WaitsForTests:
+			s.spawn(func() { s.lookAtTests(ctx, d) })
+			continue
+		default:
 			continue
 		}
 		err := s.thawOne(ctx, d)
@@ -255,7 +265,7 @@ func (s *Service) thawOne(ctx context.Context, d core.Deployment) error {
 	}
 	why, _, err := s.gate(ctx, d)
 	switch {
-	case err != nil || why == core.WaitsForFreeze:
+	case err != nil || why == d.WaitsFor:
 		return err
 	case why == "":
 		_, err = s.goOn(ctx, l, d)
@@ -317,12 +327,16 @@ type WaitingView struct {
 	Until      int64           `json:"until"`      // when versions go live again, 0 = they do now
 	MayApprove bool            `json:"mayApprove"` // you can let it go live
 	Own        bool            `json:"own"`        // you asked for it, so somebody else has to agree
+	Tests      string          `json:"tests"`      // when it waits for the tests of its commit: core.TestsRunning and so on
 }
 
 func (s *Service) waitingView(p *core.Principal, app core.App, d core.Deployment, r core.Release) *WaitingView {
 	v := WaitingView{Deployment: d, Until: ms(r.FrozenUntil(s.now()))}
 	v.Own = r.Approval == core.ApproveTwo && (!r.Agreed(d) || d.WaitsFor == core.WaitsForHoles) && d.CreatedBy == p.UserID
 	v.MayApprove = p.LevelOn(app) >= core.LevelManage && !p.ReadOnly && !v.Own
+	if d.WaitsFor == core.WaitsForTests {
+		v.Tests = s.said.of(d.ID)
+	}
 	return &v
 }
 
@@ -338,12 +352,13 @@ type releaseView struct {
 	core.Release
 	Until int64  `json:"until"`
 	Clock string `json:"clock"` // what time it is on this machine
+	Git   bool   `json:"git"`   // it follows a repository, so there may be tests to wait for
 }
 
-func (s *Service) releaseView(r core.Release) releaseView {
+func (s *Service) releaseView(app core.App, r core.Release) releaseView {
 	r.Days = slices.Clip(append([]int{}, r.Days...)) // never null
 	now := s.now()
-	return releaseView{Release: r, Until: ms(r.FrozenUntil(now)), Clock: now.Format("15:04 MST")}
+	return releaseView{Release: r, Until: ms(r.FrozenUntil(now)), Clock: now.Format("15:04 MST"), Git: app.Source == core.SourceGit}
 }
 
 func (s *Service) getRelease(c *gin.Context) {
@@ -356,7 +371,7 @@ func (s *Service) getRelease(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	httpx.OK(c, gin.H{"item": s.releaseView(all[app.ID])})
+	httpx.OK(c, gin.H{"item": s.releaseView(app, all[app.ID])})
 }
 
 // patchRelease changes only what was sent.
@@ -377,6 +392,7 @@ func (s *Service) patchRelease(c *gin.Context) {
 		First    *string `json:"first"`
 		Last     *string `json:"last"`
 		Holes    *string `json:"holes"`
+		Tests    *bool   `json:"tests"`
 	}
 	if !httpx.Bind(c, &b) {
 		return
@@ -398,6 +414,13 @@ func (s *Service) patchRelease(c *gin.Context) {
 	set(&r.First, b.First)
 	set(&r.Last, b.Last)
 	set(&r.Holes, b.Holes)
+	if b.Tests != nil && *b.Tests && !r.Tests {
+		if err := s.checkTests(ctx, app); err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+	}
+	set(&r.Tests, b.Tests)
 	if r, err = goodRelease(r); err != nil {
 		httpx.Fail(c, err)
 		return
@@ -415,8 +438,8 @@ func (s *Service) patchRelease(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	s.o.Audit.Record(ctx, p, "app.release", "app", app.ID, map[string]any{"name": app.Name, "approval": r.Approval, "days": r.Days, "from": r.From, "to": r.To, "first": r.First, "last": r.Last, "holes": r.Holes})
-	httpx.OK(c, gin.H{"item": s.releaseView(r)})
+	s.o.Audit.Record(ctx, p, "app.release", "app", app.ID, map[string]any{"name": app.Name, "approval": r.Approval, "days": r.Days, "from": r.From, "to": r.To, "first": r.First, "last": r.Last, "holes": r.Holes, "tests": r.Tests})
+	httpx.OK(c, gin.H{"item": s.releaseView(app, r)})
 }
 
 // goodRelease checks the settings and brings them into one form.

@@ -197,6 +197,21 @@ type CommitMarker interface {
 	MarkCommit(ctx context.Context, repoID string, m CommitMark)
 }
 
+// What the tests of a commit say on its Git server.
+const (
+	TestsNone    = "" // nobody has started any
+	TestsRunning = "running"
+	TestsGood    = "good"
+	TestsBad     = "bad"
+)
+
+// TestReader looks at the tests of a commit on the Git server of a repository.
+type TestReader interface {
+	TestsOf(ctx context.Context, repoID, commit string) (string, error)
+	// CheckTests tells why the tests of a repository cannot be seen.
+	CheckTests(ctx context.Context, repoID string) error
+}
+
 type codeOnly struct{}
 
 // CodeOnly marks a download for somebody who reads the code but does not need the large files of the project, which

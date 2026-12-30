@@ -39,6 +39,7 @@ type Options struct {
 	Code      core.CodeKeeper // code that people sent themselves
 	Changes   core.ChangeLister
 	Marks     core.CommitMarker // nil when nobody is told
+	Tests     core.TestReader   // nil when nobody can look at them
 	Router    core.Router
 	Gates     core.Gates // ports for apps that do not speak HTTP; nil when none can be opened
 	OwnPorts  []int      // of the panel and its web server; no app may have one
@@ -128,6 +129,7 @@ type Service struct {
 	Machine func(server string) core.MachineState // the same for the panel's machine ("") or a server
 
 	called   calls      // of the deploy addresses
+	said     answers    // of the Git servers about tests
 	saving   sync.Mutex // one change of settings at a time, so that none undoes another
 	domainMu sync.Mutex // the same for the status of domains
 	leading  sync.Mutex // and for DNS records

@@ -74,7 +74,7 @@ The panel compares requests, errors and answer times of both. Then open it for e
 
 ## Ask somebody first
 
-Under **Settings → Approval, urgent holes and quiet times** you decide what has to happen before a version goes live:
+Under **Settings → Tests, approval, urgent holes and quiet times** you decide what has to happen before a version goes live:
 
 - **Nobody** has to agree. This is the default.
 - **Somebody who manages the app** agrees to new code.
@@ -83,6 +83,16 @@ Under **Settings → Approval, urgent holes and quiet times** you decide what ha
 When code comes from a push, Gocker does not know who sent it. It shows the author of the newest commit beside the button, but it does not stop that person from approving. If nobody may do both, protect the branch on your Git server, so that code only gets there after somebody else looked at it.
 
 You can also keep evenings, weekends or holidays quiet. New code is built during that time and goes live at the end. Going back is always possible.
+
+### Wait for the tests
+
+Do your tests run on GitHub, GitLab or Gitea? In the same place turn on **New code waits until the tests of its commit are done**. Gocker builds the version meanwhile, so it goes live within seconds after the last test.
+
+- When a test fails, the version stays out and you get a message. Repeat the test within a day, and when it passes the version goes live by itself.
+- A commit for which no test has begun after three minutes goes live without.
+- What you publish yourself does not wait. **Publish without the tests** and `gocker approve blog --anyway` let a waiting version through.
+
+The repository has to come from a connected account. GitHub may ask for one more permission: “Checks: Read-only” for a connection made in the panel, “Actions: Read-only” for a token.
 
 ### Stop a version with an urgent hole
 

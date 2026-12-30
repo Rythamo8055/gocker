@@ -485,6 +485,9 @@ func (m *model) approve(d core.Deployment) tea.Cmd {
 		answer["holes"] = true
 		about = one(d.Holes.In(m.Locale)) + " " + about
 	}
+	if d.WaitsFor == core.WaitsForTests {
+		about = m.t("It goes live without waiting for the tests of its commit.", "Commit'inin testlerini beklemeden yayına girer.") + " " + about
+	}
 	m.ask(m.tf("Let version %d go live?", "%d numaralı sürüm yayına alınsın mı?", d.Number), about,
 		m.t("Let it go live", "Yayına al"), false, func() tea.Cmd {
 			return fetch(m, false, http.MethodPost, "/deployments/"+url.PathEscape(d.ID)+"/approve", answer, func(s started) tea.Cmd { return m.openVersion(s.Deployment) })

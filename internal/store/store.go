@@ -440,7 +440,11 @@ ALTER TABLE apps ADD COLUMN hsts INTEGER NOT NULL DEFAULT 0; -- browsers that we
 ALTER TABLE apps ADD COLUMN noframes INTEGER NOT NULL DEFAULT 0; -- other sites cannot show it inside theirs
 ALTER TABLE alert_rules ADD COLUMN word TEXT NOT NULL DEFAULT ''; -- what a line of the app contains, for a rule about words`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12}
+// version13 came with 0.7.14.
+const version13 = `
+ALTER TABLE deployments ADD COLUMN tests_ok INTEGER NOT NULL DEFAULT 0; -- somebody lets it go live without waiting for the tests`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

@@ -19,7 +19,7 @@ export async function hurried(ask, manage) {
 
 // waitingNote tells about the version that is ready, and lets people decide. link: the way to that version, if it is not shown already.
 export function waitingNote(a, refresh, link) {
-  const { deployment: d, until, mayApprove, own } = a.waiting, asks = d.waitsFor === 'approval', holes = d.waitsFor === 'holes', path = `/deployments/${d.id}`;
+  const { deployment: d, until, mayApprove, own } = a.waiting, asks = d.waitsFor === 'approval', holes = d.waitsFor === 'holes', tests = d.waitsFor === 'tests', failed = tests && a.waiting.tests === 'bad', path = `/deployments/${d.id}`;
   const approve = (now) => async () => {
     if (holes && !await confirm(t('Publish it all the same?', 'Yine de yayınlansın mı?'), [h('p', null, tx(d.holes)), h('p', null, t('Visitors get this version with what was found in it.', 'Ziyaretçiler bu sürümü, içinde bulunanlarla birlikte görür.'))], t('Publish anyway', 'Yine de yayınla'))) return;
     const r = await post(path + '/approve', { now, holes });
@@ -31,16 +31,17 @@ export function waitingNote(a, refresh, link) {
     await post(path + '/cancel');
     refresh();
   };
-  const why = d.waitsFor === 'switch' ? t('It starts by itself when the data of the old panel is here.', 'Eski panelin verileri gelince kendiliğinden başlar.') : holes ? t('It was stopped before it went live. What is live stays as it is.', 'Yayına girmeden durduruldu. Yayındaki sürüm olduğu gibi kalıyor.') : !asks ? t('It goes live by itself on {0}.', '{0} tarihinde kendiliğinden yayına girer.', dateTime(until || Date.now()))
+  const why = failed ? t('The tests of its commit failed. When they are repeated and pass within a day, it goes live by itself. What is live stays as it is.', 'Commit\'inin testleri geçmedi. Bir gün içinde yinelenip geçerlerse kendiliğinden yayına girer. Yayındaki sürüm olduğu gibi kalıyor.') : tests ? t('It goes live as soon as the tests of its commit are done.', 'Commit\'inin testleri bitince yayına girer.') : d.waitsFor === 'switch' ? t('It starts by itself when the data of the old panel is here.', 'Eski panelin verileri gelince kendiliğinden başlar.') : holes ? t('It was stopped before it went live. What is live stays as it is.', 'Yayına girmeden durduruldu. Yayındaki sürüm olduğu gibi kalıyor.') : !asks ? t('It goes live by itself on {0}.', '{0} tarihinde kendiliğinden yayına girer.', dateTime(until || Date.now()))
     : mayApprove ? t('It goes live when you agree.', 'Siz onaylayınca yayına girer.')
       : own ? t('You asked for it, so somebody else who manages the app has to agree.', 'Bu sürümü siz istediniz, bu yüzden uygulamayı yöneten başka birinin onaylaması gerekiyor.')
         : t('It goes live when somebody who manages the app agrees.', 'Uygulamayı yöneten biri onaylayınca yayına girer.');
-  return note(holes ? 'warn' : 'info', h('strong', null, t('Version #{0} is ready.', '#{0} numaralı sürüm hazır.', d.number)), ' ', why, ' ', asks && !d.createdBy && d.commitAuthor && t('Its newest commit is by {0}.', 'Son commit {0} tarafından yazılmış.', d.commitAuthor), ' ', link && h('a', { href: link }, t('Look at it', 'Sürüme bak')),
+  return note(holes || failed ? 'warn' : 'info', h('strong', null, t('Version #{0} is ready.', '#{0} numaralı sürüm hazır.', d.number)), ' ', why, ' ', asks && !d.createdBy && d.commitAuthor && t('Its newest commit is by {0}.', 'Son commit {0} tarafından yazılmış.', d.commitAuthor), ' ', link && h('a', { href: link }, t('Look at it', 'Sürüme bak')),
     holes && h('p', { style: 'margin-top:.4rem' }, tx(d.holes), ' ', own ? t('You asked for this version, so somebody else has to decide.', 'Bu sürümü siz istediniz, bu yüzden başka birinin karar vermesi gerekiyor.') : t('Repair it and publish again, or publish it anyway.', 'Düzeltip yeniden yayınlayın ya da yine de yayınlayın.')),
     a.level !== 'view' && h('div', { class: 'row', style: 'margin-top:.6rem' },
       mayApprove && asks && btn(until ? t('Approve for {0}', '{0} için onayla', dateTime(until)) : t('Approve and publish', 'Onayla ve yayınla'), approve(false), { kind: 's primary' }),
       mayApprove && holes && btn(t('Publish anyway', 'Yine de yayınla'), approve(false), { kind: 's' }),
-      mayApprove && !holes && until > 0 && btn(t('Publish now', 'Şimdi yayınla'), approve(true), { kind: 's' }),
+      mayApprove && tests && btn(t('Publish without the tests', 'Testleri beklemeden yayınla'), approve(false), { kind: 's' }),
+      mayApprove && !holes && !tests && until > 0 && btn(t('Publish now', 'Şimdi yayınla'), approve(true), { kind: 's' }),
       btn(t('Leave out', 'Atla'), drop, { kind: 's' })));
 }
 
@@ -51,15 +52,18 @@ export async function releaseCard(id, signal) {
   return box;
 
   function draw(r) {
-    const used = r.approval || r.days.length > 0 || r.first || r.holes;
+    const used = r.approval || r.days.length > 0 || r.first || r.holes || r.tests;
     box.replaceChildren(card(t('Before a version goes live', 'Bir sürüm yayına girmeden önce'),
       h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, r.until ? t('Nothing goes live before {0}.', '{0} öncesinde hiçbir şey yayına girmez.', dateTime(r.until)) : used ? t('A new version is built at once and then waits as you set it here.', 'Yeni sürüm hemen hazırlanır, sonra burada belirlediğiniz gibi bekler.') : t('Every version goes live as soon as it works. Larger teams can have somebody agree first, or keep evenings and holidays quiet.', 'Her sürüm çalıştığı anda yayına girer. Büyük ekipler önce birinin onaylamasını isteyebilir ya da akşamları ve tatillerde yayını kapatabilir.')),
-      h('details', { open: !!used }, h('summary', null, t('Approval, urgent holes and quiet times', 'Onay, acil açıklar ve yayına kapalı zamanlar')), form({ class: 'narrow', onsubmit: async (v) => {
+      h('details', { open: !!used }, h('summary', null, t('Tests, approval, urgent holes and quiet times', 'Testler, onay, acil açıklar ve yayına kapalı zamanlar')), form({ class: 'narrow', onsubmit: async (v) => {
         const days = [0, 1, 2, 3, 4, 5, 6].filter((n) => v['day' + n]);
-        const next = await patch(`/apps/${id}/release`, { approval: v.approval, days, from: days.length ? v.from : '', to: days.length ? v.to : '', first: v.first, last: v.last, holes: v.holes });
+        const next = await patch(`/apps/${id}/release`, { approval: v.approval, days, from: days.length ? v.from : '', to: days.length ? v.to : '', first: v.first, last: v.last, holes: v.holes, tests: !!v.tests });
         toast(t('Saved', 'Kaydedildi'));
         draw(next.item);
       } },
+      r.git && part(t('Tests on the Git server', 'Git sunucusundaki testler'),
+        check('tests', t('New code waits until the tests of its commit are done', 'Yeni kod, commit\'inin testleri bitene kadar beklesin'), r.tests),
+        h('p', { class: 'small muted' }, t('Gocker builds the version meanwhile, so it goes live within seconds after that. When a test fails, the version stays out. What you publish yourself does not wait, and neither does a commit for which no test has begun after three minutes.', 'Gocker bu sırada sürümü hazırlar, böylece testler bitince saniyeler içinde yayına girer. Bir test geçmezse sürüm yayına girmez. Kendi yayınladıklarınız beklemez; üç dakika içinde hiçbir testi başlamayan bir commit de beklemez.'))),
       part(t('Who has to agree', 'Kim onaylasın'), choices('approval', t('Who has to agree', 'Kim onaylasın'), [
         { value: '', icon: 'rocket', title: t('Nobody', 'Kimse'), text: t('A version goes live as soon as it works.', 'Sürüm çalıştığı anda yayına girer.') },
         { value: 'one', icon: 'check', title: t('Somebody who manages the app', 'Uygulamayı yöneten biri'), text: t('New code waits for them. What they publish themselves goes live directly.', 'Yeni kod onları bekler. Kendi yayınladıkları doğrudan yayına girer.') },

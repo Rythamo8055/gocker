@@ -19,6 +19,7 @@ const (
 	WaitsForApproval = "approval"
 	WaitsForFreeze   = "freeze"
 	WaitsForHoles    = "holes"  // somebody has to decide about urgent holes in it
+	WaitsForTests    = "tests"  // the tests of its commit are not done, or failed
 	WaitsForSwitch   = "switch" // the data of another panel on this machine is not here yet
 )
 
@@ -49,11 +50,12 @@ type Release struct {
 	Last  string `json:"last"`
 
 	Holes string `json:"holes"` // HolesPass and so on
+	Tests bool   `json:"tests"` // what comes by itself waits until the tests of its commit are done
 }
 
 // Empty tells that every version goes live as soon as it is ready.
 func (r Release) Empty() bool {
-	return r.Approval == ApproveNobody && len(r.Days) == 0 && r.First == "" && r.Holes == HolesPass
+	return r.Approval == ApproveNobody && len(r.Days) == 0 && r.First == "" && r.Holes == HolesPass && !r.Tests
 }
 
 // Agreed tells whether everybody who has to agree to this version did.

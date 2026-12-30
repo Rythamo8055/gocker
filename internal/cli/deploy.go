@@ -140,6 +140,8 @@ func (s *session) outcome(ctx context.Context, app appView, d core.Deployment) e
 			s.say(core.Tf("It goes live when somebody who manages the app agrees: gocker approve %s", "Uygulamayı yöneten biri onaylayınca yayına girer: gocker approve %s", word(app.Slug)))
 		} else if d.WaitsFor == core.WaitsForHoles {
 			s.holes(app, d)
+		} else if d.WaitsFor == core.WaitsForTests {
+			s.say(core.T("It goes live as soon as the tests of its commit are done.", "Commit'inin testleri bitince yayına girer."))
 		} else if known && now.Item.Waiting != nil {
 			s.say(core.Tf("It goes live by itself on %s.", "%s tarihinde kendiliğinden yayına girer.", when(now.Item.Waiting.Until)))
 		}
@@ -228,6 +230,9 @@ func (s *session) approve(ctx context.Context, in input) error {
 	}
 	var done struct {
 		Deployment core.Deployment `json:"deployment"`
+	}
+	if app.Waiting.Deployment.WaitsFor == core.WaitsForTests && !in.has("anyway") {
+		return problem("waits_for_tests", "Version %d waits for the tests of its commit. To publish it without them: gocker approve %s --anyway", "%d numaralı sürüm, commit'inin testlerini bekliyor. Beklemeden yayınlamak için: gocker approve %s --anyway", app.Waiting.Deployment.Number, word(app.Slug))
 	}
 	path := "/deployments/" + url.PathEscape(app.Waiting.Deployment.ID) + "/approve"
 	answer := map[string]bool{"now": in.has("anyway")}

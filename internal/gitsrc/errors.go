@@ -24,6 +24,7 @@ const (
 	needWebhooks
 	needChanges
 	needStatuses
+	needChecks
 )
 
 // apiError is the technical side of a refused GitHub request. It is logged, never shown.
@@ -132,6 +133,10 @@ func permissionText(n need, token string) core.Text {
 		return errAppNotFound.Message
 	}
 	switch n {
+	case needChecks:
+		return core.T(
+			"The GitHub token may not see the tests of this repository. Open the token on GitHub and set Repository permissions → Actions to “Read-only”.",
+			"GitHub anahtarının bu deponun testlerini görme izni yok. GitHub'da anahtarı açıp Repository permissions → Actions iznini “Read-only” yapın.")
 	case needStatuses:
 		return core.T(
 			"The GitHub token may not mark commits. Open the token on GitHub and set Repository permissions → Commit statuses to “Read and write”.",

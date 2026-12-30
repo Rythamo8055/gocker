@@ -85,6 +85,7 @@ var (
 	_ httpx.Module       = (*Service)(nil)
 	_ core.SourceFetcher = (*Service)(nil)
 	_ core.CommitMarker  = (*Service)(nil)
+	_ core.TestReader    = (*Service)(nil)
 )
 
 // New builds the module. Call SetDeployer before Run.

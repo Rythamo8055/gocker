@@ -333,6 +333,7 @@ type Deployment struct {
 	InFreeze      bool   `json:"inFreeze"`   // it may go live although no version does right now
 	Holes         Text   `json:"holes"`      // urgent holes found in it before it went live
 	HolesOK       bool   `json:"holesOk"`    // somebody lets it go live all the same
+	TestsOK       bool   `json:"testsOk"`    // somebody lets it go live without waiting for the tests of its commit
 	Branch        string `json:"branch"`     // or TagRef and the name of a tag
 	CommitSHA     string `json:"commitSha"`
 	CommitMessage string `json:"commitMessage"`
