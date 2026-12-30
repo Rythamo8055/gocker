@@ -95,6 +95,7 @@
 <div class="code copyable"><pre tabindex="0"><code>sudo gocker disable-2fa name<span>@</span>example.com</code></pre></div>
 <h2 id="sign-in-with-the-company-account">Sign in with the company account</h2>
 <p>Under <b>Settings → Panel</b> an owner connects Google, Microsoft Entra ID, Keycloak, Authentik or another provider that speaks OpenID Connect. Register Gocker there as a web application first; the page shows the address to return to.</p>
+<p><b>With Google it is easiest.</b> Open <b>Extensions → Sign in with Google</b>. The page leads you through the steps at Google, gives you the address to copy and asks for the two values you get there. Then connect your own account. Google leads back only to a name with https, or to <code>localhost</code>, so open the panel that way first.</p>
 <p>You decide who gets in:</p>
 <ul><li>people you invited, always. They can press the button right away and get the role of the invitation; only somebody invited as an owner opens the invitation and chooses a password first,</li><li>everybody with an address of your company, such as <code>example.com</code>. Their account opens at the first sign-in, with the role you choose,</li><li>everybody in a group. The group also decides the role, again at every sign-in.</li></ul>
 <p>You can also switch passwords off, so that this is the only way in. Owners keep theirs, so nobody is locked out when the provider does not answer. The provider can never make, change or close an owner.</p>

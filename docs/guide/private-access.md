@@ -97,6 +97,8 @@ sudo gocker disable-2fa name@example.com
 
 Under **Settings → Panel** an owner connects Google, Microsoft Entra ID, Keycloak, Authentik or another provider that speaks OpenID Connect. Register Gocker there as a web application first; the page shows the address to return to.
 
+**With Google it is easiest.** Open **Extensions → Sign in with Google**. The page leads you through the steps at Google, gives you the address to copy and asks for the two values you get there. Then connect your own account. Google leads back only to a name with https, or to `localhost`, so open the panel that way first.
+
 You decide who gets in:
 
 - people you invited, always. They can press the button right away and get the role of the invitation; only somebody invited as an owner opens the invitation and chooses a password first,

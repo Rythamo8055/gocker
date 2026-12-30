@@ -3,13 +3,16 @@ import { get, put, post, del, ensureConfirmed } from '../api.js';
 import { t, tx, ago, bytes, num } from '../i18n.js';
 import { h, fill, btn, card, check, choices, command, confirm, dialog, empty, field, form, head, note, status, toast } from '../ui.js';
 import { icon } from '../icons.js';
+import google, { ISSUER } from './google.js';
 
-const known = () => ({ repos: { icon: 'code', name: t('Copies of your repositories', 'Depolarınızın kopyası'), text: t('Keeps the connected repositories on this machine as a backup: every branch and tag, with the whole history.', 'Bağlı depoları yedek olarak bu makinede tutar: bütün dallar ve etiketler, tüm geçmişiyle.') } });
+const known = () => ({ google: { icon: 'key', name: t('Sign in with Google', 'Google ile giriş'), text: t('People with an account here get in with one click. A short guide sets it up.', 'Burada hesabı olanlar tek tıkla girer. Kısa bir rehberle kurulur.') }, repos: { icon: 'code', name: t('Copies of your repositories', 'Depolarınızın kopyası'), text: t('Keeps the connected repositories on this machine as a backup: every branch and tag, with the whole history.', 'Bağlı depoları yedek olarak bu makinede tutar: bütün dallar ve etiketler, tüm geçmişiyle.') } });
 
 export default async function extensions(o) {
   if (o.params.id === 'repos') return repos(o);
+  if (o.params.id === 'google') return google(o);
   if (o.params.id) throw Object.assign(new Error(t('This page does not exist.', 'Böyle bir sayfa yok.')), { status: 404 });
-  const { items } = await get('/extensions', { signal: o.signal }), all = known();
+  const [{ items }, p] = await Promise.all([get('/extensions', { signal: o.signal }), get('/settings/oidc', { signal: o.signal })]), all = known();
+  items.push({ id: 'google', on: p.on && p.issuer === ISSUER }); // a sign-in of the settings, so the server lists it there
   return [
     head(t('Extensions', 'Eklentiler'), t('Things not everybody needs. While one is off, nothing of it runs and it takes no memory.', 'Herkesin ihtiyaç duymadığı özellikler. Kapalı bir eklentinin hiçbir parçası çalışmaz, bellek kullanmaz.')),
     h('section', { class: 'card flush' }, h('div', { class: 'list' }, items.filter((i) => all[i.id]).map((i) => h('a', { href: '#/extensions/' + i.id }, icon(all[i.id].icon), h('div', { class: 'grow' }, h('strong', null, all[i.id].name), h('div', { class: 'small muted' }, all[i.id].text)), i.on ? status('ok', t('On', 'Açık')) : status('', t('Off', 'Kapalı')), icon('next'))))),
