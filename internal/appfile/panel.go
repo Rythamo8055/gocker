@@ -73,15 +73,18 @@ type PanelApp struct {
 	Web        *bool   `yaml:"web,omitempty"`
 	Health     *string `yaml:"health,omitempty"`
 
-	Memory  *int     `yaml:"memory,omitempty"` // megabytes, 0 = no limit
-	CPU     *float64 `yaml:"cpu,omitempty"`    // cores, 0 = no limit
-	Copies  *int     `yaml:"copies,omitempty"`
-	Most    *int     `yaml:"maxcopies,omitempty"` // more than copies: as many as the load needs, up to this
-	Server  *string  `yaml:"server,omitempty"`    // "" = the panel's machine
-	Also    []string `yaml:"also,omitzero"`       // other servers it runs on
-	Tags    []string `yaml:"tags,omitzero"`
-	NoIndex *bool    `yaml:"noindex,omitempty"`
-	Sleep   *int     `yaml:"sleep,omitempty"` // minutes without a visitor, 0 = it never sleeps
+	Memory   *int     `yaml:"memory,omitempty"` // megabytes, 0 = no limit
+	CPU      *float64 `yaml:"cpu,omitempty"`    // cores, 0 = no limit
+	Copies   *int     `yaml:"copies,omitempty"`
+	Most     *int     `yaml:"maxcopies,omitempty"` // more than copies: as many as the load needs, up to this
+	Server   *string  `yaml:"server,omitempty"`    // "" = the panel's machine
+	Also     []string `yaml:"also,omitzero"`       // other servers it runs on
+	Tags     []string `yaml:"tags,omitzero"`
+	NoIndex  *bool    `yaml:"noindex,omitempty"`
+	Compress *bool    `yaml:"compress,omitempty"`
+	HSTS     *bool    `yaml:"hsts,omitempty"`
+	NoFrames *bool    `yaml:"noframes,omitempty"`
+	Sleep    *int     `yaml:"sleep,omitempty"` // minutes without a visitor, 0 = it never sleeps
 
 	Domains []Domain          `yaml:"domains,omitzero"`
 	Access  *Access           `yaml:"access,omitempty"`

@@ -1,13 +1,15 @@
 // The newest requests, those that were stopped, and what Gocker itself writes. All of it comes from memory.
 import { get, put } from '../api.js';
 import { t, num, lang } from '../i18n.js';
-import { h, btn, fill, head, tabs, check, note, logView, toast } from '../ui.js';
+import { found } from './found.js';
+import { h, fill, head, tabs, check, note, form, field, logView, toast } from '../ui.js';
 import { can } from '../main.js';
 
 export default async function logs({ params, signal }) {
-  const tab = ['requests', 'panel'].includes(params.tab) ? params.tab : 'stopped';
-  const top = [head(t('Logs', 'Günlükler'), t('The newest lines, straight from memory. After a restart of Gocker the lists begin anew.', 'En yeni satırlar, doğrudan bellekten. Gocker yeniden başlayınca listeler baştan başlar.')),
-    tabs([['stopped', t('Stopped by the firewall', 'Güvenlik duvarının durdurdukları'), '#/logs'], ['requests', t('Requests', 'İstekler'), '#/logs/requests'], ['panel', t('Gocker itself', "Gocker'ın kendisi"), '#/logs/panel']], tab, t('Logs', 'Günlükler'))];
+  const tab = !can('*') || params.tab === 'apps' ? 'apps' : ['requests', 'panel'].includes(params.tab) ? params.tab : 'stopped';
+  const top = [head(t('Logs', 'Günlükler'), tab !== 'apps' && t('The newest lines, straight from memory. After a restart of Gocker the lists begin anew.', 'En yeni satırlar, doğrudan bellekten. Gocker yeniden başlayınca listeler baştan başlar.')),
+    can('*') && tabs([['stopped', t('Stopped by the firewall', 'Güvenlik duvarının durdurdukları'), '#/logs'], ['requests', t('Requests', 'İstekler'), '#/logs/requests'], ['apps', t('What the apps write', 'Uygulamaların yazdıkları'), '#/logs/apps'], ['panel', t('Gocker itself', "Gocker'ın kendisi"), '#/logs/panel']], tab, t('Logs', 'Günlükler'))];
+  if (tab === 'apps') return [...top, await everyApp(signal)];
   const names = tab === 'panel' ? {} : Object.fromEntries((await get('/apps', { signal })).items.map((a) => [a.id, a.name]));
   const when = new Intl.DateTimeFormat(lang(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
   const why = { banned: t('address is blocked', 'adres engelli'), country: t('country is closed', 'ülke kapalı'), fast: t('too many requests', 'çok fazla istek'), check: t('browser was checked', 'tarayıcı denetlendi') };
@@ -58,4 +60,15 @@ export default async function logs({ params, signal }) {
   }[tab];
   return [...top, h('div', { class: 'stack' }, h('p', { class: 'muted' }, about), keep && h('section', { class: 'card' }, keep), trouble, nothing, search, log.el,
     can('settings.manage') && h('p', { class: 'small muted' }, t('To keep the logs of your apps for longer: ', 'Uygulamalarınızın günlüklerini daha uzun saklamak için: '), h('a', { href: '#/settings/logs' }, t('Send logs to another service', 'Günlükleri başka bir servise gönderin'))))];
+}
+
+// everyApp searches what all apps wrote, also their earlier versions.
+async function everyApp(signal) {
+  const names = Object.fromEntries((await get('/apps', { signal })).items.map((a) => [a.id, a.name]));
+  const hits = found((l) => names[l.appId] || t('deleted app', 'silinmiş uygulama'), (missing) => t('Not everything of these apps could be read: {0}. Lines may be missing here.', 'Şu uygulamaların her şeyi okunamadı: {0}. Burada eksik satırlar olabilir.', missing.join(', ')));
+  const spans = [[1, t('the last hour', 'son bir saat')], [24, t('the last day', 'son bir gün')], [168, t('the last week', 'son bir hafta')], [0, t('everything that is kept', 'saklananların hepsi')]];
+  return h('div', { class: 'stack' }, h('p', { class: 'muted' }, t('Looks for a text in the output of all your apps at once, also of earlier versions. Capital letters do not matter.', 'Bir metni bütün uygulamalarınızın çıktısında, önceki sürümlerle birlikte, aynı anda arar. Büyük küçük harf fark etmez.')),
+    h('section', { class: 'card' }, form({ label: t('Search', 'Ara'), onsubmit: async (v) => hits.show(await get('/logs/search?' + new URLSearchParams({ q: v.q, from: +v.hours ? Date.now() - v.hours * 36e5 : '' }), { signal })) },
+      h('div', { class: 'cols' }, field('q', t('Lines with', 'Şunu içeren satırlar'), { type: 'search', minlength: 2, required: true, spellcheck: 'false' }), field('hours', t('From', 'Başlangıç'), { value: 24, options: spans })))),
+    hits.el, h('p', { class: 'small muted' }, t('To hear of a text by itself, add a warning about it under Resources.', 'Bir metin çıktığında kendiliğinden haber almak için Kaynaklar sayfasında onun için bir uyarı ekleyin.')));
 }

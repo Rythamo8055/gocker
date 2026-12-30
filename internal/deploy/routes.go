@@ -110,7 +110,7 @@ func (s *Service) routes(ctx context.Context) ([]core.Route, map[string][]core.R
 		}
 		at[a.ID] = len(routes)
 		routes = append(routes, core.Route{
-			AppID: a.ID, AppName: a.Name, Target: to.addr, NoIndex: a.NoIndex, Guard: guard(a.ID), Notice: notice(a.ID), Doze: s.mayDoze(a),
+			AppID: a.ID, AppName: a.Name, Target: to.addr, NoIndex: a.NoIndex, Compress: a.Compress, HSTS: a.HSTS, NoFrames: a.NoFrames, Guard: guard(a.ID), Notice: notice(a.ID), Doze: s.mayDoze(a),
 			Hosts: []core.RouteHost{{Host: a.Slug + ".localhost"}},
 		})
 		if all := to.everywhere(a); len(all) > 0 {
@@ -123,7 +123,7 @@ func (s *Service) routes(ctx context.Context) ([]core.Route, map[string][]core.R
 		// lead to this one: until their DNS records are changed, it answers with the copies that it has.
 		if s.fronted(a) {
 			owner[a.ID] = a.ServerID
-			r := core.Route{AppID: a.ID, AppName: a.Name, NoIndex: a.NoIndex, Guard: guard(a.ID), Notice: notice(a.ID)}
+			r := core.Route{AppID: a.ID, AppName: a.Name, NoIndex: a.NoIndex, Compress: a.Compress, HSTS: a.HSTS, NoFrames: a.NoFrames, Guard: guard(a.ID), Notice: notice(a.ID)}
 			// Until the app was looked at, the database knows best: the server must not show it as stopped meanwhile.
 			if id := places[a.ID].instanceID; len(id) >= 12 && a.Desired == core.StateRunning && (to.addr != "" || !to.seen) {
 				name := id[:12] // a container answers to the start of its ID
@@ -158,7 +158,7 @@ func (s *Service) routes(ctx context.Context) ([]core.Route, map[string][]core.R
 		}
 		if a, ok := parts[d.AppID]; ok && d.Service != "" {
 			key, to := net.JoinHostPort(d.Service, strconv.Itoa(d.Port)), targets[a.ID]
-			r := core.Route{AppID: a.ID, AppName: a.Name, NoIndex: a.NoIndex, Guard: guard(a.ID), Notice: notice(a.ID), Doze: s.mayDoze(a), Hosts: []core.RouteHost{name}}
+			r := core.Route{AppID: a.ID, AppName: a.Name, NoIndex: a.NoIndex, Compress: a.Compress, HSTS: a.HSTS, NoFrames: a.NoFrames, Guard: guard(a.ID), Notice: notice(a.ID), Doze: s.mayDoze(a), Hosts: []core.RouteHost{name}}
 			if onlyHere || !s.straight(a, d) {
 				r.Target = to.ports[key]
 				routes = append(routes, r)

@@ -16,10 +16,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/boracomet/gocker/internal/calm"
 	"github.com/boracomet/gocker/internal/core"
 	"github.com/boracomet/gocker/internal/httpx"
 )
@@ -286,6 +289,7 @@ type foundLine struct {
 	At      int64  `json:"at"`
 	Version int    `json:"version"` // number of the deployment, 0 = not known
 	Line    string `json:"line"`
+	AppID   string `json:"appId,omitempty"` // only when several apps are searched
 }
 
 // logSearch collects the newest lines that fit.
@@ -307,7 +311,7 @@ func (q *logSearch) add(version int, l outLine) {
 	if !l.at.IsZero() {
 		at = l.at.UnixMilli()
 	}
-	q.hits = append(q.hits, foundLine{at, version, l.text})
+	q.hits = append(q.hits, foundLine{At: at, Version: version, Line: l.text})
 	if q.size += len(l.text); len(q.hits) >= 2*q.limit || q.size >= 2*foundText {
 		q.cut()
 	}
@@ -325,15 +329,11 @@ func (q *logSearch) cut() {
 	}
 }
 
-// searchLogs looks through what an app writes and what its earlier versions wrote.
-func (s *Service) searchLogs(c *gin.Context) {
-	app, _, ok := s.app(c, core.LevelView)
+// readSearch takes a search from the address. It answers the request itself when it returns false.
+func readSearch(c *gin.Context, usual int) (*logSearch, bool) {
+	limit, ok := number(c, "limit", usual, 1, 5000)
 	if !ok {
-		return
-	}
-	limit, ok := number(c, "limit", 1000, 1, 5000)
-	if !ok {
-		return
+		return nil, false
 	}
 	q := &logSearch{want: strings.ToLower(strings.TrimSpace(c.Query("q"))), limit: limit, hits: []foundLine{}}
 	for name, at := range map[string]*time.Time{"from": &q.from, "to": &q.to} {
@@ -344,12 +344,25 @@ func (s *Service) searchLogs(c *gin.Context) {
 		ms, err := strconv.ParseInt(raw, 10, 64)
 		if err != nil {
 			httpx.Fail(c, core.Bad(name, "bad_time", core.T("Please choose a day and a time.", "Lütfen bir gün ve saat seçin.")))
-			return
+			return nil, false
 		}
 		*at = time.UnixMilli(ms)
 	}
 	if !q.from.IsZero() && !q.to.IsZero() && q.to.Before(q.from) {
 		httpx.Fail(c, core.Bad("to", "bad_time", core.T("The end lies before the beginning.", "Bitiş, başlangıçtan önce.")))
+		return nil, false
+	}
+	return q, true
+}
+
+// searchLogs looks through what an app writes and what its earlier versions wrote.
+func (s *Service) searchLogs(c *gin.Context) {
+	app, _, ok := s.app(c, core.LevelView)
+	if !ok {
+		return
+	}
+	q, ok := readSearch(c, 1000)
+	if !ok {
 		return
 	}
 	ctx, cancel := context.WithTimeout(c.Request.Context(), time.Minute)
@@ -360,6 +373,71 @@ func (s *Service) searchLogs(c *gin.Context) {
 		return
 	}
 	q.cut()
+	httpx.OK(c, gin.H{"items": q.hits, "more": q.more, "missing": missing})
+}
+
+// searchAllLogs does it for every app the person may see. Only one such search runs at a time, with a few apps at once,
+// so that it does not take the machine away from the apps.
+func (s *Service) searchAllLogs(c *gin.Context) {
+	q, ok := readSearch(c, 500)
+	if !ok {
+		return
+	}
+	if utf8.RuneCountInString(q.want) < 2 {
+		httpx.Fail(c, core.Bad("q", "bad_search", core.T("Enter at least two characters.", "En az iki karakter girin.")))
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), time.Minute)
+	defer cancel()
+	select {
+	case s.wide <- struct{}{}:
+		defer func() { <-s.wide }()
+	case <-ctx.Done():
+		httpx.Fail(c, core.Conflict("busy", core.T("Another search is still running. Please try again in a moment.", "Başka bir arama hâlâ sürüyor. Lütfen birazdan yeniden deneyin.")))
+		return
+	}
+	apps, err := s.st.Apps(ctx)
+	if err != nil {
+		httpx.Fail(c, err)
+		return
+	}
+	p := httpx.User(c)
+	apps = slices.DeleteFunc(apps, func(a core.App) bool { return p.LevelOn(a) < core.LevelView })
+	missing := []string{}
+	var mu sync.Mutex // guards q and missing
+	var all sync.WaitGroup
+	next := make(chan core.App)
+	for range min(3, len(apps)) {
+		all.Go(func() {
+			for a := range next {
+				one := &logSearch{want: q.want, from: q.from, to: q.to, limit: q.limit}
+				part, err := true, ctx.Err()
+				if err == nil {
+					if perr := calm.Do("search in the logs", func() { part, err = s.findLines(ctx, a, one) }); perr != nil {
+						err = perr
+					}
+				}
+				one.cut()
+				mu.Lock()
+				if part || err != nil {
+					missing = append(missing, a.Name)
+				}
+				for _, l := range one.hits {
+					l.AppID = a.ID
+					q.hits, q.size = append(q.hits, l), q.size+len(l.Line)
+				}
+				q.more = q.more || one.more
+				q.cut()
+				mu.Unlock()
+			}
+		})
+	}
+	for _, a := range apps {
+		next <- a
+	}
+	close(next)
+	all.Wait()
+	slices.Sort(missing)
 	httpx.OK(c, gin.H{"items": q.hits, "more": q.more, "missing": missing})
 }
 

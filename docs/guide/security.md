@@ -77,6 +77,14 @@ Visitors who come through the panel's machine are protected like all others, whe
 - Nobody is blocked for what he does there when he comes from the same internet connection as the panel. Otherwise your own visits from home could shut out the panel, which looks from there whether your sites work.
 - While the panel is away, blocks of single addresses still end on time. A whole network that you blocked for some hours stays out until the panel is back.
 
+## What browsers are told
+
+Three settings are in the **Settings** of an app, under **What visitors get**. All are off at first, because an app may already do this itself:
+
+- **Browsers always come over https:** whoever was here once uses only the secure address for the next 30 days. Turn it on when https has worked for a while; without a certificate such a browser cannot open the page at all.
+- **Do not let other sites show it inside theirs:** protects against pages that lay yours under a false button.
+- **Pack pages on their way:** smaller texts for slow lines. This one is about speed, and has a catch: leave it off when a page shows a secret next to something a stranger can choose, because the size of the answer could give the secret away.
+
 ## Security scan
 
 After every new version Gocker looks for passwords left in the code and for risky lines in a Dockerfile. One switch also compares the packages in your code and your images with the public list of known holes at osv.dev. Only names and versions are sent, never your code.

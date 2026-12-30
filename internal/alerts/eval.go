@@ -172,6 +172,9 @@ func (s *Service) check(ctx context.Context) error {
 	for _, r := range rules {
 		switch {
 		case !r.Enabled:
+		case r.Metric == metricWords:
+			v, _, have := s.ears.count(r.ID, now)
+			note(r, core.MachineState{}, v, have)
 		case aboutVisitors(r.Metric):
 			v, have := s.visitors(r)
 			note(r, core.MachineState{}, v, have)
@@ -232,16 +235,22 @@ func (s *Service) step(ctx context.Context, r rule, m core.MachineState, st *sta
 		st.above, st.below = time.Time{}, time.Time{}
 	}
 	st.seen, st.value = now, &v
+	over, low := v > r.Threshold, v < r.Threshold*hysteresis
+	hold, calm := time.Duration(r.ForSeconds)*time.Second, resolveFor
+	if r.Metric == metricWords { // the time of the rule is already in the value
+		_, quiet, _ := s.ears.count(r.ID, now)
+		over, low, hold, calm = v >= r.Threshold, quiet, 0, 0
+	}
 
 	if !st.firing {
-		if v <= r.Threshold {
+		if !over {
 			st.above = time.Time{}
 			return nil
 		}
 		if st.above.IsZero() {
 			st.above = now
 		}
-		if now.Sub(st.above) < time.Duration(r.ForSeconds)*time.Second {
+		if now.Sub(st.above) < hold {
 			return nil
 		}
 		st.firing, st.started, st.peak, st.below = true, now.UnixMilli(), v, time.Time{}
@@ -254,14 +263,14 @@ func (s *Service) step(ctx context.Context, r rule, m core.MachineState, st *sta
 	if st.event == 0 {
 		unwritten = s.writeEvent(ctx, r, m, st)
 	}
-	if v >= r.Threshold*hysteresis {
+	if !low {
 		st.below = time.Time{}
 		return unwritten
 	}
 	if st.below.IsZero() {
 		st.below = now
 	}
-	if now.Sub(st.below) < resolveFor {
+	if now.Sub(st.below) < calm {
 		return unwritten
 	}
 	if _, err := s.st.DB.ExecContext(ctx, `UPDATE alert_events SET resolved_at = ? WHERE id = ?`, now.UnixMilli(), st.event); err != nil {

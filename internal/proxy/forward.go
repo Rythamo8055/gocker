@@ -103,12 +103,6 @@ func (p *Proxy) forwarder(name string, targets ...string) *httputil.ReverseProxy
 
 type prefix struct{} // the path that was taken away from a request, as a string
 
-// unlisted asks search engines to leave the page out, whatever the app itself says.
-func unlisted(r *http.Response) error {
-	r.Header.Set("X-Robots-Tag", "noindex, nofollow")
-	return nil
-}
-
 // buffers lends the memory answers are copied through.
 type buffers struct{ pool sync.Pool }
 

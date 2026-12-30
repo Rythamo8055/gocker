@@ -232,16 +232,27 @@ type Router interface {
 	LocalURL(slug string) string
 }
 
+// What apps may add to their answers.
+const (
+	StayHTTPS = "max-age=2592000" // for 30 days, and only this name: somebody may give up https again
+	OwnFrames = "SAMEORIGIN"
+)
+
 // Route sends every host to one address.
 type Route struct {
 	AppID   string
 	Hosts   []RouteHost
 	Target  string // host:port; "" shows a friendly "this app is stopped" page
 	AppName string
-	NoIndex bool     // ask search engines to leave the pages out
-	Also    []string // where the other copies of the app answer; only together with Target
-	Guard   *Guard   // who may open it, nil = everybody
-	Notice  *Notice  // the owner's maintenance page, nil = none
+	NoIndex bool // ask search engines to leave the pages out
+
+	Compress bool // pack texts on the way to the visitor
+	HSTS     bool // browsers that were here once come over https alone
+	NoFrames bool // other sites cannot show it inside theirs
+
+	Also   []string // where the other copies of the app answer; only together with Target
+	Guard  *Guard   // who may open it, nil = everybody
+	Notice *Notice  // the owner's maintenance page, nil = none
 
 	Doze     *Doze     // of an app that may sleep, nil for all others
 	Trial    *Trial    // a second version beside Target, usually nil

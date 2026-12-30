@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"math"
 	"slices"
+	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
 
@@ -15,6 +18,8 @@ import (
 const (
 	maxRules   = 200
 	maxHistory = 50
+	maxWord    = 100
+	maxLines   = 10000
 
 	unknownCores = 1024 // more than any machine has, for a server that was not asked yet
 )
@@ -47,6 +52,7 @@ type eventView struct {
 	RuleID     string  `json:"ruleId"`
 	Metric     string  `json:"metric"`
 	AppID      string  `json:"appId"`
+	Word       string  `json:"word"`
 	Server     string  `json:"server"` // the name of the machine, "" = this one
 	Value      float64 `json:"value"`
 	StartedAt  int64   `json:"startedAt"`
@@ -115,7 +121,7 @@ func (s *Service) list(c *gin.Context) {
 }
 
 func (s *Service) history(ctx context.Context, see func(string) bool, servers []core.MachineState) ([]eventView, error) {
-	rows, err := s.st.DB.QueryContext(ctx, `SELECT e.rule_id, r.metric, r.app_id, e.server_id, e.value, e.started_at, e.resolved_at
+	rows, err := s.st.DB.QueryContext(ctx, `SELECT e.rule_id, r.metric, r.app_id, r.word, e.server_id, e.value, e.started_at, e.resolved_at
 		FROM alert_events e JOIN alert_rules r ON r.id = e.rule_id ORDER BY e.started_at DESC, e.id DESC LIMIT 500`)
 	if err != nil {
 		return nil, err
@@ -124,7 +130,7 @@ func (s *Service) history(ctx context.Context, see func(string) bool, servers []
 	out := []eventView{}
 	for rows.Next() && len(out) < maxHistory {
 		var e eventView
-		if err := rows.Scan(&e.RuleID, &e.Metric, &e.AppID, &e.Server, &e.Value, &e.StartedAt, &e.ResolvedAt); err != nil {
+		if err := rows.Scan(&e.RuleID, &e.Metric, &e.AppID, &e.Word, &e.Server, &e.Value, &e.StartedAt, &e.ResolvedAt); err != nil {
 			return nil, err
 		}
 		if !see(e.AppID) {
@@ -148,6 +154,7 @@ type ruleInput struct {
 	ForSeconds int     `json:"forSeconds"`
 	AppID      string  `json:"appId"`
 	Enabled    bool    `json:"enabled"`
+	Word       string  `json:"word"`
 }
 
 // read binds and checks a rule. It answers the request itself when it returns false.
@@ -157,6 +164,9 @@ func (s *Service) read(c *gin.Context) (rule, bool) {
 		return rule{}, false
 	}
 	r := rule{Metric: in.Metric, Threshold: in.Threshold, ForSeconds: in.ForSeconds, AppID: in.AppID, Enabled: in.Enabled}
+	if r.Metric == metricWords {
+		r.Word = strings.TrimSpace(in.Word)
+	}
 	if err := s.validate(c.Request.Context(), httpx.User(c), r); err != nil {
 		httpx.Fail(c, err)
 		return rule{}, false
@@ -171,6 +181,13 @@ func (s *Service) validate(ctx context.Context, p *core.Principal, r rule) error
 	case metricErrors, metricSlow:
 		if r.AppID == "" {
 			return core.Bad("appId", "app_needed", core.T("Choose the app whose visitors this is about.", "Bunun hangi uygulamanın ziyaretçileriyle ilgili olduğunu seçin."))
+		}
+	case metricWords:
+		if r.AppID == "" {
+			return core.Bad("appId", "app_needed", core.T("Choose the app whose output this is about.", "Bunun hangi uygulamanın çıktısıyla ilgili olduğunu seçin."))
+		}
+		if n := utf8.RuneCountInString(r.Word); n < 2 || n > maxWord || strings.ContainsFunc(r.Word, unicode.IsControl) {
+			return core.Bad("word", "bad_word", core.Tf("Enter 2 to %d characters.", "2 ile %d arasında karakter girin.", maxWord))
 		}
 	default:
 		return core.Bad("metric", "bad_metric", core.T("Choose one of the listed values.", "Listedeki değerlerden birini seçin."))
@@ -204,6 +221,11 @@ func (s *Service) validate(ctx context.Context, p *core.Principal, r rule) error
 		top = 100
 	case r.Metric == metricSlow:
 		top = 30000
+	case r.Metric == metricWords:
+		top = maxLines
+	}
+	if r.Metric == metricWords && (r.Threshold != math.Trunc(r.Threshold) || r.Threshold < 1 || r.Threshold > maxLines) {
+		return core.Bad("threshold", "bad_threshold", core.Tf("Enter a whole number between 1 and %d.", "1 ile %d arasında bir tam sayı girin.", maxLines))
 	}
 	if math.IsNaN(r.Threshold) || r.Threshold < 0.1 || r.Threshold > top {
 		return core.Bad("threshold", "bad_threshold", core.Tf("Enter a number between 0.1 and %.0f.", "0,1 ile %.0f arasında bir sayı girin.", top))
@@ -250,8 +272,8 @@ func (s *Service) create(c *gin.Context) {
 		return
 	}
 	r.ID = core.NewID("alr")
-	if _, err := s.st.DB.ExecContext(ctx, `INSERT INTO alert_rules (id, metric, threshold, for_seconds, app_id, enabled, created_at) VALUES (?,?,?,?,?,?,?)`,
-		r.ID, r.Metric, r.Threshold, r.ForSeconds, r.AppID, r.Enabled, core.Now()); err != nil {
+	if _, err := s.st.DB.ExecContext(ctx, `INSERT INTO alert_rules (id, metric, threshold, for_seconds, app_id, enabled, word, created_at) VALUES (?,?,?,?,?,?,?,?)`,
+		r.ID, r.Metric, r.Threshold, r.ForSeconds, r.AppID, r.Enabled, r.Word, core.Now()); err != nil {
 		httpx.Fail(c, err)
 		return
 	}
@@ -272,10 +294,10 @@ func (s *Service) update(c *gin.Context) {
 	ctx := context.WithoutCancel(c.Request.Context())
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	other := r.Metric != old.Metric || r.AppID != old.AppID
+	other := r.Metric != old.Metric || r.AppID != old.AppID || r.Word != old.Word
 	err := s.st.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET metric=?, threshold=?, for_seconds=?, app_id=?, enabled=? WHERE id=?`,
-			r.Metric, r.Threshold, r.ForSeconds, r.AppID, r.Enabled, r.ID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE alert_rules SET metric=?, threshold=?, for_seconds=?, app_id=?, enabled=?, word=? WHERE id=?`,
+			r.Metric, r.Threshold, r.ForSeconds, r.AppID, r.Enabled, r.Word, r.ID); err != nil {
 			return err
 		}
 		if !other {
@@ -319,5 +341,5 @@ func (s *Service) remove(c *gin.Context) {
 
 func (s *Service) record(c *gin.Context, action string, r rule) {
 	s.audit.Record(c.Request.Context(), httpx.User(c), action, "alert", r.ID,
-		map[string]any{"metric": r.Metric, "threshold": r.Threshold, "forSeconds": r.ForSeconds, "appId": r.AppID, "enabled": r.Enabled})
+		map[string]any{"metric": r.Metric, "threshold": r.Threshold, "forSeconds": r.ForSeconds, "appId": r.AppID, "enabled": r.Enabled, "word": r.Word})
 }

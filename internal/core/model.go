@@ -62,6 +62,9 @@ type App struct {
 	Room          string  `json:"-"`             // that project too, when it is kept apart from all other apps
 	FromFile      Covered `json:"fromFile"`      // the settings that the live version takes from gocker.yaml in its code
 	NoIndex       bool    `json:"noIndex"`       // ask search engines to leave its pages out
+	Compress      bool    `json:"compress"`      // pack its texts on the way to the visitor
+	HSTS          bool    `json:"hsts"`          // browsers that were here once come over https alone
+	NoFrames      bool    `json:"noFrames"`      // other sites cannot show it inside theirs
 	Copies        int     `json:"copies"`        // how many times it runs on each of its machines, at least 1
 	CopiesMax     int     `json:"copiesMax"`     // more than Copies: as many as its load needs, from Copies up to this; 0 = always Copies
 	CopiesNow     int     `json:"-"`             // how many the load needed last

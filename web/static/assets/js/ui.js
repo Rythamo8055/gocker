@@ -73,6 +73,7 @@ export function choices(name, label, items, value, onchange) {
 
 // form: values() of all named inputs go to onsubmit; an error is shown at its field, or on top.
 // o.names is for fields the server calls differently than their input: {server: input}.
+// o.guard: whoever leaves the page with something unsaved in here is asked first, see unsaved.
 export function form(o, ...children) {
   const top = h('div', { hidden: true });
   const submit = h('button', { class: 'btn primary ' + (o.danger ? 'danger' : ''), type: 'submit' }, o.label || t('Save', 'Kaydet'));
@@ -81,8 +82,10 @@ export function form(o, ...children) {
     clear();
     const slow = setTimeout(() => submit.setAttribute('aria-busy', 'true'), 120);
     submit.disabled = true;
-    try { checkNumbers(f); await o.onsubmit(values(f), f); } catch (err) { if (err.name !== 'AbortError') show(err); } finally { clearTimeout(slow); submit.disabled = false; submit.removeAttribute('aria-busy'); }
+    const sent = o.guard && content(f);
+    try { checkNumbers(f); await o.onsubmit(values(f), f); if (o.guard) f.kept = sent; } catch (err) { if (err.name !== 'AbortError') show(err); } finally { clearTimeout(slow); submit.disabled = false; submit.removeAttribute('aria-busy'); }
   } }, top, children, h('div', { class: o.footClass || 'row' }, o.cancel && btn(t('Cancel', 'Vazgeç'), o.cancel), submit, o.extra));
+  if (o.guard) { f.dataset.guard = ''; f.kept = content(f); }
   function clear() { top.hidden = true; f.querySelectorAll('.error').forEach((x) => x.remove()); f.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid')); }
   function show(err) {
     const input = err.field && f.querySelector(`[name="${CSS.escape(o.names?.[err.field] || err.field)}"]:not([type=hidden]):not(:disabled)`);
@@ -94,6 +97,10 @@ export function form(o, ...children) {
   }
   return f;
 }
+// content is everything that stands in a form, also in fields without a name, such as those of variables.
+const content = (f) => JSON.stringify([...f.elements].filter((e) => e.matches('input, select, textarea')).map((e) => (e.type === 'checkbox' ? e.checked : e.value)));
+// unsaved tells whether something was changed in a form of this page that asked for a guard.
+export const unsaved = () => [...document.querySelectorAll('form[data-guard]')].some((f) => content(f) !== f.kept);
 // checkNumbers stops what the server could not read (0.5 where it wants a whole number), and text in a number field:
 // the browser gives that out as "", which would pass as 0, "no limit".
 function checkNumbers(f) {

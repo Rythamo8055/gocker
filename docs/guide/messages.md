@@ -41,6 +41,8 @@ Gocker only sends to addresses on the open internet. For ntfy, Gotify, Mattermos
 
 Under **Resources**, at **Warn me when**, you choose limits: for example when the disk is 90 percent full for ten minutes, or an app needs too much memory. You get one message when it begins and one when it is over.
 
+Choose **Text in the output** to hear of a word an app writes, such as `panic` or `out of memory`. Capital letters do not matter. You get one message, and the next one only after the text has stayed away for the time you chose. The message names the word, not the whole line, because lines can hold details of your visitors.
+
 Is the memory limit of an app right? Once an app in a container has run for three days, its **Settings** show the most it needed in the last 14 days, and a button for a limit that fits. Nothing changes until you press it, and the new limit counts from the next version on.
 
 ## Is my site up?

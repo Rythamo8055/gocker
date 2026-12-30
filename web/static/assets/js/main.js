@@ -1,13 +1,14 @@
 // Router and frame. Addresses are hash based (#/apps/app_x/logs), so the server only serves one page.
 import { ApiError, configure, get, post } from './api.js';
 import { t, setLang, lang } from './i18n.js';
-import { h, fill, btn, dialog, form, field, note, head, skeleton, toast, themeToggle, keepFocus } from './ui.js';
+import { h, fill, btn, confirm, dialog, form, field, note, head, skeleton, toast, themeToggle, keepFocus, unsaved } from './ui.js';
 import { icon as glyph } from './icons.js';
 import * as gate from './pages/gate.js';
+import { quickSearch, searchKeys } from './find.js';
 
 export const state = { me: null, info: null };
 export const can = (cap) => !!state.me && (state.me.caps.includes('*') || state.me.caps.includes(cap));
-export const go = (path) => { if (location.hash === '#' + path) route(); else location.hash = '#' + path; };
+export const go = (path) => { if (location.hash === '#' + path) route(); else { leaving = true; location.hash = '#' + path; } };
 
 // Pages load when they are first opened. [pattern, module, needed capability, menu id]
 const routes = [
@@ -22,7 +23,7 @@ const routes = [
   ['terminal', 'terminal', '*', 'terminal'], ['files', 'disks', '*', 'files'],
   ['security', 'security', 'security.view', 'security'],
   ['firewall', 'firewall', 'network.manage', 'firewall'], ['firewall/:tab', 'firewall', 'network.manage', 'firewall'],
-  ['logs', 'logs', '*', 'logs'], ['logs/:tab', 'logs', '*', 'logs'],
+  ['logs', 'logs', null, 'logs'], ['logs/:tab', 'logs', null, 'logs'],
   ['access', 'access', 'network.manage', 'access'], ['access/:tab', 'access', 'network.manage', 'access'],
   ['people', 'people', null, 'people'], ['people/:tab', 'people', null, 'people'],
   ['notifications', 'notifications', null, 'notifications'], ['notifications/:tab', 'notifications', null, 'notifications'],
@@ -34,13 +35,14 @@ const routes = [
 const menu = () => [
   ['home', 'home', t('Overview', 'Genel bakış'), true], ['apps', 'apps', t('Apps', 'Uygulamalar'), true], ['repos', 'github', t('Code', 'Kodlar'), true],
   t('Machine', 'Makine'),
-  ['monitoring', 'pulse', t('Resources', 'Kaynaklar'), can('monitoring.view')], ['servers', 'laptop', t('Servers', 'Sunucular'), can('servers.manage')], ['sites', 'globe', t('Sites', 'Siteler'), true], ['security', 'shield', t('Security check', 'Güvenlik kontrolü'), can('security.view')], ['firewall', 'wall', t('Firewall', 'Güvenlik duvarı'), can('network.manage')], ['backups', 'archive', t('Backups', 'Yedekler'), can('backups.manage')], ['logs', 'lines', t('Logs', 'Günlükler'), can('*')], ['terminal', 'code', t('Terminal', 'Terminal'), can('*')], ['files', 'folder', t('Files', 'Dosyalar'), can('*')],
+  ['monitoring', 'pulse', t('Resources', 'Kaynaklar'), can('monitoring.view')], ['servers', 'laptop', t('Servers', 'Sunucular'), can('servers.manage')], ['sites', 'globe', t('Sites', 'Siteler'), true], ['security', 'shield', t('Security check', 'Güvenlik kontrolü'), can('security.view')], ['firewall', 'wall', t('Firewall', 'Güvenlik duvarı'), can('network.manage')], ['backups', 'archive', t('Backups', 'Yedekler'), can('backups.manage')], ['logs', 'lines', t('Logs', 'Günlükler'), true], ['terminal', 'code', t('Terminal', 'Terminal'), can('*')], ['files', 'folder', t('Files', 'Dosyalar'), can('*')],
   t('Panel', 'Panel'),
   ['access', 'tunnel', t('Private access', 'Özel erişim'), can('network.manage')], ['people', 'people', t('People and roles', 'Kişiler ve roller'), can('users.manage') || can('audit.view')], ['notifications', 'mail', t('Mail and alerts', 'E-posta ve bildirimler'), can('mail.manage') || can('alerts.manage')], ['extensions', 'puzzle', t('Extensions', 'Eklentiler'), can('*')], ['settings', 'gear', t('Settings', 'Ayarlar'), true],
 ];
 
 const root = document.getElementById('app');
 let main, page = null, seq = 0, shown = null;
+let leaving = false; // nobody has to be asked: the panel itself goes on, or the person agreed
 
 function frame() {
   const opener = () => root.querySelector('.topbar [aria-expanded]');
@@ -56,7 +58,7 @@ function frame() {
   const me = state.me, initials = (me.name || me.email).split(/\s+/).map((w) => [...w][0]).slice(0, 2).join('').toLocaleUpperCase(lang());
   const skip = h('button', { type: 'button', class: 'skip', onclick: () => (main.querySelector('h1') || main).focus() }, t('Skip the menu', 'Menüyü atla')); // for the keyboard
   fill(root, skip, h('header', { class: 'topbar' }, brand(), h('div', { class: 'row', style: 'gap:.2rem' }, themeToggle(), btn('', () => toggle(true), { icon: 'menu', kind: 'quiet icon', aria: t('Open menu', 'Menüyü aç'), expanded: 'false' }))), h('div', { class: 'scrim', onclick: () => toggle(false) }),
-    h('div', { class: 'shell' }, h('aside', { class: 'side', onclick: (e) => e.target.closest('a') && toggle(false) }, h('div', { class: 'brand-row' }, brand(), themeToggle()), nav, h('div', { class: 'me' }, h('a', { href: '#/settings/profile' }, h('span', { class: 'avatar' }, initials), h('span', { class: 'grow' }, h('strong', { class: 'break' }, me.name), h('span', { class: 'small muted', style: 'display:block' }, roleName(me))))) ), main));
+    h('div', { class: 'shell' }, h('aside', { class: 'side', onclick: (e) => e.target.closest('a') && toggle(false) }, h('div', { class: 'brand-row' }, brand(), themeToggle()), h('button', { type: 'button', class: 'find', 'aria-keyshortcuts': 'Control+K Meta+K', onclick: () => quickSearch(menu()) }, glyph('search'), h('span', { class: 'grow' }, t('Search', 'Ara')), h('kbd', null, searchKeys)), nav, h('div', { class: 'me' }, h('a', { href: '#/settings/profile' }, h('span', { class: 'avatar' }, initials), h('span', { class: 'grow' }, h('strong', { class: 'break' }, me.name), h('span', { class: 'small muted', style: 'display:block' }, roleName(me))))) ), main));
 }
 export const roleName = (x) => ({ owner: t('Owner', 'Sahip'), admin: t('Administrator', 'Yönetici'), developer: t('Developer', 'Geliştirici'), viewer: t('Viewer', 'İzleyici') })[x.roleId || x.id] || x.roleName || x.name;
 
@@ -224,7 +226,25 @@ configure({
   },
 });
 
-window.addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]:not([data-sticky])').forEach((d) => d.close()); route(); });
+window.addEventListener('hashchange', async () => {
+  document.querySelectorAll('dialog[open]:not([data-sticky])').forEach((d) => d.close());
+  const want = location.hash, asked = leaving;
+  leaving = false;
+  if (!asked && state.me && shown && want !== shown && unsaved()) {
+    history.replaceState(null, '', shown); // the address stays right while we ask
+    if (!await confirm(t('Leave without saving?', 'Kaydetmeden çıkılsın mı?'), t('What you changed on this page is not saved yet.', 'Bu sayfada yaptığınız değişiklikler henüz kaydedilmedi.'), t('Leave', 'Çık'), { danger: true })) return;
+    leaving = true;
+    location.hash = want;
+    return;
+  }
+  route();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !state.me || !main?.isConnected || document.querySelector('dialog[open]') || e.target.closest?.('.xterm')) return;
+  e.preventDefault();
+  quickSearch(menu());
+});
+window.addEventListener('beforeunload', (e) => { if (state.me && unsaved()) e.preventDefault(); });
 // GitHub sends people back to the plain address of the panel. What it brings along goes to the page for repositories.
 const query = new URLSearchParams(location.search);
 if (['code', 'installation_id', 'setup_action'].some((k) => query.has(k))) history.replaceState(null, '', location.pathname + '#/repos?' + query);

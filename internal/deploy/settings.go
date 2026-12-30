@@ -33,6 +33,9 @@ type patchBody struct {
 	MemoryMB    *int      `json:"memoryMb"`
 	CPUMilli    *int      `json:"cpuMilli"`
 	NoIndex     *bool     `json:"noIndex"`
+	Compress    *bool     `json:"compress"`
+	HSTS        *bool     `json:"hsts"`
+	NoFrames    *bool     `json:"noFrames"`
 	SleepAfter  *int      `json:"sleepAfter"`
 	Copies      *int      `json:"copies"`
 	CopiesMax   *int      `json:"copiesMax"`
@@ -78,6 +81,9 @@ func (b patchBody) apply(a *core.App) {
 	set(&a.MemoryMB, b.MemoryMB)
 	set(&a.CPUMilli, b.CPUMilli)
 	set(&a.NoIndex, b.NoIndex)
+	set(&a.Compress, b.Compress)
+	set(&a.HSTS, b.HSTS)
+	set(&a.NoFrames, b.NoFrames)
 	set(&a.SleepAfter, b.SleepAfter)
 	set(&a.Copies, b.Copies)
 	set(&a.CopiesMax, b.CopiesMax)
@@ -140,6 +146,9 @@ func changes(old, now core.App) (fields []string, needsDeploy bool) {
 		{"memoryMb", old.MemoryMB != now.MemoryMB, true},
 		{"cpuMilli", old.CPUMilli != now.CPUMilli, true},
 		{"noIndex", old.NoIndex != now.NoIndex, false},
+		{"compress", old.Compress != now.Compress, false},
+		{"hsts", old.HSTS != now.HSTS, false},
+		{"noFrames", old.NoFrames != now.NoFrames, false},
 		{"sleepAfter", old.SleepAfter != now.SleepAfter, false},
 		{"copies", old.Copies != now.Copies, false},
 		{"copiesMax", old.CopiesMax != now.CopiesMax, false},
