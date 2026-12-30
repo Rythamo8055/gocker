@@ -377,6 +377,15 @@ func TestRealLaravel(t *testing.T) {
 	}
 	horizon := add("horizon", "php artisan horizon")
 	add("clock", "php artisan schedule:work")
+	defer func() {
+		if t.Failed() { // what Horizon itself says is the first thing one wants to know
+			for _, c := range [][]string{{"logs", "--tail", "60", horizon.box()}, {"top", horizon.box()}, {"exec", horizon.box(), "php", "artisan", "horizon:status"},
+				{"exec", horizon.box(), "php", "artisan", "queue:failed"}, {"exec", horizon.box(), "php", "artisan", "horizon:supervisors"}, {"logs", "--tail", "40", web.box()}} {
+				out, err := exec.Command("docker", c...).CombinedOutput()
+				t.Logf("docker %s: %v\n%s", strings.Join(c, " "), err, out)
+			}
+		}
+	}()
 	reverb := add("reverb", "php artisan reverb:start --host=0.0.0.0 --port=8080")
 
 	if code, body := web.visitAt("/order", ""); code != 200 {
