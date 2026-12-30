@@ -136,6 +136,9 @@ func compare(english, other string) string {
 	if strings.Count(english, "\n") != strings.Count(other, "\n") {
 		return "the number of lines differs"
 	}
+	if strings.Count(other, "|") > strings.Count(english, "|") {
+		return "it offers two translations"
+	}
 	return ""
 }
 
