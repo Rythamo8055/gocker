@@ -18,7 +18,10 @@ import (
 	"github.com/boracomet/gocker/internal/s3"
 )
 
-const davScheme = "davs://"
+const (
+	davScheme = "davs://"
+	davHalf   = ".unfinished" // Nextcloud keeps .part for itself and refuses such names
+)
 
 // dav is a folder that is reached over WebDAV: Nextcloud, ownCloud, a network storage, a rented storage box.
 type dav struct {
@@ -177,7 +180,7 @@ func (d *dav) Put(ctx context.Context, key string, size int64, part func(off, n 
 			}
 		}
 	}
-	tmp := key + unfinishedEnd
+	tmp := key + davHalf
 	if err := d.do(ctx, http.MethodPut, tmp, map[string]string{"Content-Type": "application/octet-stream"}, size, part(0, size)); err != nil {
 		if s3.Code(err) == "NoSuchKey" {
 			return errNoDAV.With(err)
@@ -192,7 +195,7 @@ func (d *dav) Put(ctx context.Context, key string, size int64, part func(off, n 
 	return d.do(ctx, "MOVE", tmp, map[string]string{"Destination": d.at(key).String(), "Overwrite": "T"}, 0, nil)
 }
 
-func (d *dav) Tidy(ctx context.Context, key string) { _ = d.Delete(ctx, key+unfinishedEnd) }
+func (d *dav) Tidy(ctx context.Context, key string) { _ = d.Delete(ctx, key+davHalf) }
 
 func (d *dav) Get(ctx context.Context, key string) (io.ReadCloser, int64, error) {
 	res, err := d.ask(ctx, http.MethodGet, key, nil, 0, nil)

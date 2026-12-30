@@ -36,11 +36,13 @@ func TestVersionWaitsForTheTests(t *testing.T) {
 	app := b.addGitApp("one")
 	first := b.live(app.ID)
 	b.rule(app.ID, core.Release{Tests: true})
-	push := func() core.Deployment {
-		return b.ask(core.DeployRequest{AppID: app.ID, Trigger: core.TriggerPush, CommitSHA: "abc"})
-	}
 	now := time.Now()
 	set := b.clock(now)
+	push := func() core.Deployment {
+		now = time.Now() // a version is as old as the real clock says
+		set(now)
+		return b.ask(core.DeployRequest{AppID: app.ID, Trigger: core.TriggerPush, CommitSHA: "abc"})
+	}
 	later := func(d time.Duration) { now = now.Add(d); set(now) }
 	stays := func(id, what string) {
 		t.Helper()

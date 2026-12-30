@@ -14,7 +14,6 @@ Did you find a way to do something in Gocker that you should not be able to do? 
 
 - Every change runs through the tests, the Go team's list of known holes, and a scanner that looks for unchecked input. Once a week the parts that read what strangers send get random input.
 - Every release says how and from which code it was built (`gh attestation verify FILE -R boracomet/gocker`) and comes with a list of all its parts, `gocker.spdx.json`. How to check a download: [Install Gocker](docs/guide/install.md).
-- A hole that is repaired gets an advisory with the versions it is in, after people have had time to update.
 
 Good to know before you report: whoever is owner or administrator of a panel, or may run apps directly on the machine, has the power of Gocker itself there. That is intended, see "Good to know" in the [README](README.md#good-to-know).
 

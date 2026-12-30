@@ -336,7 +336,7 @@ func TestRealStorages(t *testing.T) {
 			return "davs://" + address("e2e-front") + "/remote.php/dav/files/ada"
 		}},
 		{"apache", "443", "/files", func() string {
-			dockerRun(t, "run", "-d", "--name", "e2e-store", "httpd:2.4-alpine", "sh", "-c", cert+`mkdir /files /locks && chown www-data /files /locks && htpasswd -bc /users ada only-for-this-test && cat >> conf/httpd.conf <<'E'
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "httpd:2.4", "sh", "-c", `apt-get update -qq && apt-get install -y -qq openssl >/dev/null && `+strings.TrimPrefix(cert, "apk add -q --no-cache openssl && ")+`mkdir /files /locks && chown www-data /files /locks && htpasswd -bc /users ada only-for-this-test && cat >> conf/httpd.conf <<'E'
 LoadModule ssl_module modules/mod_ssl.so
 LoadModule dav_module modules/mod_dav.so
 LoadModule dav_fs_module modules/mod_dav_fs.so
@@ -361,7 +361,7 @@ exec httpd-foreground`)
 			return "davs://" + address("e2e-store") + "/dav"
 		}},
 		{"vsftpd", "21", "/home/ada", func() string {
-			dockerRun(t, "run", "-d", "--name", "e2e-store", "alpine:3", "sh", "-c", cert+`apk add -q --no-cache vsftpd && adduser -D ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' listen=YES background=NO anonymous_enable=NO local_enable=YES write_enable=YES seccomp_sandbox=NO ssl_enable=YES force_local_data_ssl=YES force_local_logins_ssl=YES require_ssl_reuse=YES rsa_cert_file=/cert.pem rsa_private_key_file=/key.pem xferlog_enable=YES xferlog_std_format=NO log_ftp_protocol=YES debug_ssl=YES vsftpd_log_file=/ftp.log > /ftp.conf && exec vsftpd /ftp.conf`)
+			dockerRun(t, "run", "-d", "--init", "--name", "e2e-store", "alpine:3", "sh", "-c", cert+`apk add -q --no-cache vsftpd && adduser -D ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' listen=YES background=NO anonymous_enable=NO local_enable=YES write_enable=YES seccomp_sandbox=NO ssl_enable=YES force_local_data_ssl=YES force_local_logins_ssl=YES require_ssl_reuse=YES rsa_cert_file=/cert.pem rsa_private_key_file=/key.pem xferlog_enable=YES xferlog_std_format=NO log_ftp_protocol=YES debug_ssl=YES vsftpd_log_file=/ftp.log > /ftp.conf && exec vsftpd /ftp.conf`)
 			return "ftps://" + address("e2e-store")
 		}},
 		{"proftpd", "21", "/home/ada", func() string {

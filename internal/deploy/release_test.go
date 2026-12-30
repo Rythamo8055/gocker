@@ -309,7 +309,7 @@ func TestReleaseSettings(t *testing.T) {
 		raw, _ := json.Marshal(x)
 		return string(raw)
 	}
-	if s := show(w.ok("owner", "GET", path, "")); s != `{"approval":"","days":[],"first":"","from":"","holes":"","last":"","to":"","until":0}` {
+	if s := show(w.ok("owner", "GET", path, "")); s != `{"approval":"","days":[],"first":"","from":"","git":true,"holes":"","last":"","tests":false,"to":"","until":0}` {
 		t.Errorf("%s", s)
 	}
 	for _, who := range []string{"dev", "viewer"} {

@@ -401,8 +401,8 @@ func TestFarFolders(t *testing.T) {
 			}
 			*at.cut = 0
 			b.Tidy(ctx, "a/cut.enc")
-			if exists(filepath.Join(at.dir, "a", "cut.enc"+unfinishedEnd)) {
-				t.Error("half a copy stays")
+			if left, _ := filepath.Glob(filepath.Join(at.dir, "a", "cut*")); len(left) > 0 {
+				t.Errorf("half a copy stays: %v", left)
 			}
 
 			for range 2 {

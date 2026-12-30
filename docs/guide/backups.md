@@ -34,7 +34,7 @@ When the server of an app does not answer at that hour, Gocker tries again for t
 Backups on the same disk are lost when the disk breaks. Press **Connect a storage** and enter one of these:
 
 - **Any storage that speaks S3.** Choose your provider in the list and Gocker fills in the address: Amazon, Cloudflare R2, Backblaze B2, Hetzner, DigitalOcean, Google, Wasabi, Scaleway, OVHcloud, Akamai, Vultr, Storj or Supabase. For another one, such as MinIO or the Garage from Gocker's own catalogue on another server, choose **Another one that speaks S3** and type its address.
-- **WebDAV**, such as Nextcloud, ownCloud or a network storage. Copy the address from its settings and begin it with `davs://` instead of `https://`. In Nextcloud it looks like `davs://cloud.example.com/remote.php/dav/files/ada`. Make an app password there and use that one.
+- **WebDAV**, such as Nextcloud, ownCloud or a network storage. Copy the address from its settings; Gocker writes `davs://` in front of it instead of `https://`. In Nextcloud it looks like `davs://cloud.example.com/remote.php/dav/files/ada`. Make an app password there and use that one.
 - **SFTP**, such as a network storage at home, a rented storage box or another server: `sftp://nas.example.com`. Sign in with a password or paste a private key, all of the file. A key must not have a passphrase, because Gocker uses it at night.
 - **FTPS**, which is FTP with encryption: `ftps://ftp.example.com`. FTP without encryption shows your password to everybody on the way, so Gocker does not offer it.
 

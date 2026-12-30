@@ -47,7 +47,9 @@ export function place(old = {}, isNew = true) {
   const preset = (fresh) => { const p = providers[input(pick).value]; if (fresh) input(region).value = p[2]; const at = p[1](input(region).value.trim() || p[2]); if (at) input(endpoint).value = at; else if (fresh) input(endpoint).value = ''; words(); };
   input(pick).addEventListener('change', () => preset(true));
   input(region).addEventListener('input', () => preset(false));
-  input(endpoint).addEventListener('input', words);
+  // Nextcloud and others show the address with https://, and web hosts write ftp://.
+  const usual = { dav: ['https://', 'davs://'], ftps: ['ftp://', 'ftps://'] };
+  input(endpoint).addEventListener('input', () => { const at = input(endpoint), [from, to] = usual[input(pick).value] || []; if (from && at.value.trim().startsWith(from)) at.value = to + at.value.trim().slice(from.length); words(); });
   words();
   return { pick, where, endpoint, user, secret };
 }
