@@ -82,29 +82,34 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *handler) load(name string) (*file, error) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	old := h.cache[name]
+	h.mu.Unlock()
 	fetched := strings.HasPrefix(name, "assets/lang/") // these can come and change while the program runs
-	if f := h.cache[name]; f != nil && !h.dev && !fetched {
-		return f, nil
+	if old != nil && !h.dev && !fetched {
+		return old, nil
 	}
 	raw, err := h.read(name)
 	if err != nil {
 		return nil, err
 	}
 	sum := sha256.Sum256(raw)
-	f := &file{raw: raw, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, ctype: contentType(name)}
+	etag := `"` + hex.EncodeToString(sum[:8]) + `"`
+	if old != nil && old.etag == etag {
+		return old, nil // packing a language takes far longer than reading it
+	}
+	f := &file{raw: raw, etag: etag, ctype: contentType(name)}
 	level := gzip.BestCompression
 	if fetched {
-		level = gzip.DefaultCompression // done for every visit that has it not yet
+		level = gzip.DefaultCompression // somebody waits for it, and it is large
 	}
 	var b bytes.Buffer
 	z, _ := gzip.NewWriterLevel(&b, level)
 	if _, err := z.Write(raw); err == nil && z.Close() == nil && b.Len() < len(raw) {
 		f.zip = b.Bytes()
 	}
-	if !fetched {
-		h.cache[name] = f
-	}
+	h.mu.Lock() // not while packing, or every other file would wait for it
+	h.cache[name] = f
+	h.mu.Unlock()
 	return f, nil
 }
 
