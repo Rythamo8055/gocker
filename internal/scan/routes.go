@@ -46,7 +46,9 @@ func (s *Service) app(c *gin.Context, need core.Level) (core.App, bool) {
 }
 
 // hasScan tells whether an app has anything to look at: code, or an image. A process has those of its app.
-func hasScan(a core.App) bool { return a.Follows == "" && (a.HasCode() || a.Driver != core.DriverProcess) }
+func hasScan(a core.App) bool {
+	return a.Follows == "" && (a.HasCode() || a.Driver != core.DriverProcess)
+}
 
 type view struct {
 	Status     string      `json:"status"`

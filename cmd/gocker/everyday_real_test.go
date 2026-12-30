@@ -297,6 +297,160 @@ func TestRealEveryday(t *testing.T) {
 	})
 }
 
+// TestRealStorages sends a backup to real programs that offer files: Nextcloud, the web server Apache, and the FTP
+// servers vsftpd, which insists on one TLS session for everything, and ProFTPD, which many storage boxes run.
+func TestRealStorages(t *testing.T) {
+	if os.Getenv("GOCKER_EVERYDAY_TEST") == "" {
+		t.Skip("needs GOCKER_EVERYDAY_TEST and a container engine")
+	}
+	cfg, b := startGocker(t)
+	b.call("POST", "/auth/confirm", m{"password": e2ePassword}, nil, 200)
+	var a appAnswer
+	b.call("POST", "/apps", m{"name": "Diary", "source": "image", "image": "nginx:alpine", "port": 80, "web": true, "volumes": []m{{"name": "html", "path": "/usr/share/nginx/html"}}}, &a, 200)
+	s := site{t, b, cfg, a.Item.ID, a.Item.Slug}
+	s.waitLive(1)
+	write := func(text string) {
+		dockerRun(t, "exec", s.box(), "sh", "-c", "echo '"+text+"' > /usr/share/nginx/html/index.html")
+	}
+
+	const cert = `apk add -q --no-cache openssl && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=nas -keyout /key.pem -out /cert.pem 2>/dev/null && `
+	const debianCert = `apt-get update -qq && apt-get install -y -qq openssl proftpd-core proftpd-mod-crypto >/dev/null && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=nas -keyout /key.pem -out /cert.pem 2>/dev/null && chmod 600 /key.pem && `
+	address := func(name string) string {
+		return dockerRun(t, "inspect", "-f", "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}", name)
+	}
+	for _, c := range []struct {
+		name, port, files string
+		start             func() (endpoint string)
+	}{
+		{"nextcloud", "443", "/var/www/html/data/ada/files", func() string {
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "-e", "SQLITE_DATABASE=nc", "-e", "NEXTCLOUD_ADMIN_USER=ada", "-e", "NEXTCLOUD_ADMIN_PASSWORD=only-for-this-test", "-e", "NEXTCLOUD_TRUSTED_DOMAINS=*", "nextcloud:stable-apache")
+			dockerRun(t, "run", "-d", "--name", "e2e-front", "nginx:alpine", "sh", "-c", cert+`echo 'server { listen 443 ssl; ssl_certificate /cert.pem; ssl_certificate_key /key.pem; client_max_body_size 0; location / { proxy_pass http://`+address("e2e-store")+`; proxy_set_header Host $host; } }' > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'`)
+			eventually(t, "Nextcloud to be set up", 5*time.Minute, func() bool {
+				out, _ := exec.Command("docker", "exec", "-u", "www-data", "e2e-store", "php", "occ", "status").CombinedOutput()
+				return strings.Contains(string(out), "installed: true")
+			})
+			return "davs://" + address("e2e-front") + "/remote.php/dav/files/ada"
+		}},
+		{"apache", "443", "/files", func() string {
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "httpd:2.4-alpine", "sh", "-c", cert+`mkdir /files /locks && chown www-data /files /locks && htpasswd -bc /users ada only-for-this-test && cat >> conf/httpd.conf <<'E'
+LoadModule ssl_module modules/mod_ssl.so
+LoadModule dav_module modules/mod_dav.so
+LoadModule dav_fs_module modules/mod_dav_fs.so
+Listen 443
+DavLockDB /locks/db
+Alias /dav /files
+<VirtualHost *:443>
+SSLEngine on
+SSLCertificateFile /cert.pem
+SSLCertificateKeyFile /key.pem
+<Directory /files>
+Dav On
+AuthType Basic
+AuthName files
+AuthUserFile /users
+Require valid-user
+</Directory>
+</VirtualHost>
+E
+exec httpd-foreground`)
+			return "davs://" + address("e2e-store") + "/dav"
+		}},
+		{"vsftpd", "21", "/home/ada", func() string {
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "alpine:3", "sh", "-c", cert+`apk add -q --no-cache vsftpd && adduser -D ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' listen=YES background=NO anonymous_enable=NO local_enable=YES write_enable=YES seccomp_sandbox=NO ssl_enable=YES force_local_data_ssl=YES force_local_logins_ssl=YES require_ssl_reuse=YES rsa_cert_file=/cert.pem rsa_private_key_file=/key.pem > /ftp.conf && exec vsftpd /ftp.conf`)
+			return "ftps://" + address("e2e-store")
+		}},
+		{"proftpd", "21", "/home/ada", func() string {
+			dockerRun(t, "run", "-d", "--name", "e2e-store", "debian:stable-slim", "sh", "-c", debianCert+`useradd -m -s /bin/sh ada && echo "ada:only-for-this-test" | chpasswd && printf '%s\n' 'ModulePath /usr/lib/proftpd' 'LoadModule mod_tls.c' 'ServerName nas' 'ServerType standalone' 'Port 21' 'UseIPv6 off' 'User proftpd' 'Group nogroup' 'DefaultRoot ~' 'RequireValidShell off' 'TLSEngine on' 'TLSRequired on' 'TLSRSACertificateFile /cert.pem' 'TLSRSACertificateKeyFile /key.pem' > /ftp.conf && exec proftpd -n -c /ftp.conf`)
+			return "ftps://" + address("e2e-store")
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, b := s, *b
+			b.t = t
+			s.t, s.b = t, &b
+			defer func() {
+				for _, name := range []string{"e2e-store", "e2e-front"} {
+					if out, err := exec.Command("docker", "logs", "--tail", "40", name).CombinedOutput(); err == nil && t.Failed() {
+						t.Logf("%s: %s", name, out)
+					}
+					_ = exec.Command("docker", "rm", "-f", "-v", name).Run()
+				}
+			}()
+			endpoint := c.start()
+			host, _, _ := strings.Cut(endpoint[strings.Index(endpoint, "://")+3:], "/")
+			eventually(t, "the storage", 3*time.Minute, func() bool {
+				conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, c.port), time.Second)
+				if err != nil {
+					return false
+				}
+				conn.Close()
+				return true
+			})
+			write("dear diary, today " + c.name)
+			var seen struct{ HostKey string }
+			b.call("POST", "/backups/remote/look", m{"endpoint": endpoint}, &seen, 200)
+			if !strings.HasPrefix(seen.HostKey, "SHA256:") {
+				t.Fatalf("no fingerprint: %+v", seen)
+			}
+			way := m{"endpoint": endpoint, "hostKey": seen.HostKey, "folder": "gocker/home", "accessKey": "ada", "secret": "only-for-this-test", "passphrase": "a long passphrase for the test", "apps": true, "keep": 3}
+			for range 2 { // the folder is there the second time
+				b.call("PUT", "/backups/remote", way, nil, 200)
+			}
+			b.call("POST", "/backups", m{"kind": "app", "appId": s.id}, nil, 200)
+			type copied struct {
+				Copies []struct{ ID, Kind, Status, Error string }
+			}
+			var there copied
+			arrived := func() bool {
+				b.call("GET", "/backups/remote", nil, &there, 200)
+				for _, x := range there.Copies {
+					if x.Error != "" {
+						t.Fatalf("the copy failed: %+v", x)
+					}
+				}
+				return len(there.Copies) == 1 && there.Copies[0].Status == "done"
+			}
+			eventually(t, "the copy", 3*time.Minute, arrived)
+			files := dockerRun(t, "exec", "e2e-store", "sh", "-c", "cd "+c.files+" && find gocker -type f")
+			t.Logf("there: %s", files)
+			if !strings.HasSuffix(files, ".tar.gz.enc") || strings.Contains(files, "\n") {
+				t.Error("that is not one whole copy")
+			}
+
+			// Everything here forgets it. Then it is found again and brings the diary back.
+			var local struct{ Items []struct{ ID, Status string } }
+			b.call("GET", "/backups", nil, &local, 200)
+			for _, x := range local.Items {
+				b.call("DELETE", "/backups/"+x.ID, nil, nil, 200)
+			}
+			b.call("DELETE", "/backups/remote", nil, nil, 200)
+			b.call("PUT", "/backups/remote", way, nil, 200)
+			b.call("POST", "/backups/remote/scan", m{}, nil, 200)
+			if !arrived() {
+				t.Fatalf("not found again: %+v", there)
+			}
+			write("spoiled")
+			id := there.Copies[0].ID
+			b.call("POST", "/backups/remote/copies/"+id+"/fetch", m{}, nil, 200)
+			eventually(t, "the copy to be back", 2*time.Minute, func() bool {
+				b.call("GET", "/backups", nil, &local, 200)
+				return len(local.Items) == 1 && local.Items[0].Status != "running"
+			})
+			b.call("POST", "/backups/"+id+"/restore", m{}, nil, 200)
+			eventually(t, "the diary as it was", 2*time.Minute, func() bool { _, body := s.visit(); return strings.Contains(body, "today "+c.name) })
+			b.call("DELETE", "/backups/remote/copies/"+id, nil, nil, 200)
+			if left := dockerRun(t, "exec", "e2e-store", "sh", "-c", "cd "+c.files+" && find gocker -type f"); left != "" {
+				t.Errorf("still there: %s", left)
+			}
+			b.call("DELETE", "/backups/remote", nil, nil, 200)
+			b.call("GET", "/backups", nil, &local, 200)
+			for _, x := range local.Items {
+				b.call("DELETE", "/backups/"+x.ID, nil, nil, 200)
+			}
+		})
+	}
+}
+
 // TestRealLaravel puts a Laravel project with Horizon, Reverb and a clock online, the way people have asked for: one app
 // and three processes from the same code. GOCKER_LARAVEL_TEST is the folder of the project.
 func TestRealLaravel(t *testing.T) {

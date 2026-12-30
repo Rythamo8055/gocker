@@ -136,7 +136,7 @@ func (s *Service) putRemote(c *gin.Context) {
 }
 
 func askSecret(r remote) core.Text {
-	if r.isBox() {
+	if r.signsIn() {
 		return core.T("Type the password.", "Parolayı yazın.")
 	}
 	return core.T("Type the secret key.", "Gizli anahtarı yazın.")
@@ -154,12 +154,17 @@ func (s *Service) lookRemote(c *gin.Context) {
 }
 
 func (s *Service) showHost(c *gin.Context, endpoint string) {
-	addr, err := boxAddr(strings.TrimRight(strings.TrimSpace(endpoint), "/"))
+	u, err := boxURL(strings.TrimRight(strings.TrimSpace(endpoint), "/"))
 	if err != nil {
 		httpx.Fail(c, err)
 		return
 	}
-	key, err := lookAt(c.Request.Context(), addr)
+	key := ""
+	if u.Scheme == "sftp" {
+		key, err = lookAtKey(c.Request.Context(), hostPort(u, "22"))
+	} else {
+		key, err = lookAtCert(c.Request.Context(), u)
+	}
 	if err != nil {
 		httpx.Fail(c, storageError(err))
 		return

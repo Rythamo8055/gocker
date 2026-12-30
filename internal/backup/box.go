@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
-	"net/url"
 	"path"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"golang.org/x/crypto/ssh"
 
 	"github.com/boracomet/gocker/internal/core"
+	"github.com/boracomet/gocker/internal/httpx"
 	"github.com/boracomet/gocker/internal/s3"
 	"github.com/boracomet/gocker/internal/sftp"
 )
@@ -38,21 +38,6 @@ type box struct {
 	hostKey              string // the fingerprint that somebody has looked at
 }
 
-func (r remote) isBox() bool { return strings.HasPrefix(r.Endpoint, sftpScheme) }
-
-// boxAddr reads sftp://host:port.
-func boxAddr(endpoint string) (string, error) {
-	u, err := url.Parse(endpoint)
-	if err != nil || !strings.HasPrefix(endpoint, sftpScheme) || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" {
-		return "", core.Bad("endpoint", "bad_endpoint", core.T("Type the address like this: sftp://nas.example.com. Add the port when it is not 22: sftp://nas.example.com:23.", "Adresi şöyle yazın: sftp://nas.example.com. Port 22 değilse ekleyin: sftp://nas.example.com:23."))
-	}
-	port := u.Port()
-	if port == "" {
-		port = "22"
-	}
-	return net.JoinHostPort(u.Hostname(), port), nil
-}
-
 // One order for everybody, so a computer with several keys always shows the same one.
 var boxKeys = []string{ssh.KeyAlgoED25519, ssh.KeyAlgoECDSA256, ssh.KeyAlgoECDSA384, ssh.KeyAlgoECDSA521, ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256}
 
@@ -62,15 +47,49 @@ var (
 		"The storage identifies itself differently than when it was connected. If nobody set it up again, somebody may be in between, so nothing is sent. Otherwise open its settings and connect it again.",
 		"Depolama, bağlandığı zamankinden farklı bir kimlik gösteriyor. Kimse onu yeniden kurmadıysa araya biri girmiş olabilir, bu yüzden hiçbir şey gönderilmiyor. Kurulduysa ayarlarını açıp yeniden bağlayın."))
 	errBoxLogin = core.Bad("accessKey", "storage_keys", core.T(
-		"The storage does not accept this user name and password.",
-		"Depolama bu kullanıcı adını ve parolayı kabul etmiyor."))
+		"The storage does not accept this user name with this password or key.",
+		"Depolama bu kullanıcı adını bu parola ya da anahtarla kabul etmiyor."))
 	errBoxFiles = core.Bad("folder", "storage_denied", core.T(
 		"This account may not write in this folder. Choose another folder, or allow it there.",
 		"Bu hesap bu klasöre yazamıyor. Başka bir klasör seçin ya da orada izin verin."))
 )
 
+// isKey tells that somebody signs in with a private key and not with a password.
+func isKey(secret string) bool { return strings.HasPrefix(secret, "-----BEGIN ") }
+
+// wholeKey puts the lines of a key back, which a password field in a browser takes away.
+func wholeKey(secret string) []byte {
+	head, rest, ok := strings.Cut(strings.TrimPrefix(secret, "-----BEGIN "), "-----")
+	body, _, ended := strings.Cut(rest, "-----END ")
+	if !ok || !ended {
+		return []byte(secret)
+	}
+	body = strings.Join(strings.Fields(body), "")
+	out := "-----BEGIN " + head + "-----\n"
+	for len(body) > 64 {
+		out, body = out+body[:64]+"\n", body[64:]
+	}
+	return []byte(out + body + "\n-----END " + head + "-----\n")
+}
+
+func readKey(secret string) (ssh.Signer, error) {
+	key, err := ssh.ParsePrivateKey(wholeKey(secret))
+	var locked *ssh.PassphraseMissingError
+	switch {
+	case errors.As(err, &locked), err != nil && strings.Contains(secret, "ENCRYPTED"):
+		return nil, core.Bad("secret", "key_locked", core.T(
+			"This key is protected with a passphrase, and Gocker has to use it at night, when nobody can type one. Make a key of its own for the backups, without a passphrase.",
+			"Bu anahtar bir parolayla korunuyor; Gocker onu gece, parolayı yazacak kimse yokken kullanacak. Yedekler için parolasız, ayrı bir anahtar oluşturun."))
+	case err != nil:
+		return nil, core.Bad("secret", "bad_key", core.T(
+			"This is not a whole private key. Copy all of the file, with its first and its last line.",
+			"Bu tam bir özel anahtar değil. Dosyanın tamamını, ilk ve son satırıyla birlikte kopyalayın.")).With(err)
+	}
+	return key, nil
+}
+
 func (b *box) dial(ctx context.Context, check ssh.HostKeyCallback) (*ssh.Client, error) {
-	conn, err := (&net.Dialer{Timeout: 15 * time.Second}).DialContext(ctx, "tcp", b.addr)
+	conn, err := (&net.Dialer{Timeout: 15 * time.Second, Control: httpx.NotHidden}).DialContext(ctx, "tcp", b.addr)
 	if err != nil {
 		return nil, err
 	}
@@ -84,8 +103,17 @@ func (b *box) dial(ctx context.Context, check ssh.HostKeyCallback) (*ssh.Client,
 		}
 		return out, nil
 	}
+	auth := []ssh.AuthMethod{ssh.Password(b.password), ssh.KeyboardInteractive(answers)}
+	if isKey(b.password) {
+		key, err := readKey(b.password)
+		if err != nil {
+			_ = conn.Close()
+			return nil, err
+		}
+		auth = []ssh.AuthMethod{ssh.PublicKeys(key)}
+	}
 	c, chans, reqs, err := ssh.NewClientConn(conn, b.addr, &ssh.ClientConfig{
-		User: b.user, Auth: []ssh.AuthMethod{ssh.Password(b.password), ssh.KeyboardInteractive(answers)},
+		User: b.user, Auth: auth,
 		HostKeyCallback: check, HostKeyAlgorithms: boxKeys, ClientVersion: "SSH-2.0-Gocker",
 	})
 	if !stop() && err == nil {
@@ -98,8 +126,8 @@ func (b *box) dial(ctx context.Context, check ssh.HostKeyCallback) (*ssh.Client,
 	return ssh.NewClient(c, chans, reqs), nil
 }
 
-// lookAt returns the fingerprint of the computer at an address. No password is sent.
-func lookAt(ctx context.Context, addr string) (string, error) {
+// lookAtKey returns the fingerprint of the computer at an address. No password is sent.
+func lookAtKey(ctx context.Context, addr string) (string, error) {
 	var seen string
 	_, err := (&box{addr: addr, user: "gocker"}).dial(ctx, func(_ string, _ net.Addr, k ssh.PublicKey) error {
 		seen = ssh.FingerprintSHA256(k)

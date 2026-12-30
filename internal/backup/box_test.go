@@ -25,6 +25,7 @@ type nas struct {
 	dir, addr, print string
 	asked            atomic.Int32 // so often somebody sent a password
 	key              atomic.Pointer[ssh.Signer]
+	lets             ssh.PublicKey // this key opens it too
 }
 
 func (n *nas) newKey(t *testing.T) {
@@ -72,6 +73,11 @@ func (n *nas) serve(conn net.Conn, program string) {
 	conf := &ssh.ServerConfig{PasswordCallback: func(c ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
 		n.asked.Add(1)
 		if c.User() != "backup" || string(pass) != "secret" {
+			return nil, errors.New("no")
+		}
+		return nil, nil
+	}, PublicKeyCallback: func(c ssh.ConnMetadata, k ssh.PublicKey) (*ssh.Permissions, error) {
+		if n.lets == nil || c.User() != "backup" || !bytes.Equal(k.Marshal(), n.lets.Marshal()) {
 			return nil, errors.New("no")
 		}
 		return nil, nil

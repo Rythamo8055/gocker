@@ -1,7 +1,7 @@
 ---
 title: Backups
 short: Backups
-description: Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over SFTP, and PostgreSQL back to any second.
+description: Daily backups of the panel, app data and running databases, encrypted copies in S3 storage or over WebDAV, SFTP and FTPS, and PostgreSQL back to any second.
 ---
 Open **Backups** in the panel. **Back up now** makes one at once, and **Every day, by itself** does it from then on.
 
@@ -33,8 +33,16 @@ When the server of an app does not answer at that hour, Gocker tries again for t
 
 Backups on the same disk are lost when the disk breaks. Press **Connect a storage** and enter one of these:
 
-- Any storage that speaks S3.
-- Any computer with SFTP, such as a network storage at home, a rented storage box or another server. Write its address as `sftp://nas.example.com`, with the port behind it when it is not 22, and a user name with a password. Gocker shows the fingerprint of that computer first, and later refuses to send anything to one with another fingerprint.
+- **Any storage that speaks S3.** Choose your provider in the list and Gocker fills in the address: Amazon, Cloudflare R2, Backblaze B2, Hetzner, DigitalOcean, Google, Wasabi, Scaleway, OVHcloud, Akamai, Vultr, Storj or Supabase. For another one, such as MinIO or the Garage from Gocker's own catalogue on another server, choose **Another one that speaks S3** and type its address.
+- **WebDAV**, such as Nextcloud, ownCloud or a network storage. Copy the address from its settings and begin it with `davs://` instead of `https://`. In Nextcloud it looks like `davs://cloud.example.com/remote.php/dav/files/ada`. Make an app password there and use that one.
+- **SFTP**, such as a network storage at home, a rented storage box or another server: `sftp://nas.example.com`. Sign in with a password or paste a private key, all of the file. A key must not have a passphrase, because Gocker uses it at night.
+- **FTPS**, which is FTP with encryption: `ftps://ftp.example.com`. FTP without encryption shows your password to everybody on the way, so Gocker does not offer it.
+
+Put the port behind the name when it is not the usual one, for example `sftp://nas.example.com:23`.
+
+A computer at home often proves itself with a key or a certificate that it made itself. Gocker then shows you its fingerprint first, and later sends nothing to one with another fingerprint.
+
+For Google, open **Cloud Storage → Settings → Interoperability** and create an HMAC key there; that is the access key and the secret key.
 
 Copies are encrypted with a passphrase before they leave your machine.
 

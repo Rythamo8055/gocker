@@ -39,8 +39,9 @@ const (
 	maxScanned = 5000
 )
 
-// remote is where copies go. The two secrets are sealed. With an address that begins with sftp:// it is a folder on
-// another computer: AccessKey is the user there, Secret the password, and region and bucket are empty.
+// remote is where copies go. The two secrets are sealed. With an address that begins with sftp://, davs:// or ftps:// it
+// is a folder on another computer: AccessKey is the user there, Secret the password, or for SFTP a private key, and
+// region and bucket are empty.
 type remote struct {
 	Endpoint  string `json:"endpoint"`
 	HostKey   string `json:"hostKey,omitempty"` // how that computer proves itself
@@ -91,9 +92,21 @@ func (s *Service) depot(r remote, pause time.Duration) (depot, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.isBox() {
-		addr, err := boxAddr(r.Endpoint)
-		return &box{addr: addr, user: r.AccessKey, password: secret, hostKey: r.HostKey}, err
+	if r.signsIn() {
+		u, err := boxURL(r.Endpoint)
+		if err != nil {
+			return nil, err
+		}
+		switch u.Scheme {
+		case "davs":
+			return newDAV(u, r.AccessKey, secret, r.HostKey), nil
+		case "ftps":
+			if strings.ContainsAny(secret, "\r\n\x00") { // a line of its own would be a command
+				return nil, errBoxLogin
+			}
+			return &ftps{hostPort(u, "21"), u.Hostname(), r.AccessKey, secret, r.HostKey}, nil
+		}
+		return &box{addr: hostPort(u, "22"), user: r.AccessKey, password: secret, hostKey: r.HostKey}, nil
 	}
 	return &s3.Bucket{Endpoint: r.Endpoint, Region: r.Region, Name: r.Bucket, AccessKey: r.AccessKey, Secret: secret, Pause: pause}, nil
 }
@@ -430,7 +443,7 @@ var folderPattern = lazyre.New(`^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$`)
 func checkRemote(r *remote) error {
 	r.Endpoint, r.Region = strings.TrimRight(strings.TrimSpace(r.Endpoint), "/"), strings.TrimSpace(r.Region)
 	r.Bucket, r.Folder, r.AccessKey = strings.TrimSpace(r.Bucket), strings.Trim(strings.TrimSpace(r.Folder), "/"), strings.TrimSpace(r.AccessKey)
-	if r.isBox() {
+	if r.signsIn() {
 		return checkBox(r)
 	}
 	r.HostKey = ""
@@ -469,13 +482,14 @@ func checkFolder(r *remote) error {
 
 func checkBox(r *remote) error {
 	r.Region, r.Bucket, r.HostKey = "", "", strings.TrimSpace(r.HostKey)
-	if _, err := boxAddr(r.Endpoint); err != nil {
+	u, err := boxURL(r.Endpoint)
+	if err != nil {
 		return err
 	}
 	switch {
 	case r.AccessKey == "" || strings.ContainsAny(r.AccessKey, "\r\n\x00"):
 		return core.Bad("accessKey", "bad_user", core.T("Type the user name.", "Kullanıcı adını yazın."))
-	case r.HostKey == "":
+	case r.HostKey == "" && u.Scheme == "sftp": // nobody else vouches for such a computer
 		return core.Bad("endpoint", "host_key_needed", core.T("Look at the fingerprint of this computer first and say that it is the right one.", "Önce bu bilgisayarın parmak izine bakın ve doğru olduğunu onaylayın."))
 	}
 	return checkFolder(r)

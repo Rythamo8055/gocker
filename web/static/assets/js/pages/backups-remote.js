@@ -9,14 +9,25 @@ const providers = {
   b2: ['Backblaze B2', (r) => `https://s3.${r}.backblazeb2.com`, 'eu-central-003'],
   hetzner: ['Hetzner', (r) => `https://${r}.your-objectstorage.com`, 'fsn1'],
   spaces: ['DigitalOcean Spaces', (r) => `https://${r}.digitaloceanspaces.com`, 'fra1'],
+  google: ['Google Cloud Storage', () => 'https://storage.googleapis.com', 'auto'],
+  wasabi: ['Wasabi', (r) => `https://s3.${r}.wasabisys.com`, 'eu-central-1'],
+  scaleway: ['Scaleway', (r) => `https://s3.${r}.scw.cloud`, 'fr-par'],
+  ovh: ['OVHcloud', (r) => `https://s3.${r}.io.cloud.ovh.net`, 'gra'],
+  akamai: ['Akamai (Linode)', (r) => `https://${r}.linodeobjects.com`, 'de-fra-1'],
+  vultr: ['Vultr', (r) => `https://${r}.vultrobjects.com`, 'ams1'],
+  storj: ['Storj', () => 'https://gateway.storjshare.io', 'global'],
+  supabase: ['Supabase', () => 'https://<project>.storage.supabase.co/storage/v1/s3', 'eu-central-1'],
+  other: [t('Another one that speaks S3 (MinIO, Garage…)', 'S3 konuşan başka bir yer (MinIO, Garage…)'), () => '', 'us-east-1'],
+  dav: [t('WebDAV (Nextcloud, network storage)', 'WebDAV (Nextcloud, ağ depolaması)'), () => 'davs://<server>/remote.php/dav/files/<user>', ''],
   sftp: [t('SFTP (network storage, storage box, another server)', 'SFTP (ağ depolaması, storage box, başka bir sunucu)'), () => 'sftp://', ''],
-  other: [t('Another one (MinIO, Garage…)', 'Başka bir yer (MinIO, Garage…)'), () => '', 'us-east-1'],
+  ftps: [t('FTPS (web hosting, older network storage)', 'FTPS (web barındırma, eski ağ depolaması)'), () => 'ftps://', ''],
 };
 
 const makeUp = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('').replace(/(.{5})(?=.)/g, '$1-');
 
 const input = (f) => f.querySelector('input,select');
-export const overSSH = (address) => address.trim().startsWith('sftp://');
+// signsIn: a folder on another computer, where one signs in with a name and a password.
+const signsIn = (address) => /^(sftp|davs|ftps):\/\//.test(address.trim());
 
 // place asks where the storage is and how to get in. old is what is known already.
 export function place(old = {}, isNew = true) {
@@ -28,10 +39,10 @@ export function place(old = {}, isNew = true) {
   const endpoint = field('endpoint', t('Address', 'Adres'), { value: old.endpoint ?? providers.s3[1](providers.s3[2]), required: true });
   const where = h('div', { class: 'cols' }, region, bucket);
   const words = () => {
-    const box = overSSH(input(endpoint).value);
+    const at = input(endpoint).value.trim(), box = signsIn(at);
     where.hidden = box;
     user.querySelector('label').textContent = box ? t('User name', 'Kullanıcı adı') : t('Access key', 'Erişim anahtarı');
-    secret.querySelector('label').textContent = box ? t('Password of the account', 'Hesabın parolası') : t('Secret key', 'Gizli anahtar');
+    secret.querySelector('label').textContent = at.startsWith('sftp://') ? t('Password or private key', 'Parola ya da özel anahtar') : box ? t('Password of the account', 'Hesabın parolası') : t('Secret key', 'Gizli anahtar');
   };
   const preset = (fresh) => { const p = providers[input(pick).value]; if (fresh) input(region).value = p[2]; const at = p[1](input(region).value.trim() || p[2]); if (at) input(endpoint).value = at; else if (fresh) input(endpoint).value = ''; words(); };
   input(pick).addEventListener('change', () => preset(true));
@@ -43,9 +54,9 @@ export function place(old = {}, isNew = true) {
 
 // known asks whether a computer is the right one, before a password is sent there. look fetches its fingerprint.
 export async function known(endpoint, before, look) {
-  if (!overSSH(endpoint)) return '';
-  const { hostKey } = await look();
-  if (hostKey !== before && !await confirm(t('Is this the right computer?', 'Doğru bilgisayar bu mu?'), t('It identifies itself with the fingerprint {0}. Compare it with the one your provider or that computer shows. From now on Gocker sends nothing to another one.', 'Kendini {0} parmak iziyle tanıtıyor. Sağlayıcınızın ya da o bilgisayarın gösterdiğiyle karşılaştırın. Gocker bundan sonra başka birine hiçbir şey göndermez.', hostKey), t('Yes, connect', 'Evet, bağla'))) return null;
+  if (!signsIn(endpoint)) return '';
+  const { hostKey } = await look(); // empty when a known authority vouches for it
+  if (hostKey && hostKey !== before && !await confirm(t('Is this the right computer?', 'Doğru bilgisayar bu mu?'), t('It identifies itself with the fingerprint {0}. Compare it with the one your provider or that computer shows. From now on Gocker sends nothing to another one.', 'Kendini {0} parmak iziyle tanıtıyor. Sağlayıcınızın ya da o bilgisayarın gösterdiğiyle karşılaştırın. Gocker bundan sonra başka birine hiçbir şey göndermez.', hostKey), t('Yes, connect', 'Evet, bağla'))) return null;
   return hostKey;
 }
 
@@ -58,9 +69,9 @@ const settings = (r, done) => dialog(t('Copies in another place', 'Başka bir ye
     await put('/backups/remote', { endpoint: v.endpoint, hostKey, region: v.region, bucket: v.bucket, folder: v.folder, accessKey: v.accessKey, secret: v.secret, passphrase: v.passphrase, apps: v.apps, keep: v.keep, try: v.try });
     close(); toast(t('Connected. New backups are sent there by themselves.', 'Bağlandı. Yeni yedekler oraya kendiliğinden gönderilir.')); done();
   } },
-  h('p', { class: 'muted' }, t('Any storage that speaks S3 works, and any computer with SFTP. For S3 create a bucket there and an access key that may read and write it.', 'S3 konuşan her depolama ve SFTP sunan her bilgisayar olur. S3 için orada bir kova (bucket) ve onu okuyup yazabilen bir erişim anahtarı oluşturun.')),
+  h('p', { class: 'muted' }, t('Any storage that speaks S3 works, and any computer with WebDAV, SFTP or FTPS. For S3 create a bucket there and an access key that may read and write it.', 'S3 konuşan her depolama ve WebDAV, SFTP ya da FTPS sunan her bilgisayar olur. S3 için orada bir kova (bucket) ve onu okuyup yazabilen bir erişim anahtarı oluşturun.')),
   isNew && pick, where, endpoint,
-  field('folder', t('Folder in it', 'İçindeki klasör'), { value: old.folder, help: t('Needed when several panels use the same place. Over SFTP it is made in the folder where the account begins.', 'Aynı yeri birden çok panel kullanıyorsa gerekir. SFTP ile, hesabın başladığı klasörün içinde açılır.') }),
+  field('folder', t('Folder in it', 'İçindeki klasör'), { value: old.folder, help: t('Needed when several panels use the same place. On another computer it is made in the folder where the account begins.', 'Aynı yeri birden çok panel kullanıyorsa gerekir. Başka bir bilgisayarda, hesabın başladığı klasörün içinde açılır.') }),
   user, secret,
   pass, isNew && h('div', null, btn(t('Make one up', 'Bir tane üret'), () => { input(pass).value = makeUp(); }, { kind: 's' })),
   check('apps', t('Apps too, not only the panel', 'Yalnızca panel değil, uygulamalar da'), old.apps ?? true),

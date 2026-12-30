@@ -87,7 +87,7 @@ var plain = &http.Client{
 // Check tells what is wrong with the address, in the words of a programmer.
 func (b *Bucket) Check() error {
 	u, err := url.Parse(b.Endpoint)
-	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" || u.User != nil || u.RawQuery != "" || strings.Trim(u.Path, "/") != "" {
+	if err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" || u.User != nil || u.RawQuery != "" {
 		return errors.New("not an address like https://s3.example.com")
 	}
 	return nil
@@ -99,7 +99,7 @@ func (b *Bucket) address(key string, q url.Values) (*url.URL, error) {
 		return nil, err
 	}
 	u, _ := url.Parse(b.Endpoint)
-	path := "/" + b.Name + "/" + key
+	path := strings.TrimSuffix(u.Path, "/") + "/" + b.Name + "/" + key // Supabase has its storage below a folder
 	if strings.HasSuffix(u.Hostname(), ".amazonaws.com") && !strings.Contains(b.Name, ".") {
 		u.Host, path = b.Name+"."+u.Host, "/"+key
 	}
