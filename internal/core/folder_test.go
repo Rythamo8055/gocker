@@ -20,3 +20,16 @@ func TestClosedFolder(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedFolder(t *testing.T) {
+	for _, p := range []string{"/", "/root", "/root/", "/home/ada", "/Users/ada", "/etc/shop", "/opt", "/srv", "/usr/local", "/tmp"} {
+		if !SharedFolder(p) {
+			t.Errorf("%s belongs to a project alone", p)
+		}
+	}
+	for _, p := range []string{"/root/shop", "/home/ada/shop", "/opt/shop", "/srv/www/shop", "/shop", "/var/www/shop"} {
+		if SharedFolder(p) {
+			t.Errorf("%s is shared", p)
+		}
+	}
+}

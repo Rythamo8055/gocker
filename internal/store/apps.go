@@ -120,6 +120,13 @@ func (s *Store) UpdateApp(ctx context.Context, a core.App) error {
 	return err
 }
 
+// LinkApp saves where the code of an app comes from, which UpdateApp leaves alone.
+func (s *Store) LinkApp(ctx context.Context, a core.App) error {
+	_, err := s.DB.ExecContext(ctx, `UPDATE apps SET source=?, repo_id=?, branch=?, root_dir=?, auto_deploy=?, watch=?, compose=?, updated_at=?, tag_seen=CASE WHEN tag_pattern=? THEN tag_seen ELSE '' END, tag_pattern=? WHERE id=?`,
+		a.Source, nullable(a.RepoID), a.Branch, a.RootDir, a.AutoDeploy, a.Watch, composeJSON(a), core.Now(), a.TagPattern, a.TagPattern, a.ID)
+	return err
+}
+
 // SetEnd saves when an app ends by itself, and since when it is stopped for that.
 func (s *Store) SetEnd(ctx context.Context, appID string, at, told int64) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE apps SET ends_at=?, ends_told=? WHERE id=?`, at, told, appID)

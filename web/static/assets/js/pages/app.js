@@ -34,6 +34,7 @@ import { endsCard, endsNote } from './ends.js';
 import { askNote } from './ask.js';
 import { previewNote, previewsCard } from './previews.js';
 import { processNote, processesCard } from './processes.js';
+import { repositoryCard } from './repository.js';
 import { sender, codeNotes } from '../send.js';
 
 const HERE = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -452,12 +453,12 @@ export default async function app({ params, signal, refresh }) {
       }, { kind: 's danger' })))));
   }
 
-  // The compose file of an app that has no repository.
+  // The compose file that Gocker holds, for an app that does not take it from a repository.
   async function fileCard(msg) {
-    if (a.source !== 'compose') return null;
+    if (a.source !== 'compose' && !(kin && a.source === 'git' && !a.compose.file)) return null;
     const { text } = await get(`/apps/${id}/compose`, { signal }).catch((e) => ({ text: null, e }));
     const area = coded(field('text', 'compose.yaml', { rows: 18, mono: true, value: text || '', disabled: locked || text === null }), 'yaml');
-    return card(t('Compose file', 'Compose dosyası'), h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, kin ? t('Gocker uses this copy. The file in the folder {0} is not changed.', 'Gocker bu kopyayı kullanır. {0} klasöründeki dosya değişmez.', a.compose.folder) : t('What runs, and which folders are kept. Stored encrypted.', 'Neyin çalışacağı ve hangi klasörlerin saklanacağı burada yazar. Şifreli saklanır.')),
+    return card(t('Compose file', 'Compose dosyası'), h('p', { class: 'muted', style: 'margin-bottom:.8rem' }, kin ? (a.source === 'git' ? t('Gocker uses this copy, not a compose file of the repository.', 'Gocker bu kopyayı kullanır, depodaki bir compose dosyasını değil.') : t('Gocker uses this copy. The file in the folder {0} is not changed.', 'Gocker bu kopyayı kullanır. {0} klasöründeki dosya değişmez.', a.compose.folder)) : t('What runs, and which folders are kept. Stored encrypted.', 'Neyin çalışacağı ve hangi klasörlerin saklanacağı burada yazar. Şifreli saklanır.')),
       locked || text === null ? h('div', { class: 'stack' }, area, locked && lockedNote()) : form({ guard: true, names: { composeText: 'text' }, onsubmit: async (v) => { const r = await put(`/apps/${id}/compose`, { text: v.text }); toast(t('Saved', 'Kaydedildi')); if (r.needsDeploy) needsPublish(msg); } }, area));
   }
 
@@ -470,7 +471,7 @@ export default async function app({ params, signal, refresh }) {
     tell();
     const fixed = locked || a.fromFile.includes('volumes');
     const configs = manage && !multi && await configCard(id, { proc, locked, lockedNote, saved: (need) => need && needsPublish(msg) }, signal);
-    const rules = manage && own && await releaseCard(id, signal), hook = manage && own && !kin && !a.preview.of && a.source !== 'upload' && await hookCard(a, signal), previews = manage && git && !kin && !a.preview.of && await previewsCard(a, signal), projects = await allProjects(signal);
+    const rules = manage && own && await releaseCard(id, signal), hook = manage && own && (!kin || git) && !a.preview.of && a.source !== 'upload' && await hookCard(a, signal), previews = manage && git && !kin && !a.preview.of && await previewsCard(a, signal), projects = await allProjects(signal);
     const size = manage && !proc && !multi && a.copiesMax === 0 ? await sizeCard(a, database, signal) : null;
     const [moving, old, file, machines, parts] = manage && !proc ? await Promise.all([movingCard(), leftCard(), fileCard(msg), machinesCard(), multi ? get(`/apps/${id}/services`, { signal }).then((r) => r.items).catch(() => []) : null]) : [];
     // Rarely needed, so it is closed at first; a mistake in there opens it.
@@ -488,7 +489,7 @@ export default async function app({ params, signal, refresh }) {
       more(t('How it is built and started', 'Nasıl hazırlanıp başlatılsın'),
         git && field('tagPattern', t('Only new Git tags', 'Yalnızca yeni Git etiketleri'), { value: a.tagPattern, mono: true, disabled: locked, placeholder: 'v*', help: t('Leave it empty and everything new on the branch counts. With v*, only a new tag such as v1.4.0 is a new version, and the one with the highest number wins.', 'Boş bırakırsanız daldaki her yenilik sayılır. v* yazarsanız yalnızca v1.4.0 gibi yeni bir etiket yeni sürüm olur ve en yüksek numaralı etiket geçerlidir.') }),
         git && field('watch', t('Folders this app is built from', 'Uygulamanın hazırlandığı klasörler'), { value: a.watch.join(', '), mono: true, disabled: locked, placeholder: 'packages/shared', help: t('For a repository with several apps: new code is published by itself only when something changed in these folders, in the folder of the app or in a file at the top. Separate them with commas. Empty: Gocker decides by what the build can see.', 'Birden fazla uygulaması olan depolar için: yeni kod, yalnızca bu klasörlerde, uygulamanın kendi klasöründe ya da en üstteki bir dosyada bir şey değiştiyse kendiliğinden yayınlanır. Virgülle ayırın. Boşsa Gocker, hazırlama sırasında görülebilen dosyalara göre karar verir.') }),
-        multi && code && field('composeFile', t('Compose file', 'Compose dosyası'), { value: a.compose.file, mono: true, disabled: locked, placeholder: 'compose.yaml', help: t('Only when it has another name, such as docker-compose.prod.yml.', 'Yalnızca adı farklıysa, örneğin docker-compose.prod.yml.') }),
+        multi && code && field('composeFile', t('Compose file', 'Compose dosyası'), { value: a.compose.file, mono: true, disabled: locked, placeholder: kin ? undefined : 'compose.yaml', help: kin ? t('Empty = the one that Gocker has, see “Compose file” below. With a name, the one in the repository counts.', 'Boş = Gocker’ın elindeki, aşağıdaki “Compose dosyası” bölümüne bakın. Bir ad yazarsanız depodaki geçerli olur.') : t('Only when it has another name, such as docker-compose.prod.yml.', 'Yalnızca adı farklıysa, örneğin docker-compose.prod.yml.') }),
         code && !proc && !multi && h('div', { class: 'cols' }, field('buildMethod', t('How it is built', 'Nasıl hazırlansın'), { value: a.buildMethod, options: [['auto', t('Gocker decides', 'Gocker karar versin')], ['dockerfile', t('With my Dockerfile', "Benim Dockerfile'ımla")]] }), field('dockerfile', 'Dockerfile', { value: a.dockerfile, mono: true })),
         code && !multi && field('buildCmd', t('Build command', 'Hazırlama komutu'), { value: a.buildCmd, mono: true, disabled: locked }), !multi && field('runCmd', t('Start command', 'Başlatma komutu'), { value: a.runCmd, mono: true, disabled: locked, help: own && t('Empty = the usual one.', 'Boş = olağan komut.') }),
         own && !multi && field('beforeCmd', t('Command before a new version', 'Yeni sürümden önceki komut'), { mono: true, value: a.beforeCmd, disabled: locked, help: t('Optional. Runs once inside each new version before visitors get it, for example to update the database. If it fails, the version that is online stays. That one keeps running meanwhile, so it must cope with the changes.', 'İsteğe bağlı. Her yeni sürümün içinde, ziyaretçiler onu görmeden önce bir kez çalışır; örneğin veritabanını günceller. Hata verirse yayındaki sürüm yerinde kalır. O sürüm bu sırada çalışmayı sürdürür, bu yüzden yapılan değişikliklerle de çalışabilmelidir.') })),
@@ -505,7 +506,7 @@ export default async function app({ params, signal, refresh }) {
       !database && data.bring.length > 0 && running && h('details', { style: 'margin-top:1rem' }, h('summary', null, t('Put existing files into them', 'Var olan dosyaları içlerine koyun')), bringing()));
     const groups = [
       ['general', t('General', 'Genel'), [general, size, own && a.driver === 'docker' && !database && !a.preview.of && processesCard(a, data.processes, refresh)]],
-      ['publishing', t('Publishing', 'Yayınlama'), [file, manage && code && !multi && appFileCard(a), configs, rules, hook, previews]],
+      ['publishing', t('Publishing', 'Yayınlama'), [manage && kin && repositoryCard(a, { locked, lockedNote }, signal, refresh), file, manage && code && !multi && appFileCard(a), configs, rules, hook, previews]],
       ['storage', t('Storage and data', 'Depolama ve veriler'), [storage, manage && foldersCard(a, data.folders, (need) => need && needsPublish(msg)), manage && a.driver === 'docker' && a.currentDeploymentId && can('backups.manage') && takeoutCard(a), manage && can('backups.manage') && testDataCard(a, signal)]],
       ['moving', t('Copying and moving', 'Kopyalama ve taşıma'), [manage && own && !locked && !kin && !a.preview.of && can('apps.create') && copyCard(a, projects), manage && !kin && !a.preview.of && own && can('settings.manage') && ['image', 'template', 'compose'].includes(a.source) && saveCard(a), machines, moving, old]],
       ['end', t('End', 'Son'), [manage && own && !kin && !a.preview.of && endsCard(a, refresh), card(t('Delete this app', 'Bu uygulamayı sil'), h('div', { class: 'between' }, h('p', { class: 'muted' }, kin ? t('Gocker forgets it. Its containers and data stay as they are.', 'Gocker onu unutur. Konteynerleri ve verileri olduğu gibi kalır.') : t('Stops it and removes its versions and addresses.', 'Durdurur, sürümlerini ve adreslerini kaldırır.')), btn(t('Delete', 'Sil'), remove, { kind: 'danger', icon: 'trash' })))]],

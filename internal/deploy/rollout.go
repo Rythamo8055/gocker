@@ -421,9 +421,7 @@ func (r *rollout) build(ctx context.Context) error {
 		commit, err = r.s.o.Source.Checkout(ctx, r.app.RepoID, r.d.Branch, r.d.CommitSHA, dir, r.log)
 	}
 	if err != nil {
-		return plain(err, "checkout_failed", core.T(
-			"We could not get the code. Check that the repository is still connected and that the branch exists.",
-			"Kod alınamadı. Deponun hâlâ bağlı olduğunu ve dalın var olduğunu kontrol edin."))
+		return plain(err, "checkout_failed", cannotGetCode)
 	}
 	r.d.CommitSHA, r.d.CommitMessage, r.d.CommitAuthor = commit.SHA, cut(commit.Message, 200), cut(commit.Author, 100)
 	if r.app.Source == core.SourceGit {
@@ -433,6 +431,10 @@ func (r *rollout) build(ctx context.Context) error {
 	}
 	return r.make(ctx, dir)
 }
+
+var cannotGetCode = core.T(
+	"We could not get the code. Check that the repository is still connected and that the branch exists.",
+	"Kod alınamadı. Deponun hâlâ bağlı olduğunu ve dalın var olduğunu kontrol edin.")
 
 // make turns the code in dir into an artifact.
 func (r *rollout) make(ctx context.Context, dir string) (err error) {
@@ -466,8 +468,14 @@ func (r *rollout) make(ctx context.Context, dir string) (err error) {
 			return err
 		}
 	}
+	text := ""
+	if r.app.Source == core.SourceGit && r.app.Driver == core.DriverCompose && r.app.HoldsCompose() {
+		if text, err = r.s.st.ComposeText(ctx, r.app.ID); err != nil {
+			return err
+		}
+	}
 	r.d.Artifact, err = r.produce(ctx, core.BuildRequest{
-		App: r.app, DeploymentID: r.d.ID, Number: r.d.Number, Dir: dir, Env: env, Secrets: secrets, SecretsMark: mark, Adopt: r.adopted(),
+		App: r.app, DeploymentID: r.d.ID, Number: r.d.Number, Dir: dir, Env: env, Secrets: secrets, SecretsMark: mark, Adopt: r.adopted(), ComposeText: text,
 	})
 	return err
 }

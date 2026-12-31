@@ -364,6 +364,8 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.GET("/compose/found", httpx.Need(core.CapHostRun), s.foundProjects)
 	api.GET("/apps/:id/compose", s.getCompose)
 	api.PUT("/apps/:id/compose", s.putCompose)
+	api.PUT("/apps/:id/repository", s.putRepository)
+	api.DELETE("/apps/:id/repository", s.deleteRepository)
 	api.GET("/apps/:id/services", s.appServices)
 	api.POST("/apps/:id/processes", httpx.Need(core.CapAppsCreate), s.addProcess)
 	api.POST("/apps/:id/copy", httpx.Need(core.CapAppsCreate), s.duplicateApp)

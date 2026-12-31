@@ -104,6 +104,7 @@ type project struct {
 	root    string // the folder of the compose file
 	file    string // the compose file, as the workshop sees it
 	kept    bool   // existed before
+	text    string // the compose file of one that existed before, when the panel holds it
 	env     map[string]string
 	envArgs []string
 }
@@ -136,12 +137,16 @@ func (c *Compose) connect(ctx context.Context) (*engine, string, error) {
 }
 
 // place finds out where the files of an app lie, and makes the place when it is new.
-func (c *Compose) place(ctx context.Context, e *engine, panel string, app core.App, file string, env map[string]string) (*project, error) {
+func (c *Compose) place(ctx context.Context, e *engine, panel string, app core.App, v packed, env map[string]string) (*project, error) {
 	p := &project{app: app, name: projectName(app), env: env}
 	if app.Compose.Project != "" {
-		p.kept, p.dir, p.root, p.file = true, app.Compose.Folder, app.Compose.Folder, workDir+"/compose.yaml"
+		p.kept, p.dir, p.root, p.file, p.text = true, app.Compose.Folder, app.Compose.Folder, workDir+"/compose.yaml", v.Text
+		if v.Code && v.Text == "" {
+			p.file = path.Join(p.root, v.File)
+		}
 		return p, nil
 	}
+	file := v.File
 	if _, err := e.ensureVolume(ctx, panel, app.ID, compose.FilesStore); err != nil {
 		return nil, c.d.engineError(err)
 	}
@@ -169,11 +174,7 @@ func (c *Compose) filesDir(ctx context.Context, e *engine, appID string) (string
 // fill brings the files of a version into the workshop.
 func (w *workshop) fill(ctx context.Context, p *project, tree string, c contents, log io.Writer) error {
 	if p.kept {
-		raw, err := readPacked(tree, "compose.yaml")
-		if err != nil {
-			return err
-		}
-		if err := w.put(ctx, "", note{"compose.yaml", raw}, note{"env", envFile(p.env)}); err != nil {
+		if err := w.put(ctx, "", note{"compose.yaml", []byte(p.text)}, note{"env", envFile(p.env)}); err != nil {
 			return err
 		}
 		if w.run(ctx, "test", nil, nil, nil, "test", "-f", path.Join(p.root, ".env")) == nil {
@@ -182,8 +183,7 @@ func (w *workshop) fill(ctx context.Context, p *project, tree string, c contents
 		p.envArgs = append(p.envArgs, "--env-file", workDir+"/env")
 		return nil
 	}
-	lines := func(l []string) []byte { return []byte(strings.Join(l, "\n") + "\n") }
-	if err := w.put(ctx, tree, note{"dirs", lines(append([]string{}, c.dirs...))}, note{"files", lines(c.files)}, note{"env", envFile(p.env)}); err != nil {
+	if err := w.put(ctx, tree, note{"dirs", lines(c.dirs)}, note{"files", lines(c.files)}, note{"env", envFile(p.env)}); err != nil {
 		return err
 	}
 	own := "no"
@@ -266,7 +266,12 @@ func (c *Compose) Build(ctx context.Context, r core.BuildRequest, log io.Writer)
 		return "", errBuildFailed.With(errInvalidSpec)
 	}
 	var images packed
-	if err = pack(ctx, r.Dir, base+".tar.gz", log); err == nil {
+	if r.App.Compose.Project != "" && r.App.HasCode() {
+		err = packFolder(ctx, r.Dir, r.App.RootDir, base+".tar.gz", log)
+	} else {
+		err = pack(ctx, r.Dir, base+".tar.gz", log)
+	}
+	if err == nil {
 		images, err = c.build(ctx, r, base, log)
 	}
 	if err == nil {
@@ -337,7 +342,17 @@ func (c *Compose) build(ctx context.Context, r core.BuildRequest, base string, l
 		return v, err
 	}
 	if r.App.Compose.Project != "" {
-		v.File = "compose.yaml"
+		v.File, v.Text, v.Code = "compose.yaml", r.ComposeText, r.App.HasCode()
+		if v.Code && v.Text == "" {
+			v.File, err = have.findFile("", r.App.Compose.File)
+		} else if v.Text == "" {
+			var raw []byte
+			raw, err = readPacked(base+".tar.gz", v.File)
+			v.Text = string(raw)
+		}
+		if err != nil {
+			return v, err
+		}
 	} else if v.File, err = have.findFile(r.App.RootDir, r.App.Compose.File); err != nil {
 		return v, err
 	}
@@ -345,19 +360,30 @@ func (c *Compose) build(ctx context.Context, r core.BuildRequest, base string, l
 	if err != nil {
 		return v, err
 	}
-	p, err := c.place(ctx, e, panel, r.App, v.File, r.Env)
+	p, err := c.place(ctx, e, panel, r.App, v, r.Env)
 	if err != nil {
 		return v, err
 	}
 	var mounts []mount // the files of a running version are not touched yet
 	if p.kept {
-		mounts = append(mounts, mount{Type: "bind", Source: p.dir, Target: p.dir, ReadOnly: true})
+		at := p.dir
+		if v.Code {
+			at = theirDir
+		}
+		mounts = append(mounts, mount{Type: "bind", Source: p.dir, Target: at, ReadOnly: true})
 	}
 	w, err := c.d.openWorkshop(ctx, e, panel, log, mounts...)
 	if err != nil {
 		return v, err
 	}
 	defer w.close(ctx)
+	if v.Code {
+		if err := w.view(ctx, p, base+".tar.gz", have, log); err != nil {
+			return v, err
+		}
+	} else if p.kept {
+		v.Over, _ = w.laid(ctx, p)
+	}
 	if err := w.fill(ctx, p, base+".tar.gz", have, log); err != nil {
 		return v, err
 	}
@@ -401,6 +427,11 @@ func (c *Compose) build(ctx context.Context, r core.BuildRequest, base string, l
 	}
 	if len(builds) == 0 {
 		return v, nil
+	}
+	if v.Code {
+		if err := w.onlyCode(ctx, p, f, log); err != nil {
+			return v, err
+		}
 	}
 	if err := writeJSON(base+".json", v); err != nil { // so that the images are found again when Gocker is ended meanwhile
 		return v, err
@@ -483,11 +514,16 @@ func (c *Compose) StartLogged(ctx context.Context, s core.InstanceSpec, log io.W
 	for _, x := range s.Env {
 		env[x.Key] = x.Value
 	}
-	p, err := c.place(ctx, e, panel, s.App, v.File, env)
+	if s.App.Compose.Project != "" && !v.Code && v.Text == "" { // from an older Gocker
+		if v.Text, err = c.FileOf(s.Artifact); err != nil {
+			return core.Instance{}, err
+		}
+	}
+	p, err := c.place(ctx, e, panel, s.App, v, env)
 	if err != nil {
 		return core.Instance{}, err
 	}
-	files := mount{Type: "bind", Source: p.dir, Target: p.dir, ReadOnly: true}
+	files := mount{Type: "bind", Source: p.dir, Target: p.dir, ReadOnly: !v.Code}
 	if !p.kept {
 		files = mount{Type: "volume", Source: volumeName(s.App.ID, compose.FilesStore), Target: p.dir}
 	}
@@ -499,7 +535,28 @@ func (c *Compose) StartLogged(ctx context.Context, s core.InstanceSpec, log io.W
 	if err != nil {
 		return core.Instance{}, err
 	}
-	defer w.close(ctx)
+	defer func() { w.close(ctx) }()
+	if v.Code {
+		if err := w.lay(ctx, p, base+".tar.gz", have, s.DeploymentID, log); err != nil {
+			return core.Instance{}, err
+		}
+	} else if p.kept {
+		by, over := w.laid(ctx, p)
+		if over && v.Over == "" {
+			fmt.Fprintf(log, "The repository was unlinked after this version, so it runs with the files that are in the folder now. What the repository had replaced is kept in %s/before.\n", ownDir)
+		} else if by != "" && !over { // the only other time that we may write there
+			files.ReadOnly = false
+			open, err := c.d.openWorkshop(ctx, e, panel, log, files)
+			if err != nil {
+				return core.Instance{}, err
+			}
+			w.close(ctx)
+			w = open
+			if err := w.leave(ctx, p, v.Over, s.DeploymentID, log); err != nil {
+				return core.Instance{}, err
+			}
+		}
+	}
 	if err := w.fill(ctx, p, base+".tar.gz", have, log); err != nil {
 		return core.Instance{}, err
 	}

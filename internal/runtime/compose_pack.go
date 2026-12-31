@@ -30,6 +30,11 @@ type packed struct {
 	File   string            `json:"file"`   // the compose file inside the archive
 	Images map[string]string `json:"images"` // what every service runs
 	Built  []string          `json:"built"`  // services whose image was built here
+
+	// Only of a project that existed before.
+	Code bool   `json:"code,omitempty"` // the files belong into its folder
+	Text string `json:"text,omitempty"` // the compose file, when it is not among them
+	Over string `json:"over,omitempty"` // the version with code whose files lay there when this one was made
 }
 
 var artifactPattern = lazyre.New(`^compose/([A-Za-z0-9][A-Za-z0-9_-]{0,63})/([A-Za-z0-9][A-Za-z0-9_-]{0,63})$`)
@@ -77,6 +82,28 @@ func pack(ctx context.Context, dir, file string, log io.Writer) error {
 		return err
 	}
 	defer root.Close()
+	return packRoot(ctx, root, file, log, ".gocker-files")
+}
+
+// packFolder stores one folder of the code in dir, "" for all of it.
+func packFolder(ctx context.Context, dir, folder, file string, log io.Writer) error {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if folder != "" {
+		all := root
+		if root, err = all.OpenRoot(filepath.FromSlash(folder)); err != nil { // also when it is a link that leads out
+			return core.Bad("rootDir", "no_folder", core.Tf("There is no folder “%s” in this version of the code.", "Kodun bu sürümünde “%s” klasörü yok.", folder)).With(err)
+		}
+		defer root.Close()
+	}
+	return packRoot(ctx, root, file, log, ownDir)
+}
+
+// packRoot leaves out what we would put there ourselves.
+func packRoot(ctx context.Context, root *os.Root, file string, log io.Writer, ours string) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
@@ -91,7 +118,7 @@ func pack(ctx context.Context, dir, file string, log io.Writer) error {
 	go func() {
 		tw := tar.NewWriter(pw)
 		err := writeTree(ctx, tw, root, func(rel string, _ bool) (bool, bool) {
-			return isGit(rel) || rel == ".gocker-files" || strings.ContainsAny(rel, "\n\r"), false
+			return isGit(rel) || rel == ours || strings.ContainsAny(rel, "\n\r"), false
 		})
 		if err == nil {
 			err = tw.Close()

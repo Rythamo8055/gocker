@@ -212,7 +212,7 @@ func (s *Service) putCompose(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if app.Source != core.SourceCompose {
+	if !app.HoldsCompose() {
 		httpx.Fail(c, core.Conflict("in_repository", core.T("The compose file of this app lies in its repository. Change it there.", "Bu uygulamanın compose dosyası deposunda duruyor. Orada değiştirin.")))
 		return
 	}
