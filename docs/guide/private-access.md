@@ -90,7 +90,7 @@ Good to know:
 
 Good to know:
 
-- **Let somebody else in:** add `--access-grant` and the e-mail address of their zrok account to the line that makes the private share.
+- **Let somebody else in:** for a share that already exists, run `zrok2 modify share <your share name> --add-access-grant <their e-mail>`. To add the grant when you make the share, put `--access-grant <their e-mail>` on the `zrok2 create share` line.
 - **Your own zrok server:** run `zrok2 config set apiEndpoint` with its address before you connect.
 - Whoever runs the zrok service can read what passes through a public share.
 
