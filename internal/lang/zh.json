@@ -4097,7 +4097,7 @@
 "The app was stopped while its files were copied, so the copy is consistent. Its settings and variables are not in here: they are part of the panel backup.": "复制文件时应用处于停止状态，所以备份内容完整一致。它的设置和变量不在里面：它们属于面板备份。",
 "The app with its data, in a form that runs on any Docker without Gocker.": "包含应用及其数据的格式，无需 Gocker 即可在任何 Docker 上运行。",
 "The app {0} is not on the panel, and the file does not say where it comes from (repo, image or template). An app from a folder or with a compose file of its own has to be made first: gocker create {0} . Nothing was changed.": "应用 {0} 不在面板上，且文件中没有说明它来自哪里（repo、image 或 template）。来自文件夹或带有独立 compose 文件的应用必须先创建：gocker create {0} 。未做任何更改。",
-"The app “{0}” lays the files of its repository into the same folder. Two apps cannot do that.": "应用“{0}”也把它的仓库文件放入同一个文件夹。两个应用不能这样做。",
+"The app “{0}” already lays the files of its repository into this folder, or into one above or inside it. Two apps cannot do that.": "应用“{0}”已经把它的仓库文件放入这个文件夹，或者它的上级或内部文件夹。两个应用不能这样做。",
 "The app's data was not changed.": "应用的数据没有改变。",
 "The app's own machine makes this version: its processor ({0}) is of another kind than that of the machine chosen for it ({1}).": "此版本由应用自己的机器制作：它的处理器（{0}）与所选机器的处理器（{1}）类型不同。",
 "The apps come up one after another. You can leave this page.": "应用会逐个启动。您可以离开此页面。",

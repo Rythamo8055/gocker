@@ -575,6 +575,9 @@ func TestRealAdoptRepository(t *testing.T) {
 	var made []string
 	t.Cleanup(func() {
 		run("compose", "-p", name, "down", "-v", "--rmi", "all")
+		if out, err := exec.Command("docker", "run", "--rm", "-v", dir+":/x", "nginx:1.29-alpine", "rm", "-rf", "/x/"+ownDir).CombinedOutput(); err != nil {
+			t.Errorf("what we keep there belongs to root and stays: %v\n%s", err, out)
+		}
 		for _, a := range made {
 			_ = c.RemoveArtifact(bg, a)
 		}

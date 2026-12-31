@@ -43,7 +43,7 @@ type folder struct {
 	over   bool              // the machine has had the folder to itself since then
 	was    map[string]string // those files, and what they were when we laid them
 	is     map[string]spot
-	links  []string            // folders of the version that are links here
+	links  []string            // folders of the version, or above our files, that are links here
 	inside map[string][]string // what is in a folder that stands where a file belongs
 	before map[string]bool     // what we have kept from the time before
 }
@@ -242,9 +242,10 @@ func (f folder) plan(v version) (plan, error) {
 // undo works out how the folder gets back what it held before the first version from a repository.
 func (f folder) undo() plan {
 	pl := plan{}
+	f = f.solid()
 	for _, p := range slices.Sorted(maps.Keys(f.was)) {
 		switch at := f.is[p]; {
-		case at.sum == "":
+		case at.sum == "" || f.under(p):
 		case at.sum == f.was[p]:
 			pl.drop = append(pl.drop, p)
 		case f.before[p] || f.mine(p):
@@ -256,6 +257,9 @@ func (f folder) undo() plan {
 	for _, p := range slices.Sorted(maps.Keys(f.before)) {
 		_, ours := f.was[p]
 		switch at := f.is[p]; {
+		case f.under(p): // the machine has moved that folder elsewhere since
+			pl.left = append(pl.left, p)
+			continue
 		case at.kind == 'D' && f.clears(p):
 			pl.clear = append(pl.clear, p)
 		case at.kind == 'D' || at.kind == 'X':
@@ -270,9 +274,10 @@ func (f folder) undo() plan {
 }
 
 // leave works out what becomes of our files when a version without code starts. One that was made with those that lie
-// there goes on with them. Any other one is from before them and gets back what stood there.
-func (f folder) leave(over string) (how string, pl plan) {
-	if f.by == over {
+// there goes on with them, and so does every one once the repository is unlinked. Any other one is from before them and
+// gets back what stood there.
+func (f folder) leave(over string, unlinked bool) (how string, pl plan) {
+	if unlinked || f.by == over {
 		return "over", plan{}
 	}
 	if pl = f.undo(); len(pl.back) < len(f.before) { // something else stands there now, so what we have kept stays
@@ -297,6 +302,9 @@ fi
 while IFS= read -r d; do
   if [ -L "$d" ]; then say l "$d"; elif [ -d "$d" ]; then say D "$d"; elif [ -f "$d" ]; then printf '%s\n' "$d" >> $W/was; elif [ -e "$d" ]; then say X "$d"; fi
 done < $W/dirs
+sort -u $W/was $W/before | awk -F/ '{ d = ""; for (i = 1; i < NF; i++) { d = d $i; if (!(d in seen)) { seen[d]; print d }; d = d "/" } }' | while IFS= read -r d; do
+  if [ -L "$d" ]; then say l "$d"; fi
+done
 sort -u $W/files $W/was $W/before | while IFS= read -r f; do
   if [ -L "$f" ]; then say k "$(printf 'link %s' "$(readlink "$f")" | sha256sum | cut -c1-64)  $f"
   elif [ -d "$f" ]; then say D "$f"; find "./$f" ! -type d | sed -n '1,1000s|^\./|c |p'
@@ -309,7 +317,8 @@ if [ -s $W/regular ]; then xargs -0 sha256sum -- < $W/regular > $W/sums; sed 's/
 // layScript carries out a plan. What is replaced is kept first, and until everything lies there the old files and the new
 // ones count as ours, so that nothing is lost sight of when the machine goes off in the middle of it. Afterwards the
 // folder is ours to look after (lay), as it was before us (back), the machine's own until this version starts again
-// (over) or the machine's own for good (own).
+// (over) or the machine's own for good (own). What was changed on the machine is kept in a new place every time: after a
+// start that was cut off, the file that stands there is no longer the one that was changed.
 const layScript = `set -e
 umask 022
 W=` + workDir + `
@@ -318,8 +327,9 @@ cd "$1"
 [ ! -L $s ] || rm -f $s
 mkdir -p $s; chmod 700 $s
 keep() { [ -s "$1" ] || return 0; mkdir -p "$2"; tar -cf $W/kept.tar -T "$1"; tar -xpf $W/kept.tar -C "$2"; rm -f $W/kept.tar; }
+free() { p=$1; while [ -e "$p" ]; do p=$p$2; done; printf '%s\n' "$p"; }
 keep $W/first $s/before
-keep $W/again "$s/replaced/$3"
+keep $W/again "$(free "$s/replaced/$3" -again)"
 own() { printf '%s\n' "$1" > $s/app.new; mv -f $s/app.new $s/app; }
 if [ "$4" = lay ]; then own "$2 $3"; cp $W/both $s/files.new; mv -f $s/files.new $s/files; cat $W/fresh >> $s/dirs; fi
 [ ! -s $W/drop ] || tr '\n' '\0' < $W/drop | xargs -0 rm -f --
@@ -340,9 +350,8 @@ over) own "$2 $3 over";;
 own)
   rm -f $s/files $s/app $s/dirs
   if [ -d $s/before ]; then
-    mkdir -p $s/replaced; to=$s/replaced/$3
-    while [ -e "$to" ]; do to=$to-before; done
-    mv $s/before "$to"
+    mkdir -p $s/replaced
+    mv $s/before "$(free "$s/replaced/$3" -before)"
   fi;;
 esac
 `
@@ -432,7 +441,9 @@ func readFolder(text string) (folder, error) {
 		case "b":
 			f.before[name] = true
 		case "l":
-			f.links = append(f.links, name)
+			if !slices.Contains(f.links, name) {
+				f.links = append(f.links, name)
+			}
 		case "D":
 			f.is[name], in = spot{kind: 'D'}, name
 		case "X":
@@ -566,12 +577,12 @@ func (w *workshop) lay(ctx context.Context, p *project, tree string, c contents,
 }
 
 // leave starts a version without code where our files lie.
-func (w *workshop) leave(ctx context.Context, p *project, over, deployment string, log io.Writer) error {
+func (w *workshop) leave(ctx context.Context, p *project, over string, unlinked bool, deployment string, log io.Writer) error {
 	f, err := w.folder(ctx, p.root, version{}, log)
 	if err != nil || f.app != p.app.ID {
 		return err
 	}
-	how, pl := f.leave(over)
+	how, pl := f.leave(over, unlinked)
 	if how == "over" {
 		deployment = f.by
 	} else {
@@ -582,17 +593,17 @@ func (w *workshop) leave(ctx context.Context, p *project, over, deployment strin
 
 // laid tells which version of the app has laid files into the folder, "" for none, and whether the machine has had the
 // folder to itself since then.
-func (w *workshop) laid(ctx context.Context, p *project) (by string, over bool) {
+func (w *workshop) laid(ctx context.Context, p *project) (by string, over bool, err error) {
 	var out limited
-	const script = `[ ! -L "$1" ] && [ -f "$1/files" ] && head -n 1 "$1/app"`
-	if w.sh(ctx, "looking for our files", script, &out, nil, path.Join(p.root, ownDir)) != nil {
-		return "", false
+	const script = `if [ ! -L "$1" ] && [ -f "$1/files" ] && [ -f "$1/app" ]; then head -n 1 "$1/app"; fi`
+	if err := w.sh(ctx, "looking for our files", script, &out, nil, path.Join(p.root, ownDir)); err != nil {
+		return "", false, errWorkshop.With(err)
 	}
 	app, by, over := owner(out.String())
 	if app != p.app.ID {
-		return "", false
+		return "", false, nil
 	}
-	return by, over
+	return by, over, nil
 }
 
 // view lays a version beside what only the machine has, without changing anything on it.

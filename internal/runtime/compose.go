@@ -382,7 +382,9 @@ func (c *Compose) build(ctx context.Context, r core.BuildRequest, base string, l
 			return v, err
 		}
 	} else if p.kept {
-		v.Over, _ = w.laid(ctx, p)
+		if v.Over, _, err = w.laid(ctx, p); err != nil {
+			return v, err
+		}
 	}
 	if err := w.fill(ctx, p, base+".tar.gz", have, log); err != nil {
 		return v, err
@@ -541,10 +543,15 @@ func (c *Compose) StartLogged(ctx context.Context, s core.InstanceSpec, log io.W
 			return core.Instance{}, err
 		}
 	} else if p.kept {
-		by, over := w.laid(ctx, p)
-		if over && v.Over == "" {
+		by, over, err := w.laid(ctx, p)
+		if err != nil {
+			return core.Instance{}, err
+		}
+		unlinked := !s.App.HasCode()
+		if by != "" && v.Over == "" && (over || unlinked) {
 			fmt.Fprintf(log, "The repository was unlinked after this version, so it runs with the files that are in the folder now. What the repository had replaced is kept in %s/before.\n", ownDir)
-		} else if by != "" && !over { // the only other time that we may write there
+		}
+		if by != "" && !over { // the only other time that we may write there
 			files.ReadOnly = false
 			open, err := c.d.openWorkshop(ctx, e, panel, log, files)
 			if err != nil {
@@ -552,7 +559,7 @@ func (c *Compose) StartLogged(ctx context.Context, s core.InstanceSpec, log io.W
 			}
 			w.close(ctx)
 			w = open
-			if err := w.leave(ctx, p, v.Over, s.DeploymentID, log); err != nil {
+			if err := w.leave(ctx, p, v.Over, unlinked, s.DeploymentID, log); err != nil {
 				return core.Instance{}, err
 			}
 		}

@@ -133,11 +133,16 @@ func (y *yard) layTree(deployment, tree string) plan {
 // leave starts a version without code, made when the files of the version over lay there.
 func (y *yard) leave(deployment, over string) plan {
 	y.t.Helper()
+	return y.leaveAs(deployment, over, false)
+}
+
+func (y *yard) leaveAs(deployment, over string, unlinked bool) plan {
+	y.t.Helper()
 	f := y.look(version{})
 	if f.app == "" || f.over {
 		return plan{}
 	}
-	how, pl := f.leave(over)
+	how, pl := f.leave(over, unlinked)
 	if how == "over" {
 		deployment = f.by
 	}
@@ -305,6 +310,14 @@ func TestFolderUnlinked(t *testing.T) {
 		t.Error("what the first repository had replaced is gone")
 	}
 
+	// Unlinked, the files stay for a version from before the repository too, also when no other one has started since.
+	y.lay("dep_4", map[string]string{"a": "4", "b": "4"})
+	y.leaveAs("dep_0", "", true)
+	y.has("an old version after unlinking", map[string]string{"a": "4", "b": "4", "data": "live"})
+	if f := y.look(version{}); !f.over || y.read(".gocker/before/b") != "by hand" {
+		t.Errorf("not left to the machine: %v, before %q", f.over, y.read(".gocker/before/b"))
+	}
+
 	// The files of another app are not ours either.
 	y.lay("dep_5", map[string]string{"a": "5"})
 	if f := y.look(version{}); !f.stale("app_2", "dep_5") || f.stale("app_1", "dep_5") || f.stale("app_1", "") {
@@ -396,6 +409,78 @@ func TestFolderWithLinks(t *testing.T) {
 	}
 	if y.read("compose.yaml") != "2" || y.read("settings.json") != "mine" {
 		t.Errorf("%q %q", y.read("compose.yaml"), y.read("settings.json"))
+	}
+}
+
+// Somebody moves a folder with our files to another disk and leaves a link in its place. Nothing behind it is touched, and
+// neither the next version nor the one from before the repository stumbles over it.
+func TestFolderMovedBehindLink(t *testing.T) {
+	disk := func(y *yard) string {
+		t.Helper()
+		to := filepath.Join(t.TempDir(), "conf")
+		if err := os.Rename(filepath.Join(y.top, "conf"), to); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(to, filepath.Join(y.top, "conf")); err != nil {
+			t.Skip(err)
+		}
+		return to
+	}
+	same := func(when, dir string) {
+		t.Helper()
+		(&yard{t: t, top: dir}).has(when, map[string]string{"a": "1", "b": "1", "sub/c": "1"})
+	}
+	files := map[string]string{"compose.yaml": "1", "conf/a": "1", "conf/b": "1", "conf/sub/c": "1"}
+
+	y := newYard(t, map[string]string{"compose.yaml": "old", "conf/a": "old", "conf/sub/c": "old"})
+	y.lay("dep_1", files)
+	there := disk(y)
+	pl := y.leave("dep_0", "")
+	if !slices.Equal(pl.left, []string{"conf/a", "conf/sub/c"}) || y.read("compose.yaml") != "old" {
+		t.Errorf("left %q, compose.yaml is %q", pl.left, y.read("compose.yaml"))
+	}
+	same("after going back", there)
+	if y.read(".gocker/replaced/dep_0/conf/a") != "old" {
+		t.Error("what was kept is gone, although it could not be given back")
+	}
+
+	y = newYard(t, map[string]string{"compose.yaml": "old", "conf/a": "old"})
+	y.lay("dep_1", files)
+	there = disk(y)
+	if pl := y.lay("dep_2", map[string]string{"compose.yaml": "2"}); len(pl.drop) != 0 {
+		t.Errorf("would remove %q", pl.drop)
+	}
+	same("after a version without that folder", there)
+	y.lay("dep_3", files)
+	same("after one with it", there)
+	if to, err := os.Readlink(filepath.Join(y.top, "conf")); err != nil || to != there {
+		t.Errorf("the link leads to %q now: %v", to, err)
+	}
+}
+
+// A start that was cut off and begins again must not lose what it had saved.
+func TestLeaveCutOff(t *testing.T) {
+	y := newYard(t, map[string]string{"a": "old"})
+	y.lay("dep_1", map[string]string{"a": "1"})
+	writeFiles(t, y.top, map[string]string{"a": "by hand"})
+	f := y.look(version{})
+	how, pl := f.leave("", false)
+	if err := os.Remove(filepath.Join(y.work, "tree.tar.gz")); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range orders(how, f, pl) {
+		y.note(n.name, n.text)
+	}
+	early, _, ok := strings.Cut(layScript, `case "$4" in`)
+	if !ok {
+		t.Fatal("the script has no such step any more")
+	}
+	y.sh(early, y.top, "app_1", "dep_0", how)
+	y.has("cut off", map[string]string{"a": "old"})
+	y.leave("dep_0", "")
+	y.has("at the second try", map[string]string{"a": "old"})
+	if got := y.read(".gocker/replaced/dep_0/a"); got != "by hand" {
+		t.Errorf("the changed file is lost: %q", got)
 	}
 }
 

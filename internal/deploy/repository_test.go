@@ -82,6 +82,16 @@ func TestLinkRepository(t *testing.T) {
 	if _, code, _ := w.call("owner", "PUT", "/apps/"+other.ID+"/repository", `{"repoId":"repo_shop","rootDir":"shop","replace":true}`); code != "folder_taken" {
 		t.Errorf("two apps in one folder: %q", code)
 	}
+	for folder, taken := range map[string]bool{"/srv/old/api": true, "/srv": true, "/srv/older": false, "/opt/old": false} {
+		if overlap("/srv/old", folder) != taken {
+			t.Errorf("%s and /srv/old hold the same files: want %v", folder, taken)
+		}
+	}
+	inner := w.addShop(func(a *core.App) { old(a); a.Compose.Project, a.Compose.Folder = "inner", "/srv/old/api" })
+	w.live(inner.ID)
+	if _, code, _ := w.call("owner", "PUT", "/apps/"+inner.ID+"/repository", `{"repoId":"repo_shop","rootDir":"shop","replace":true}`); code != "folder_taken" {
+		t.Errorf("an app in the folder of another one: %q", code)
+	}
 
 	// Now the one in the repository counts.
 	w.ok("owner", "PATCH", "/apps/"+app.ID, `{"compose":{"file":"compose.yaml"}}`)

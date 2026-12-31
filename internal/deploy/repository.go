@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -138,10 +137,10 @@ func (s *Service) linkRepository(ctx context.Context, p *core.Principal, app cor
 		return app, nil, err
 	}
 	for _, a := range all {
-		if a.ID != now.ID && a.Source == core.SourceGit && a.Compose.Project != "" && a.ServerID == now.ServerID && path.Clean(a.Compose.Folder) == path.Clean(now.Compose.Folder) {
+		if a.ID != now.ID && a.Source == core.SourceGit && a.Compose.Project != "" && a.ServerID == now.ServerID && overlap(a.Compose.Folder, now.Compose.Folder) {
 			return app, nil, core.Conflict("folder_taken", core.Tf(
-				"The app “%s” lays the files of its repository into the same folder. Two apps cannot do that.",
-				"“%s” uygulaması da deposunun dosyalarını aynı klasöre koyuyor. İki uygulama aynı klasörü kullanamaz.", a.Name))
+				"The app “%s” already lays the files of its repository into this folder, or into one above or inside it. Two apps cannot do that.",
+				"“%s” uygulaması deposunun dosyalarını zaten bu klasöre ya da onun üstündeki veya içindeki bir klasöre koyuyor. İki uygulama bunu birlikte yapamaz.", a.Name))
 		}
 	}
 	if err := s.st.LinkApp(ctx, now); err != nil {
@@ -150,6 +149,13 @@ func (s *Service) linkRepository(ctx context.Context, p *core.Principal, app cor
 	s.o.Audit.Record(ctx, p, "app.repository", "app", now.ID, map[string]any{"name": now.Name, "repo": now.RepoID, "branch": now.Branch, "replaced": len(replaced)})
 	now, err = s.st.App(ctx, app.ID) // with the name of the repository
 	return now, left, err
+}
+
+// overlap tells whether two folders are the same or one lies in the other, so that both can hold the same file.
+func overlap(a, b string) bool {
+	_, below := compose.Within(a, b)
+	_, above := compose.Within(b, a)
+	return below || above
 }
 
 // wouldReplace gets the code and looks what would become of the folder. Nothing is changed by it.
@@ -223,7 +229,10 @@ func (s *Service) deleteRepository(c *gin.Context) {
 func (s *Service) unlinkRepository(ctx context.Context, p *core.Principal, id string) (core.App, error) {
 	s.saving.Lock()
 	defer s.saving.Unlock()
-	if s.isBusy(s.lane(id)) { // a version from the repository could go live after its compose file was taken over
+	l := s.lane(id)
+	l.queue.Lock() // nothing sets out meanwhile either
+	defer l.queue.Unlock()
+	if s.isBusy(l) { // a version from the repository could go live after its compose file was taken over
 		return core.App{}, errBusy
 	}
 	app, err := s.st.App(ctx, id)

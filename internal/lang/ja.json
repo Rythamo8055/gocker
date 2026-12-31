@@ -4097,7 +4097,7 @@
 "The app was stopped while its files were copied, so the copy is consistent. Its settings and variables are not in here: they are part of the panel backup.": "ファイルのコピー中はアプリを停止したので、コピーは正確です。設定と変数は含まれていません。それらはパネルのバックアップに含まれます。",
 "The app with its data, in a form that runs on any Docker without Gocker.": "GockerがないどのDockerでも動く形の、データ付きアプリです。",
 "The app {0} is not on the panel, and the file does not say where it comes from (repo, image or template). An app from a folder or with a compose file of its own has to be made first: gocker create {0} . Nothing was changed.": "アプリ {0} はパネルになく、ファイルにも取得元（repo、image、template）が書かれていません。フォルダーや独自のcomposeファイルから作るアプリは、先に作成する必要があります：gocker create {0} 。何も変更されていません。",
-"The app “{0}” lays the files of its repository into the same folder. Two apps cannot do that.": "アプリ「{0}」も、リポジトリのファイルを同じフォルダーに置いています。2つのアプリで同じフォルダーは使えません。",
+"The app “{0}” already lays the files of its repository into this folder, or into one above or inside it. Two apps cannot do that.": "アプリ「{0}」が、すでにこのフォルダー、またはその上か中のフォルダーにリポジトリのファイルを置いています。2つのアプリで同時には使えません。",
 "The app's data was not changed.": "アプリのデータは変更されていません。",
 "The app's own machine makes this version: its processor ({0}) is of another kind than that of the machine chosen for it ({1}).": "このバージョンはアプリ自身のマシンで作ります。プロセッサー（{0}）の種類が、そのために選んだマシン（{1}）と違うためです。",
 "The apps come up one after another. You can leave this page.": "アプリは1つずつ起動します。このページを離れてもかまいません。",

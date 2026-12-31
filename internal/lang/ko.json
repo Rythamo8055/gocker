@@ -4097,7 +4097,7 @@
 "The app was stopped while its files were copied, so the copy is consistent. Its settings and variables are not in here: they are part of the panel backup.": "정확하게 복사하기 위해 파일을 복사하는 동안 앱을 멈췄어요. 설정과 변수는 여기에 없어요. 패널 백업에 들어 있어요.",
 "The app with its data, in a form that runs on any Docker without Gocker.": "Gocker 없이 어떤 Docker에서든 바로 실행할 수 있는 형태로 만든 앱과 데이터예요.",
 "The app {0} is not on the panel, and the file does not say where it comes from (repo, image or template). An app from a folder or with a compose file of its own has to be made first: gocker create {0} . Nothing was changed.": "앱 {0}이(가) 패널에 없고, 파일에 어디에서 왔는지(repo, image 또는 template) 적혀 있지 않아요. 폴더나 자체 compose 파일로 만든 앱은 먼저 만들어야 해요: gocker create {0} . 아무것도 바뀌지 않았어요.",
-"The app “{0}” lays the files of its repository into the same folder. Two apps cannot do that.": "“{0}” 앱도 저장소의 파일을 같은 폴더에 두고 있어요. 두 앱이 같은 폴더를 쓸 수는 없어요.",
+"The app “{0}” already lays the files of its repository into this folder, or into one above or inside it. Two apps cannot do that.": "“{0}” 앱이 이미 이 폴더나 그 위 또는 안쪽 폴더에 저장소의 파일을 두고 있어요. 두 앱이 함께 쓸 수는 없어요.",
 "The app's data was not changed.": "앱의 데이터는 바뀌지 않았어요.",
 "The app's own machine makes this version: its processor ({0}) is of another kind than that of the machine chosen for it ({1}).": "이 버전은 앱이 있는 컴퓨터에서 만들어요. 프로세서({0})의 종류가 이 일을 맡은 컴퓨터({1})와 다르기 때문이에요.",
 "The apps come up one after another. You can leave this page.": "앱이 하나씩 시작돼요. 이 페이지를 떠나도 돼요.",
