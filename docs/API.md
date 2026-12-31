@@ -524,7 +524,7 @@ Needs all rights (`*`). Everything here is only in memory and is gone after a re
 | `POST /tunnel/servers/:id/own` (`*`) *person* | `{endpoint?, port?}` gives a server a tunnel of its own, or sets it up again with another address or port → `{item: Own, command, link}`. Where the panel is an administrator the work goes on in the background and `command` is empty; elsewhere a person runs `command` there, and `link` is the terminal of the server. 409 `own_tunnel_linux`, `already_running`, `too_many_servers`, `tunnel_not_set_up`, `tunnel_too_small`; 503 `server_away` |
 | `DELETE /tunnel/servers/:id/own` (`*`) *person* | → `{command, note: Text}`; `command` is empty when the panel ended it there, otherwise somebody has to run it on the server |
 | `POST /tunnel/peers/:id/renew` (`*`) *person* | `{os}` gives a device a new key and a new address → same as `POST /tunnel/peers`. Name and right stay. `qr` is empty when the settings are too long for a code, here and there |
-| `GET /tunnel/guide?method=wireguard\|ssh\|tailscale&os=` *(network.manage)* | → `{title: Text, intro: Text, steps: [Step]}` |
+| `GET /tunnel/guide?method=wireguard\|ssh\|tailscale\|cloudflare\|zrok&os=` *(network.manage)* | → `{title: Text, intro: Text, steps: [Step]}` |
 
 `Step`: `{title: Text, body: Text, commands: [{label: Text, command, os}], link}`. "Split tunnel" = `AllowedIPs` holds only the panel's address and the addresses of the servers in the tunnel, so the rest of the device's traffic does not go through the server.
 

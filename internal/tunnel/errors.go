@@ -92,7 +92,7 @@ var (
 
 	errOS = core.Bad("os", "bad_os", core.T("Choose the operating system from the list.", "İşletim sistemini listeden seçin."))
 
-	errMethod = core.Bad("method", "bad_method", core.T("Choose WireGuard, SSH, Tailscale or Cloudflare.", "WireGuard, SSH, Tailscale ya da Cloudflare seçin."))
+	errMethod = core.Bad("method", "bad_method", core.T("Choose WireGuard, SSH, Tailscale, Cloudflare or zrok.", "WireGuard, SSH, Tailscale, Cloudflare ya da zrok seçin."))
 )
 
 // errNameUsed is for a panel name that one of the apps already has.
