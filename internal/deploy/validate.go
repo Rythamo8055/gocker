@@ -124,6 +124,9 @@ func checkCompose(a *core.App) error {
 				"The compose file must be inside the repository, for example deploy/compose.yaml.",
 				"Compose dosyası deponun içinde olmalı, örneğin deploy/compose.yaml."))
 		}
+		if c.Project != "" && strings.Contains(c.File, "/") {
+			return errComposePlace
+		}
 	} else {
 		a.RepoID, a.Branch, a.TagPattern, a.RootDir, a.AutoDeploy, c.File = "", "", "", "", false, ""
 	}

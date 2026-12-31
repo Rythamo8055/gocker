@@ -526,3 +526,161 @@ func TestRealAdopt(t *testing.T) {
 		t.Errorf("after forgetting it answers with %d at %q", code, at)
 	}
 }
+
+// TestRealAdoptRepository takes over a project that somebody started by hand and gives it its code from a repository.
+func TestRealAdoptRepository(t *testing.T) {
+	if os.Getenv("GOCKER_DOCKER_TEST") != "1" {
+		t.Skip("set GOCKER_DOCKER_TEST=1 to use the real engine of this machine")
+	}
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "old-" + strings.ToLower(core.NewSecret(6))
+	const dockerfile = "FROM nginx:1.29-alpine\nARG WORD\nCOPY . /code\nRUN echo $WORD > /word\n"
+	file := func(says string) string {
+		return "services:\n  web:\n    build: {context: ., args: {WORD: \"${WORD}\"}}\n    ports: ['127.0.0.1:0:80']\n    env_file: [app.env]\n    environment: {SAYS: " + says + "}\n" +
+			"    volumes: ['./page:/usr/share/nginx/html:ro', './data:/data', 'keep:/keep']\nvolumes: {keep: {}}\n"
+	}
+	was := map[string]string{"compose.yaml": file("by-hand"), "Dockerfile": dockerfile, ".env": "WORD=machine\n", "app.env": "OWN=yes\n",
+		"page/index.html": "old page", "code.txt": "old code", "data/live": "live data"}
+	writeFiles(t, dir, was)
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := exec.Command("docker", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("docker %v: %v\n%s", args, err, out)
+		}
+		return string(out)
+	}
+	run("compose", "-p", name, "up", "-d", "--build")
+	inside := func(script string) string {
+		t.Helper()
+		return run("exec", name+"-web-1", "sh", "-c", script)
+	}
+	inside("echo data > /keep/file")
+	st := &oneApp{apps: map[string]core.App{}}
+	d := NewDocker(DockerOptions{Dir: t.TempDir()})
+	c := NewCompose(ComposeOptions{Docker: d, Dir: t.TempDir(), Store: st})
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	e, panel, err := d.connect(bg)
+	must(err)
+	var made []string
+	t.Cleanup(func() {
+		run("compose", "-p", name, "down", "-v", "--rmi", "all")
+		for _, a := range made {
+			_ = c.RemoveArtifact(bg, a)
+		}
+		_ = e.call(bg, "DELETE", "/networks/"+networkFor(panel), nil, nil, nil)
+	})
+	folder, text, err := c.Adopt(bg, name)
+	must(err)
+	id := core.NewID("app")
+	app := core.App{ID: id, Slug: "old-" + strings.ToLower(id[4:12]), Source: core.SourceCompose, Driver: core.DriverCompose, Port: 80, Web: true,
+		Compose: core.Compose{Service: "web", Trusted: true, Project: name, Folder: folder}}
+	st.put(app)
+	var log bytes.Buffer
+	build := func(files map[string]string, text string) string {
+		t.Helper()
+		log.Reset()
+		n := len(made) + 1
+		artifact, err := c.Build(bg, core.BuildRequest{App: app, DeploymentID: "dep_" + strconv.Itoa(n), Number: n, ComposeText: text, Dir: writeFiles(t, t.TempDir(), files)}, &log)
+		if err != nil {
+			t.Fatalf("%v\n%s", err, log.String())
+		}
+		made = append(made, artifact)
+		return artifact
+	}
+	start := func(artifact string) {
+		t.Helper()
+		log.Reset()
+		if _, err := c.StartLogged(bg, core.InstanceSpec{App: app, DeploymentID: filepath.Base(artifact), Artifact: artifact}, &log); err != nil {
+			t.Fatalf("%v\n%s", err, log.String())
+		}
+	}
+	here := &yard{t: t, top: dir}
+	const look = "cat /code/code.txt /word /usr/share/nginx/html/index.html /data/live /keep/file; echo $SAYS $OWN; ls /code"
+	first := build(map[string]string{"compose.yaml": text}, "")
+	start(first)
+	here.has("after taking over", was)
+
+	// From now on the code comes from a repository, while the panel keeps the compose file.
+	app.Source, app.RootDir = core.SourceGit, "shop"
+	st.put(app)
+	code := map[string]string{"README": "not for the folder", "shop/compose.yaml": file("repository"), "shop/Dockerfile": dockerfile, "shop/page/index.html": "new page", "shop/code.txt": "new code", "shop/new.txt": "new"}
+	replaced, left, err := c.Compare(bg, app, writeFiles(t, t.TempDir(), code))
+	must(err)
+	if !slices.Equal(replaced, []string{"code.txt", "compose.yaml", "page/index.html"}) || len(left) != 0 {
+		t.Errorf("would replace %q and leave %q", replaced, left)
+	}
+	second := build(code, text)
+	here.has("while a version is built", was)
+	start(second)
+	if got := inside(look); got != "new codemachine\nnew pagelive datadata\nby-hand yes\nDockerfile\ncode.txt\ncompose.yaml\nnew.txt\npage\n" {
+		t.Errorf("with the code of the repository: %q\n%s", got, log.String())
+	}
+	now := map[string]string{"compose.yaml": file("repository"), "Dockerfile": dockerfile, ".env": "WORD=machine\n", "app.env": "OWN=yes\n",
+		"page/index.html": "new page", "code.txt": "new code", "new.txt": "new", "data/live": "live data"}
+	here.has("with the code of the repository", now)
+	if got, err := c.FileOf(second); err != nil || got != text {
+		t.Errorf("its compose file: %q %v", got, err)
+	}
+
+	// And with the compose file of the repository.
+	app.Compose.File = "compose.yaml"
+	st.put(app)
+	third := build(code, "")
+	start(third)
+	if got := inside("echo $SAYS $OWN; cat /data/live /keep/file"); got != "repository yes\nlive datadata\n" {
+		t.Errorf("with the compose file of the repository: %q", got)
+	}
+	if got, err := c.FileOf(third); err != nil || got != file("repository") {
+		t.Errorf("its compose file: %q %v", got, err)
+	}
+
+	// The version from before gets the folder it had.
+	start(first)
+	if got := inside("cat /code/code.txt /usr/share/nginx/html/index.html /data/live; echo $SAYS"); got != "old codeold pagelive databy-hand\n" {
+		t.Errorf("back again: %q\n%s", got, log.String())
+	}
+	here.has("back again", was)
+	if _, err := os.Stat(filepath.Join(dir, ownDir)); !os.IsNotExist(err) {
+		t.Errorf("something of ours stays: %v", err)
+	}
+
+	// Without the repository the project goes on with the files that are there.
+	start(third)
+	app.Source, app.RootDir, app.Compose.File = core.SourceCompose, "", ""
+	st.put(app)
+	last := build(map[string]string{"compose.yaml": file("alone")}, "")
+	start(last)
+	here.has("without the repository", now)
+	const running = "cat /code/code.txt /usr/share/nginx/html/index.html; echo $SAYS"
+	if got := inside(running); got != "new codenew pagealone\n" {
+		t.Errorf("without the repository: %q", got)
+	}
+	start(first)
+	here.has("with an older version, after unlinking", now)
+	start(last)
+
+	// Linked once more, a version that fails gives way to that one, not to what was there long ago.
+	app.Source, app.RootDir, app.Compose.File = core.SourceGit, "shop", "compose.yaml"
+	st.put(app)
+	code["shop/page/index.html"], code["shop/more/file"] = "newer page", "x"
+	start(build(code, ""))
+	if got := here.read("page/index.html") + here.read("more/file"); got != "newer pagex" {
+		t.Errorf("linked again: %q", got)
+	}
+	start(last)
+	here.has("back to the version without the repository", now)
+	if got := inside(running); got != "new codenew pagealone\n" {
+		t.Errorf("back to the version without the repository: %q", got)
+	}
+}

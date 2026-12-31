@@ -50,6 +50,7 @@ var (
 	alsoClosed = []string{"/var/lib", "/var/spool", "/var/log", "/root", "/efi", "/system", "/library", "/applications",
 		"/windows", "/program files", "/program files (x86)", "/programdata"}
 	closedAlone = []string{"/", "/var", "/home", "/users", "/private", "/volumes", "/tmp", "/var/tmp"}
+	sharedAlone = []string{"/root", "/opt", "/srv", "/mnt", "/media"} // a project in there has a folder of its own
 	closedNames = []string{".ssh", ".gnupg", ".docker", ".colima", ".orbstack", ".rd", ".gocker", ".aws", ".kube"}
 )
 
@@ -69,6 +70,14 @@ func ClosedFolder(p string, own ...string) bool {
 		o = plainFolder(o)
 		return o != "/" && (InFolder(p, o) || InFolder(o, p))
 	})
+}
+
+// SharedFolder tells whether other things than a single project lie directly in a folder, so that nothing may be laid there.
+func SharedFolder(p string) bool {
+	p = plainFolder(p)
+	parts := strings.Split(strings.Trim(p, "/"), "/")
+	return MachineFolder(p) || slices.Contains(closedAlone, p) || slices.Contains(sharedAlone, p) ||
+		(parts[0] == "home" || parts[0] == "users") && len(parts) == 2
 }
 
 // plainFolder writes the paths of all systems in one way. Some of them do not care about upper and lower case.

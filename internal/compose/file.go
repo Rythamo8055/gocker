@@ -144,6 +144,18 @@ func (f *File) Binds() []Bind {
 	return out
 }
 
+// SecretFiles lists the files in which the secrets of a project are, also those that only a build gets.
+func (f *File) SecretFiles() []string {
+	var out []string
+	all := child(f.doc, "secrets")
+	for _, name := range slices.Sorted(maps.Keys(all)) {
+		if file := text(child(all, name), "file"); file != "" {
+			out = append(out, path.Clean(file))
+		}
+	}
+	return out
+}
+
 // Within tells whether a full path lies in dir, and where.
 func Within(dir, p string) (rel string, ok bool) {
 	p, dir = path.Clean(p), path.Clean(dir)

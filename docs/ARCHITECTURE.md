@@ -87,6 +87,17 @@ go test ./internal/lang -run Languages -args -missing /tmp/missing
 8. A version on trial (`trial: true`) stops after step 4's "healthy": both keep running until a person opens it to everybody or takes it back.
 9. After step 3, when its artifact is ready, a version can end as `waiting`: somebody has to agree (`app_releases`), or it is a time in which nothing goes live. It holds neither the lane nor a build slot. An approval or the end of that time queues the same deployment again, and it goes on with what was built. A newer version that is ready takes its place. Rollbacks, moves and trials that only testers see never wait.
 
+## The folder of a project that ran before
+
+A compose project that Gocker took over keeps its name, its folder and its data. Linked to a repository (`internal/deploy/repository.go`), it becomes an app with `source: "git"` that still has its `compose.project`. Its files then have to lie in that folder, because its containers may see parts of it. `internal/runtime/compose_folder.go` lays them there when a version starts, in a helper container that sees only this folder.
+
+- `.gocker/files` in the folder lists what came from the repository, with the SHA-256 of every file. `.env` always stays. So does a file that was changed on the machine, until the repository changes it too. A file the repository no longer has is removed only when nobody changed it.
+- What is replaced for the first time goes to `.gocker/before`, and what was changed on the machine since then to `.gocker/replaced/<deployment>`. A version from before the repository, also when the first one from it fails, gets back what is in `before`.
+- When laying files is cut off, nobody knows what stands in their places. Until a version has finished, they count as ours, and whatever is replaced or removed there is kept in `replaced`.
+- `.gocker/app` holds the app and the version that laid the files. Unlinked from the repository, the next version writes `over` behind them: from then on the folder is the machine's own, also for versions from before the repository. Only the version that is named there goes on where it was, when the one without the repository does not start. Everything that is laid later begins anew.
+- Links that the machine has in the folder stay as they are, and nothing is written behind them. A file where the repository has a folder, or the other way round, ends the version before anything is changed.
+- While a version is built, the folder is mounted read-only. A build sees the files of the repository, `.env` and the files that the compose file names as secrets, nothing else of the machine.
+
 ## What earlier versions wrote
 
 `internal/deploy/oldlogs.go`. Before an instance is removed, the end of its output is written to `<data>/logs/apps/<app>` with the time of every line: at most 10,000 lines and 2 MB of text for each instance, compressed, and 5 MB of files for each app, where a small file counts as the 4 KB it takes on the disk. Nothing runs for this while an app works. Containers of a compose app are changed in place, so their output is kept before every update, and only what is newer than the last file. Apps without a container end together with Gocker; their files, named after the app and the version, are taken over in the background at the next start, and of them only the 2 MB count. A search reads what the instances still hold and then these files.

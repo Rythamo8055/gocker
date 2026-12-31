@@ -13,7 +13,7 @@ import (
 	"github.com/boracomet/gocker/internal/store"
 )
 
-// patchBody holds what can be changed later. Source, driver and repository stay as they were.
+// patchBody holds what can be changed later. Source, driver and repository stay as they were, but see repositoryBody.
 type patchBody struct {
 	Name        *string   `json:"name"`
 	Branch      *string   `json:"branch"`

@@ -635,7 +635,7 @@ func (s *Service) usedAround(ctx context.Context, panel string, volumes []string
 			}
 		}
 		// Nobody can tell what one from a repository asks for while it has no container.
-		if a.Driver == core.DriverCompose && text == "" && !slices.ContainsFunc(all, func(n core.Neighbor) bool { return n.AppID == a.ID }) {
+		if a.Driver == core.DriverCompose && (text == "" || !a.HoldsCompose()) && !slices.ContainsFunc(all, func(n core.Neighbor) bool { return n.AppID == a.ID }) {
 			held.Paths, held.Volumes = append(held.Paths, folderOf(panel)...), append(held.Volumes, volumes...)
 		}
 	}

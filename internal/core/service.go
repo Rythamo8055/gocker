@@ -66,6 +66,9 @@ type BuildRequest struct {
 
 	// Adopt names, by service of a compose app, the Neighbor whose image is used instead of downloading or building one.
 	Adopt map[string]string
+
+	// ComposeText is the compose file of a project whose code lies in a repository, while the panel holds that file.
+	ComposeText string
 }
 
 // InstanceSpec is the input of Driver.Start.

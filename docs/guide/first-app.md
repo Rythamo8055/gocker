@@ -167,6 +167,11 @@ Whoever may change the settings of the panel can give a project limits on its pa
 ## Docker Compose, an image or a docker run command
 
 - **A compose file:** paste it or take it from a repository. Projects that already run on the machine can be taken over; their files and data stay where they are.
+  Such a project can get its code from a repository afterwards. Open its settings and choose **Publishing → Link a repository**. From then on each new version lays the files of the repository into the folder of the project, by itself if you like.
+  - Your `.env` and everything that only the machine has stay. Before anything is linked, Gocker shows which files are different. When one is replaced, the old one is kept in the folder `.gocker` there.
+  - If the first version does not start, the folder gets its old files back.
+  - You can unlink the repository again. The files stay in the folder and are the machine's own from then on, also for older versions.
+  - Such a project may use the machine itself, so whoever can change the code in the repository can do anything on the machine.
 - **A container image**, such as `nginx:1.29`, also from a private registry. Sign in to it under **Settings → Private images**. Under **Folders that stay** you name what has to survive the next version, such as `data:/app/data`.
 - **A `docker run` command:** paste it, and Gocker fills in the form for you.
 

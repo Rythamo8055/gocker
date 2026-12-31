@@ -116,7 +116,7 @@ type Environment struct {
 
 // Compose is what an app of several containers has on top. Its Port is one of Service.
 type Compose struct {
-	File    string `json:"file"`    // the compose file in RootDir, "" for the usual names
+	File    string `json:"file"`    // the compose file in RootDir, "" for the usual names, or see HoldsCompose
 	Service string `json:"service"` // answers the visitors, "" when nobody visits the app
 	Trusted bool   `json:"trusted"` // may use the machine itself: its files, devices and open ports
 	Project string `json:"project"` // a project that existed before: the name it keeps
@@ -144,6 +144,12 @@ func (a App) OnMachine() bool { return a.Driver == DriverProcess || a.Compose.Tr
 
 // HasCode tells whether Gocker makes the app from its code instead of taking a ready-made image.
 func (a App) HasCode() bool { return a.Source == SourceGit || a.Source == SourceUpload }
+
+// HoldsCompose tells whether the panel has the compose file of an app. A project that existed before keeps the one that was
+// read then, also when its code comes from a repository, until it is told to use the one that lies there.
+func (a App) HoldsCompose() bool {
+	return a.Source == SourceCompose || a.Compose.Project != "" && a.Compose.File == ""
+}
 
 // InsideName is what a service of a compose app is called in the network that all apps of a panel share.
 func InsideName(appID, service string) string { return strings.ToLower(appID + "-" + service) }

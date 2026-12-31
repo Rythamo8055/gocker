@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -51,6 +52,20 @@ type fakeDriver struct {
 	graces    map[string]time.Duration                       // how long each stopped instance was given
 	trouble   func(ctx context.Context, op, id string) error // what goes wrong before a request is carried out
 	first     func(ctx context.Context, s core.InstanceSpec, cmd string, out io.Writer) (int, error)
+	differ    []string // files that code from a repository would replace in the folder of a project
+}
+
+func (f *fakeDriver) Compare(_ context.Context, app core.App, dir string) (replaced, left []string, err error) {
+	if _, err := os.Stat(filepath.Join(dir, app.RootDir)); err != nil {
+		return nil, nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.differ, []string{".env"}, nil
+}
+
+func (f *fakeDriver) FileOf(artifact string) (string, error) {
+	return strings.ReplaceAll(shop, "nginx:1", "nginx:"+path.Base(artifact)), nil
 }
 
 // hang is an engine that takes a request and never answers.
