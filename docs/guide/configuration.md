@@ -33,7 +33,7 @@ Run it on the machine itself or through SSH, not in the terminal of the panel, w
 $env:GOCKER_FRONT = "127.0.0.1"; gocker service install
 ```
 
-- **Behind Cloudflare without a tunnel:** give `GOCKER_FRONT` all the networks from [cloudflare.com/ips](https://www.cloudflare.com/ips/), with commas between them.
+- **Behind Cloudflare** you need nothing here. Gocker knows its networks and believes them for every name whose DNS record leads to Cloudflare. Only when the DNS of your own network says something else, give `GOCKER_FRONT` all the networks from [cloudflare.com/ips](https://www.cloudflare.com/ips/), with commas between them.
 - **A Git server in your own network:** `GOCKER_ALLOW_PRIVATE_GIT=1`.
 - **To forget the settings:** `gocker service uninstall` and then `gocker service install` with those you want. Your data stays. If you use `GOCKER_DATA` or `GOCKER_DB`, name them again.
 

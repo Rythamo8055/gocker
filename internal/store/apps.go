@@ -477,10 +477,10 @@ func (s *Store) SetConfigFiles(ctx context.Context, appID string, files []core.C
 	})
 }
 
-const domainCols = `id, app_id, host, https, status, last_error, created_at, service, port, via, straight`
+const domainCols = `id, app_id, host, https, status, last_error, created_at, service, port, via, straight, cloud`
 
 func scanDomain(r scanner) (d core.Domain, err error) {
-	err = r.Scan(&d.ID, &d.AppID, &d.Host, &d.HTTPS, &d.Status, &d.LastError, &d.CreatedAt, &d.Service, &d.Port, &d.Via, &d.Straight)
+	err = r.Scan(&d.ID, &d.AppID, &d.Host, &d.HTTPS, &d.Status, &d.LastError, &d.CreatedAt, &d.Service, &d.Port, &d.Via, &d.Straight, &d.Cloud)
 	return d, err
 }
 
@@ -566,6 +566,18 @@ func (s *Store) SetStraight(ctx context.Context, appID, id string, on bool) erro
 	return nil
 }
 
+// SetCloud says whether Cloudflare stands in front of a name.
+func (s *Store) SetCloud(ctx context.Context, appID, id string, on bool) error {
+	r, err := s.DB.ExecContext(ctx, `UPDATE domains SET cloud=? WHERE id=? AND app_id=?`, on, id, appID)
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return cmp.Or(err, error(core.ErrNotFound))
+	}
+	return nil
+}
+
 // AddDomain inserts a domain. A host that is already used gives an error IsUnique recognises.
 func (s *Store) AddDomain(ctx context.Context, d core.Domain) error {
 	return insertDomain(ctx, s.DB.ExecContext, d)
@@ -596,7 +608,7 @@ func (s *Store) ReserveDomain(ctx context.Context, d core.Domain, check func(cor
 }
 
 func insertDomain(ctx context.Context, exec func(context.Context, string, ...any) (sql.Result, error), d core.Domain) error {
-	_, err := exec(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via, d.Straight)
+	_, err := exec(ctx, `INSERT INTO domains (`+domainCols+`) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, d.ID, d.AppID, d.Host, d.HTTPS, d.Status, d.LastError, d.CreatedAt, d.Service, d.Port, d.Via, d.Straight, d.Cloud)
 	return err
 }
 

@@ -120,6 +120,7 @@ type Domain struct {
 	Port     int    `yaml:"port,omitempty"`
 	Via      string `yaml:"via,omitempty"`
 	Straight *bool  `yaml:"straight,omitempty"` // a name with a star goes straight to the server of the app; without it that stays as it is
+	Cloud    *bool  `yaml:"cloud,omitempty"`    // behind Cloudflare; without it that stays as it is
 }
 
 // Secure tells whether visitors come over https.

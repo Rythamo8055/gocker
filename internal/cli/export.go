@@ -324,6 +324,9 @@ func domainOf(d core.Domain) appfile.Domain {
 	if d.Straight {
 		out.Straight = &d.Straight
 	}
+	if d.Cloud {
+		out.Cloud = &d.Cloud
+	}
 	return out
 }
 

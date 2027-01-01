@@ -26,6 +26,9 @@ var (
 	errNotReached = core.Unavailable("name_not_verified", core.T(
 		"Let's Encrypt could not reach this server under this name. Check that the name leads to this server and that ports 80 and 443 are open in your firewall or router. We try again by ourselves.",
 		"Let's Encrypt bu ad üzerinden bu sunucuya ulaşamadı. Adın bu sunucuya götürdüğünü ve 80 ile 443 numaralı portların güvenlik duvarınızda ya da modeminizde açık olduğunu kontrol edin. Kendiliğinden yeniden denenir."))
+	errOrange = core.Unavailable("name_behind_cloudflare", core.T(
+		"This name goes through Cloudflare (orange cloud), and the check for the certificate did not get through to this server. The surest way: connect your Cloudflare account in the settings, under Domains; then the cloud does not matter. Or set the record at Cloudflare to “DNS only” until the certificate is there, or add a certificate of your own, for example one that Cloudflare makes for your server. We try again by ourselves.",
+		"Bu ad Cloudflare üzerinden geçiyor (turuncu bulut) ve sertifika kontrolü bu sunucuya ulaşamadı. En sağlam yol: ayarların Alan adları bölümünden Cloudflare hesabınızı bağlayın; o zaman bulutun rengi fark etmez. Ya da sertifika gelene kadar Cloudflare'deki kaydı “DNS only” yapın veya kendi sertifikanızı ekleyin, örneğin Cloudflare'in sunucunuz için verdiğini. Kendiliğinden yeniden denenir."))
 	errStar = core.Unavailable("star_needs_dns", core.T(
 		"A certificate for a name with a star needs a DNS record that Gocker makes itself. Connect the account that looks after this domain in the settings, under Domains, add a certificate of your own for it, or add the names one by one.",
 		"Yıldızlı bir adın sertifikası, Gocker'ın kendisinin oluşturacağı bir DNS kaydı ister. Ayarların Alan adları bölümünden bu alan adına bakan hesabı bağlayın, bu ad için kendi sertifikanızı ekleyin ya da adları tek tek ekleyin."))

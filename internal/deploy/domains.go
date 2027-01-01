@@ -93,8 +93,11 @@ func (s *Service) listDomains(c *gin.Context) {
 		httpx.Fail(c, err)
 		return
 	}
-	stars := []string{}
+	stars, clouds := []string{}, []string{}
 	for i := range ds {
+		if ds[i].Cloud || s.mayCloud(p, ds[i]) == nil {
+			clouds = append(clouds, ds[i].ID)
+		}
 		if s.canGoStraight(app, ds[i]) {
 			stars = append(stars, ds[i].ID)
 		}
@@ -106,7 +109,7 @@ func (s *Service) listDomains(c *gin.Context) {
 		return
 	}
 	zones := s.zones(p)
-	out := gin.H{"items": append(ds, own...), "paths": others, "zones": zones, "tunnels": s.tunnels(zones), "recordIps": []string{}, "stars": stars}
+	out := gin.H{"items": append(ds, own...), "paths": others, "zones": zones, "tunnels": s.tunnels(zones), "recordIps": []string{}, "stars": stars, "clouds": clouds}
 	if len(zones) > 0 {
 		out["recordIps"] = append([]string{}, s.recordIPs(c.Request.Context(), app, s.direct(app))...)
 	}
@@ -128,6 +131,8 @@ func (s *Service) addDomain(c *gin.Context) {
 		Path     string `json:"path"`    // may also stand in Host: only this part of a name that an app has already
 		Strip    bool   `json:"strip"`
 		Straight bool   `json:"straight"` // for a name with a star, see straight.go
+		Cloud    bool   `json:"cloud"`    // behind Cloudflare, see cloud.go
+		Sure     bool   `json:"sure"`     // also when the certificate of Cloudflare leaves the name out
 	}{HTTPS: true}
 	if !httpx.Bind(c, &b) {
 		return
@@ -144,7 +149,11 @@ func (s *Service) addDomain(c *gin.Context) {
 		httpx.OK(c, gin.H{"item": domainFor(p, d)})
 		return
 	}
-	d, err := s.attach(c.Request.Context(), p, app, core.Domain{Host: b.Host, HTTPS: b.HTTPS || b.Via == core.ViaTunnel, Service: b.Service, Port: b.Port, Via: b.Via, Straight: b.Straight}, b.Replace)
+	if name, _ := cleanName(b.Host); b.Cloud && !b.Sure && s.o.Names != nil && s.deep(name) {
+		httpx.Fail(c, errCloudDeep)
+		return
+	}
+	d, err := s.attach(c.Request.Context(), p, app, core.Domain{Host: b.Host, HTTPS: b.HTTPS || b.Via == core.ViaTunnel, Service: b.Service, Port: b.Port, Via: b.Via, Straight: b.Straight, Cloud: b.Cloud}, b.Replace)
 	if err != nil {
 		httpx.Fail(c, err)
 		return
@@ -156,6 +165,13 @@ func (s *Service) addDomain(c *gin.Context) {
 func (s *Service) attach(ctx context.Context, p *core.Principal, app core.App, want core.Domain, replace bool) (core.Domain, error) {
 	if err := s.mayLead(p, want.Via, want.Host); err != nil {
 		return core.Domain{}, err
+	}
+	if want.Cloud {
+		name := want
+		name.Host, _ = cleanName(want.Host) // newDomain says what is wrong with it
+		if err := s.mayCloud(p, name); err != nil {
+			return core.Domain{}, err
+		}
 	}
 	admin := p.Can(core.CapSettings)
 	d, err := s.give(ctx, p, app, want, replace && admin)
@@ -264,7 +280,7 @@ func (s *Service) newDomain(ctx context.Context, p *core.Principal, app core.App
 	if len(have) >= maxDomains {
 		return d, core.Conflict("too_many_domains", core.Tf("An app can have at most %d names.", "Bir uygulamanın en fazla %d adı olabilir.", maxDomains))
 	}
-	d = core.Domain{ID: core.NewID("dom"), AppID: app.ID, Host: host, HTTPS: want.HTTPS, Status: domainPending, CreatedAt: core.Now(), Service: want.Service, Port: want.Port, Via: want.Via, Straight: want.Straight}
+	d = core.Domain{ID: core.NewID("dom"), AppID: app.ID, Host: host, HTTPS: want.HTTPS, Status: domainPending, CreatedAt: core.Now(), Service: want.Service, Port: want.Port, Via: want.Via, Straight: want.Straight, Cloud: want.Cloud}
 	// The proxy prefers an exact name. Changing where it leads also needs manage access to the wildcard.
 	if err := s.st.ReserveDomain(ctx, d, func(root core.App) error {
 		if p.LevelOn(root) < core.LevelManage {
@@ -327,10 +343,14 @@ func (s *Service) checkDomain(c *gin.Context) {
 		return
 	}
 	if d.Via != "" { // somebody may have deleted the record or the tunnel
-		if err := s.lead(ctx, app, d, false); err != nil {
-			httpx.OK(c, dnsResult{Message: httpx.Message(err), Found: []string{}, Expected: []string{}})
-			return
-		}
+		err = s.lead(ctx, app, d, false)
+	}
+	if err == nil {
+		err = s.cloud(ctx, app, d)
+	}
+	if err != nil {
+		httpx.OK(c, dnsResult{Message: httpx.Message(err), Found: []string{}, Expected: []string{}})
+		return
 	}
 	if d.Via == core.ViaTunnel {
 		httpx.OK(c, s.tunnelResult(d))
@@ -370,6 +390,16 @@ func (s *Service) checkDNSOf(ctx context.Context, app core.App, d core.Domain) d
 	if star && !r.OK && !r.unknown && len(r.Found) == 0 && len(r.Expected) > 0 {
 		r.Message = core.Tf("The names under %s do not lead anywhere yet. At your domain provider, create a record of type %s with the name %s and the value %s. It can take up to a few hours to show up.",
 			"%s altındaki adlar henüz bir yere götürmüyor. Alan adı sağlayıcınızda türü %s, adı %s, değeri %s olan bir kayıt oluşturun. Görünmesi birkaç saat sürebilir.", rest, recordType(r.Expected[0]), d.Host, r.Expected[0])
+	}
+	if !r.OK && core.AtCloudflare(r.Found...) {
+		if d.Via == core.ViaRecord {
+			r.OK, r.Expected = true, r.Found
+			r.Message = core.T("This name is behind Cloudflare, which passes its visitors on to this server.", "Bu ad Cloudflare'in arkasında; Cloudflare ziyaretçileri bu sunucuya iletiyor.")
+			return r
+		}
+		r.Message = core.T("This name goes through Cloudflare (orange cloud). That is fine as long as the record at Cloudflare leads to this server.",
+			"Bu ad Cloudflare üzerinden geçiyor (turuncu bulut). Cloudflare'deki kayıt bu sunucuya götürdüğü sürece sorun yok.")
+		return r
 	}
 	if d.Via == core.ViaRecord && !r.OK && !r.unknown { // the record is right, so nobody has to go to the domain provider
 		r.Message = core.T("Gocker has created the DNS record. It can take a few minutes until the name leads here everywhere.",
@@ -505,6 +535,8 @@ func (s *Service) noteDNS(ctx context.Context, app core.App, id string, r dnsRes
 			return domainActive, core.Text{}
 		case !r.OK && now == domainActive:
 			return "", core.Text{}
+		case !r.OK && !d.HTTPS && core.AtCloudflare(r.Found...): // nothing else will tell whether it works
+			return domainActive, r.Message
 		case !r.OK:
 			return now, r.Message
 		case d.HTTPS && !secure:
@@ -570,6 +602,7 @@ func (s *Service) changeDomain(ctx context.Context, host string, decide func(now
 	if appID := s.saveDomain(ctx, host, decide); appID != "" {
 		if app, err := s.st.App(ctx, appID); err == nil {
 			s.tellNow(ctx, app, nil)
+			s.cloudSoon(app, host)
 		}
 	}
 }

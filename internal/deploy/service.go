@@ -133,6 +133,7 @@ type Service struct {
 	saving   sync.Mutex // one change of settings at a time, so that none undoes another
 	domainMu sync.Mutex // the same for the status of domains
 	leading  sync.Mutex // and for DNS records
+	clouding sync.Mutex // and for names behind Cloudflare: what somebody wishes and what is there change together
 
 	mu       sync.Mutex
 	closed   bool
@@ -384,6 +385,7 @@ func (s *Service) Routes(_, api *gin.RouterGroup) {
 	api.POST("/apps/:id/domains/ip", s.addIPName)
 	api.DELETE("/apps/:id/domains/:domainId", s.deleteDomain)
 	api.POST("/apps/:id/domains/:domainId/straight", s.setStraight)
+	api.POST("/apps/:id/domains/:domainId/cloud", s.setCloud)
 	api.POST("/apps/:id/domains/:domainId/check", s.checkDomain)
 	api.GET("/apps/:id/ports", s.listOpenings)
 	api.POST("/apps/:id/ports", httpx.Need(core.CapNetwork), s.o.Confirm, s.addOpening)

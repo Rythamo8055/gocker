@@ -14,6 +14,7 @@ type keeper interface {
 	Covers(host string) bool
 	Lead(ctx context.Context, host string, ips []string, replace bool) error
 	Through(ctx context.Context, host string, replace bool) error
+	Cloud(ctx context.Context, host string, on bool) error
 	Forget(ctx context.Context, host string) error
 	Tunnel(host string) (open bool, problem core.Text)
 	Prove(ctx context.Context, host, text string) (undo func(), err error)
@@ -67,6 +68,10 @@ func (d domains) Lead(ctx context.Context, host string, ips []string, replace bo
 
 func (d domains) Through(ctx context.Context, host string, replace bool) error {
 	return d.of(host).Through(ctx, host, replace)
+}
+
+func (d domains) Cloud(ctx context.Context, host string, on bool) error {
+	return d.of(host).Cloud(ctx, host, on)
 }
 
 func (d domains) Tunnel(host string) (bool, core.Text) { return d.of(host).Tunnel(host) }

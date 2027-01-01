@@ -269,6 +269,7 @@ type Domain struct {
 	Port      int    `json:"port"`     // of Service
 	Via       string `json:"via"`      // how the name leads here: "" somebody else sees to it, or one of the Via constants
 	Straight  bool   `json:"straight"` // a name with a star may go straight to the app's server with its own certificate
+	Cloud     bool   `json:"cloud"`    // Cloudflare stands in front of it (orange cloud) once its certificate is there
 	Status    string `json:"status"`   // pending, active, error
 	LastError string `json:"lastError"`
 	CreatedAt int64  `json:"createdAt"`

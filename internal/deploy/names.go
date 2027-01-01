@@ -18,6 +18,7 @@ type Namer interface {
 	Tunnels() []string  // those of them that a permanent tunnel can serve
 	Lead(ctx context.Context, host string, ips []string, replace bool) error
 	Through(ctx context.Context, host string, replace bool) error // the permanent tunnel
+	Cloud(ctx context.Context, host string, on bool) error        // whether Cloudflare stands in front of a name; Lead leaves that as it is
 	Forget(ctx context.Context, host string) error
 	Tunnel(host string) (open bool, problem core.Text)
 	Wake()

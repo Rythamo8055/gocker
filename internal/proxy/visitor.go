@@ -16,8 +16,8 @@ type visitor struct {
 	local  bool // from this machine
 }
 
-// visitor believes only the connection itself, unless it comes from a web server the owner named in Options.Front
-// or through a tunnel.
+// visitor believes only the connection itself, unless it comes from a web server the owner named in Options.Front,
+// through a tunnel, or from Cloudflare for a name that leads there.
 func (p *Proxy) visitor(r *http.Request) visitor {
 	if r.Context().Value(tunneled{}) != nil {
 		return fromTunnel(r)
@@ -25,6 +25,9 @@ func (p *Proxy) visitor(r *http.Request) visitor {
 	peer, _ := netip.ParseAddrPort(r.RemoteAddr)
 	v := visitor{addr: peer.Addr().Unmap(), secure: r.TLS != nil}
 	if !p.inFront(v.addr) {
+		if c, ok := p.fromCloudflare(v.addr, r); ok {
+			return c
+		}
 		v.local = v.addr.IsLoopback() && !passedOn(r.Header)
 		return v
 	}

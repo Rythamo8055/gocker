@@ -165,7 +165,6 @@ type Service struct {
 	times    map[netip.Prefix]past
 	fresh    []*ban // not saved yet
 	counts   map[string]int64
-	behind   int64 // when a request came through Cloudflare without telling from whom
 
 	fetching sync.Mutex // one download of the list of countries at a time
 	places   places

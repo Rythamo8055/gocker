@@ -449,7 +449,11 @@ ALTER TABLE deployments ADD COLUMN tests_ok INTEGER NOT NULL DEFAULT 0; -- someb
 const version14 = `
 ALTER TABLE apps ADD COLUMN takes TEXT NOT NULL DEFAULT ''; -- which variables of its project it gets, with commas between; '' = all, '-' = none`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13, version14}
+// version15 came with 0.7.22.
+const version15 = `
+ALTER TABLE domains ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0; -- 1 = Cloudflare stands in front of it once its certificate is there`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13, version14, version15}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

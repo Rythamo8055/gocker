@@ -22,7 +22,7 @@ import { copyCard, copyNote } from './copy.js';
 import { promoteTo } from './promote.js';
 import { saveCard } from './recipes.js';
 import { lead } from './cloudflare.js';
-import { ways } from './address.js';
+import { ways, zoneOf } from './address.js';
 import { guardCard, noticeCard } from './visitors.js';
 import { portsCard } from './ports.js';
 import { hurried, releaseCard, waitingNote } from './release.js';
@@ -319,7 +319,30 @@ export default async function app({ params, signal, refresh }) {
       toast(t('Saved', 'Kaydedildi'));
       refresh();
     }, { kind: 's' });
-    const row = (d) => h('div', null, icon('globe'), h('div', { class: 'grow' }, h(href(d) ? 'a' : 'span', { href: href(d), target: href(d) && '_blank', rel: href(d) && 'noopener', class: 'break' }, d.host + d.path), d.service && h('span', { class: 'small muted' }, ` → ${d.service}:${d.port}`), h('div', { class: 'small muted break' }, d.path && h('div', null, d.strip ? t('Only this path. The app does not see it.', 'Yalnızca bu yol. Uygulama yolu görmez.') : t('Only this path. The name itself leads to another app.', 'Yalnızca bu yol. Adın kendisi başka bir uygulamaya götürüyor.')), d.via === 'tunnel' && !d.path && !answer(d) && t('Through the permanent tunnel', 'Kalıcı tünel üzerinden'), d.straight && !answer(d) && t('Straight to the server, with your certificate', 'Doğrudan sunucuya, sertifikanızla'), answer(d), !d.path && certificate(d))), state(d), manage && names.stars?.includes(d.id) && straight(d), use && !d.path && btn(t('Check', 'Kontrol et'), async () => { checked.set(d.id, await post(`/apps/${id}/domains/${d.id}/check`)); await reload(); }, { kind: 's' }), manage && btn('', async () => { if (await confirm(t('Remove {0}?', '{0} kaldırılsın mı?', d.host + d.path), [t('The app no longer answers at this address.', 'Uygulama artık bu adreste yanıt vermez.'), !d.path && away.some((x) => x.host === d.host) && ' ' + t('Its paths, which lead to other apps, go with it.', 'Başka uygulamalara götüren yolları da onunla birlikte kalkar.')], t('Remove', 'Kaldır'), { danger: true })) { await del(`/apps/${id}/domains/${d.id}`); refresh(); } }, { icon: 'trash', kind: 's quiet icon', aria: t('Remove', 'Kaldır') }));
+    // Cloudflare in front of a name (orange cloud). It comes once the certificate is there.
+    const cloud = (d) => btn(d.cloud ? t('Without Cloudflare', 'Cloudflare’siz') : t('Behind Cloudflare', 'Cloudflare arkasına'), async () => {
+      const send = (sure) => post(`/apps/${id}/domains/${d.id}/cloud`, { on: !d.cloud, sure });
+      if (d.cloud) {
+        if (!await confirm(t('Lead {0} straight here again?', '{0} yeniden doğrudan buraya mı gelsin?', d.host), t('Everybody can then see the address of this machine, and Cloudflare no longer holds attacks back. The name stays online.', 'O zaman bu makinenin adresini herkes görebilir ve Cloudflare saldırıları artık durdurmaz. Ad açık kalır.'), t('Without Cloudflare', 'Cloudflare’siz'))) return;
+        await send(false);
+      } else {
+        if (!await confirm(t('Put {0} behind Cloudflare?', '{0} Cloudflare arkasına alınsın mı?', d.host), h('div', { class: 'stack-s' },
+          h('p', null, t('Visitors then reach Cloudflare first, which hides the address of this machine and holds attacks back. The certificate goes on renewing itself.', 'Ziyaretçiler önce Cloudflare’e ulaşır; Cloudflare bu makinenin adresini gizler ve saldırıları durdurur. Sertifika kendiliğinden yenilenmeye devam eder.')),
+          h('ul', { class: 'dots' },
+            h('li', null, t('Cloudflare can read what visitors send.', 'Cloudflare, ziyaretçilerin gönderdiklerini okuyabilir.')),
+            h('li', null, t('Only websites go through it. SSH or a database no longer answers under this name.', 'Yalnızca web siteleri geçer. SSH ya da veritabanı bu adla artık yanıt vermez.')),
+            h('li', null, t('In its free plan Cloudflare refuses uploads over 100 MB.', 'Cloudflare ücretsiz paketinde 100 MB’tan büyük yüklemeleri geri çevirir.')),
+            h('li', null, t('At Cloudflare, under SSL/TLS, choose “Full (strict)”.', 'Cloudflare’de SSL/TLS bölümünde “Full (strict)” seçin.')))), t('Behind Cloudflare', 'Cloudflare arkasına'))) return;
+        try { await send(false); } catch (e) {
+          if (e.code !== 'cloud_deep') throw e;
+          if (!await confirm(t('Does Cloudflare have a certificate for this name?', 'Cloudflare’de bu ad için sertifika var mı?'), e.message, t('Yes, go on', 'Evet, devam et'), { danger: true })) return;
+          await send(true);
+        }
+      }
+      toast(t('Saved', 'Kaydedildi'));
+      refresh();
+    }, { kind: 's' });
+    const row = (d) => h('div', null, icon('globe'), h('div', { class: 'grow' }, h(href(d) ? 'a' : 'span', { href: href(d), target: href(d) && '_blank', rel: href(d) && 'noopener', class: 'break' }, d.host + d.path), d.service && h('span', { class: 'small muted' }, ` → ${d.service}:${d.port}`), h('div', { class: 'small muted break' }, d.path && h('div', null, d.strip ? t('Only this path. The app does not see it.', 'Yalnızca bu yol. Uygulama yolu görmez.') : t('Only this path. The name itself leads to another app.', 'Yalnızca bu yol. Adın kendisi başka bir uygulamaya götürüyor.')), d.via === 'tunnel' && !d.path && !answer(d) && t('Through the permanent tunnel', 'Kalıcı tünel üzerinden'), d.straight && !answer(d) && t('Straight to the server, with your certificate', 'Doğrudan sunucuya, sertifikanızla'), d.cloud && h('div', null, d.status === 'active' ? t('Behind Cloudflare (orange cloud)', 'Cloudflare arkasında (turuncu bulut)') : t('Goes behind Cloudflare once its certificate is there', 'Sertifikası gelince Cloudflare arkasına geçecek')), answer(d), !d.path && certificate(d))), state(d), manage && names.stars?.includes(d.id) && straight(d), manage && names.clouds?.includes(d.id) && cloud(d), use && !d.path && btn(t('Check', 'Kontrol et'), async () => { checked.set(d.id, await post(`/apps/${id}/domains/${d.id}/check`)); await reload(); }, { kind: 's' }), manage && btn('', async () => { if (await confirm(t('Remove {0}?', '{0} kaldırılsın mı?', d.host + d.path), [t('The app no longer answers at this address.', 'Uygulama artık bu adreste yanıt vermez.'), !d.path && away.some((x) => x.host === d.host) && ' ' + t('Its paths, which lead to other apps, go with it.', 'Başka uygulamalara götüren yolları da onunla birlikte kalkar.')], t('Remove', 'Kaldır'), { danger: true })) { await del(`/apps/${id}/domains/${d.id}`); refresh(); } }, { icon: 'trash', kind: 's quiet icon', aria: t('Remove', 'Kaldır') }));
     // What leads away from a name of this app: shop.example.com/api to another one.
     const names = await get(`/apps/${id}/domains`, { signal }).catch(() => ({ zones: [], paths: [] }));
     const away = names.paths;
@@ -380,7 +403,12 @@ export default async function app({ params, signal, refresh }) {
       const host = field('host', t('Domain', 'Alan adı'), { mono: true, placeholder: zones.length ? 'blog.' + zones[0] : 'blog.example.com', help: zones.length ? ' ' : byHand, oninput: () => show() }), text = host.querySelector('.help');
       const via = ways(names, 'record', { disabled: !reachable, text: reachable ? t('Gocker creates the DNS record: {0}.', 'DNS kaydını Gocker oluşturur: {0}.', recordIps.join(', ')) : t('Not possible: this machine has no public address of its own.', 'Olmaz: bu makinenin kendine ait bir dış adresi yok.') }, () => show());
       const strip = check('strip', t('Leave the path out for the app', 'Yolu uygulamaya gösterme'), false, t('Then the app gets /users when somebody opens /api/users. Leave this off when the app itself knows its path.', 'O zaman biri /api/users adresini açınca uygulama /users görür. Uygulama yolunu kendisi biliyorsa kapalı bırakın.'));
+      const hide = check('cloud', t('Behind Cloudflare (orange cloud)', 'Cloudflare arkasında (turuncu bulut)'), false, t('Hides the address of this machine, as soon as the certificate is there. Cloudflare can then read what visitors send.', 'Sertifika gelir gelmez bu makinenin adresini gizler. Cloudflare o zaman ziyaretçilerin gönderdiklerini okuyabilir.'));
+      // Its free certificate leaves out names with two parts before the domain.
+      const hides = (name, way) => { const zone = zoneOf(name, names.zones); return zone && names.tunnels.includes(zone) && own.querySelector('input').checked && (way === 'record' || way === '' && can('settings.manage')) && name.split('.').length - zone.split('.').length <= 1; };
+      own.addEventListener('change', () => show());
       const show = () => {
+        hide.hidden = true;
         const [name, ...path] = host.querySelector('input').value.trim().toLowerCase().replace(/^https?:\/\//, '').split('/'), part = path.join('') !== '';
         strip.hidden = !part;
         own.hidden = part;
@@ -388,10 +416,11 @@ export default async function app({ params, signal, refresh }) {
         if (!via) { text.textContent = byHand; return; }
         const way = via.under(name);
         own.hidden = way === 'tunnel';
+        hide.hidden = !hides(name, way);
         text.textContent = way ? '' : !name ? t('Under one of your connected domains ({0}) Gocker does the rest by itself.', 'Bağlı alan adlarınızdan birinin altında ({0}) gerisini Gocker kendisi yapar.', zones.slice(0, 5).join(', ') + (zones.length > 5 ? ', …' : '')) : byHand;
       };
       show();
-      return form({ class: 'narrow', label: t('Add', 'Ekle'), onsubmit: async (v) => { if (await lead((replace) => post(`/apps/${id}/domains`, { host: v.host.trim(), https: v.https, strip: v.strip, ...(v.via && { via: v.via, replace }), ...(to && { service: v.service, port: v.port }) }))) refresh(); } }, host, h('p', { class: 'small muted' }, t('With a star, such as *.example.com, the app answers under every name of that kind, for example one per customer. A name that another app has stays with that app.', '*.example.com gibi yıldızlı bir adla uygulama o türden her adda yanıt verir, örneğin müşteri başına bir ad. Başka bir uygulamanın adı onda kalır.'), ' ', t('With a path, such as shop.example.com/api, a part of a name leads to this app.', 'shop.example.com/api gibi bir yolla adın bir bölümü bu uygulamaya götürür.')), via?.box, own, strip, to);
+      return form({ class: 'narrow', label: t('Add', 'Ekle'), onsubmit: async (v) => { if (await lead((replace) => post(`/apps/${id}/domains`, { host: v.host.trim(), https: v.https, strip: v.strip, ...(v.via && { via: v.via, replace }), ...(v.cloud && !hide.hidden && { cloud: true }), ...(to && { service: v.service, port: v.port }) }))) refresh(); } }, host, h('p', { class: 'small muted' }, t('With a star, such as *.example.com, the app answers under every name of that kind, for example one per customer. A name that another app has stays with that app.', '*.example.com gibi yıldızlı bir adla uygulama o türden her adda yanıt verir, örneğin müşteri başına bir ad. Başka bir uygulamanın adı onda kalır.'), ' ', t('With a path, such as shop.example.com/api, a part of a name leads to this app.', 'shop.example.com/api gibi bir yolla adın bir bölümü bu uygulamaya götürür.')), via?.box, own, hide, strip, to);
     }
     const reload = async () => { const [x, p] = await Promise.all([get('/apps/' + id, { signal }), askProxy()]); Object.assign(a, x.item); proxy = p; draw(); };
     update = () => reload().catch(() => {}); // the next change tries again

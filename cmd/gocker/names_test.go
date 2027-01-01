@@ -27,6 +27,10 @@ func (f fakeKeeper) Through(_ context.Context, host string, _ bool) error {
 	f.say("tunnels", host)
 	return nil
 }
+func (f fakeKeeper) Cloud(_ context.Context, host string, _ bool) error {
+	f.say("clouds", host)
+	return nil
+}
 func (f fakeKeeper) Forget(_ context.Context, host string) error { f.say("forgets", host); return nil }
 func (f fakeKeeper) Tunnel(string) (bool, core.Text)             { return false, core.Text{} }
 func (f fakeKeeper) Prove(_ context.Context, host, _ string) (func(), error) {
@@ -71,8 +75,9 @@ func TestWhoLooksAfterAName(t *testing.T) {
 		said = nil
 		_ = d.Lead(t.Context(), host, nil, false)
 		_ = d.Through(t.Context(), host, false)
+		_ = d.Cloud(t.Context(), host, true)
 		_, _ = d.Prove(t.Context(), host, "text")
-		if !slices.Equal(said, []string{want + " leads " + host, want + " tunnels " + host, want + " proves " + host}) {
+		if !slices.Equal(said, []string{want + " leads " + host, want + " tunnels " + host, want + " clouds " + host, want + " proves " + host}) {
 			t.Error(said)
 		}
 	}

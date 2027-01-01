@@ -182,6 +182,12 @@ func (c *client) changeRecord(ctx context.Context, zone, id string, r record) er
 	return err
 }
 
+// cloud changes whether Cloudflare stands in front of a record, and nothing else.
+func (c *client) cloud(ctx context.Context, zone, id string, on bool) error {
+	_, err := c.call(ctx, http.MethodPatch, "/zones/"+zone+"/dns_records/"+url.PathEscape(id), nil, map[string]bool{"proxied": on}, nil)
+	return err
+}
+
 func (c *client) dropRecord(ctx context.Context, zone, id string) error {
 	_, err := c.call(ctx, http.MethodDelete, "/zones/"+zone+"/dns_records/"+url.PathEscape(id), nil, nil, nil)
 	if isStatus(err, http.StatusNotFound) {

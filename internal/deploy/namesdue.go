@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/boracomet/gocker/internal/core"
@@ -69,7 +70,7 @@ func (s *Service) settleName(host string) error {
 	if err == nil && used {
 		err = s.leadOne(ctx, d)
 	}
-	if err != nil && !isCode(err, "record_exists") { // that one a person has changed, and only a person may change it back
+	if err != nil && !isCode(err, "record_exists") && !isCode(err, "no_record") { // that one a person has changed, and only a person may change it back
 		return err
 	}
 	_, err = s.st.DB.ExecContext(ctx, `DELETE FROM names_due WHERE host=? AND turn=?`, host, turn)
@@ -87,7 +88,7 @@ func (s *Service) user(ctx context.Context, host string) (d core.Domain, used bo
 }
 
 func (s *Service) leadOne(ctx context.Context, d core.Domain) error {
-	if d.Via != core.ViaRecord {
+	if d.Via != core.ViaRecord && !d.Cloud {
 		return nil
 	}
 	app, err := s.st.App(ctx, d.AppID)
@@ -97,7 +98,9 @@ func (s *Service) leadOne(ctx context.Context, d core.Domain) error {
 	keep := func(problem core.Text) {
 		s.changeDomain(s.base, d.Host, func(now string) (string, core.Text) { return now, problem })
 	}
-	if err := s.lead(ctx, app, d, false); isCode(err, "record_exists") {
+	if d.Via != core.ViaRecord {
+		err = nil
+	} else if err = s.lead(ctx, app, d, false); isCode(err, "record_exists") {
 		keep(messageOf(err))
 		return err
 	} else if err != nil {
@@ -105,7 +108,11 @@ func (s *Service) leadOne(ctx context.Context, d core.Domain) error {
 			"Bu adın DNS kaydı değiştirilemedi, bu yüzden ad hâlâ eski makineye götürüyor olabilir. Gocker denemeye devam ediyor."), messageOf(err)))
 		return err
 	}
-	if d.LastError != "" {
+	if err := s.cloud(ctx, app, d); err != nil {
+		keep(join(textNoCloud, messageOf(err)))
+		return err
+	}
+	if d.LastError != "" && (d.Via == core.ViaRecord || strings.Contains(d.LastError, textNoCloud.EN)) {
 		keep(core.Text{})
 	}
 	s.spawn(func() { s.awaitLock(app, d) })

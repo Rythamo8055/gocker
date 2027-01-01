@@ -97,7 +97,31 @@ If your domains are at Cloudflare, Gocker can also
 
 - open a permanent tunnel, so apps at home are online without an open port,
 - [open the panel itself through that tunnel](private-access.md#through-a-cloudflare-tunnel),
-- get a certificate for a panel nobody can reach from the internet.
+- get a certificate for a panel nobody can reach from the internet,
+- put a name [behind Cloudflare](#behind-cloudflare-orange-cloud), which hides the address of your machine.
+
+## Behind Cloudflare (orange cloud)
+
+At Cloudflare a record is either "DNS only" (grey cloud) or "Proxied" (orange cloud). With the orange cloud visitors reach Cloudflare first. It hides the address of your machine and holds large attacks back. Gocker works with both, and still sees the real address of every visitor.
+
+**With your Cloudflare account connected** under **Settings → Domains**, press **Behind Cloudflare** beside the name, or tick it when you add one. Gocker first gets the certificate and then switches the cloud to orange, so nobody sees an error in between. The certificate goes on renewing itself, because Gocker proves the name with a DNS record. **Without Cloudflare** switches it back; do that here and not at Cloudflare, or Gocker switches it on again. A cloud you made orange at Cloudflare yourself stays orange.
+
+**Without a connected account** you have two ways:
+
+- Leave the record on "DNS only" until the app shows that the name works. Then switch it to "Proxied". The certificate is renewed through Cloudflare. An orange cloud from the start often works too, but not when **Always Use HTTPS** is on at Cloudflare.
+- Make an origin certificate at Cloudflare, under **SSL/TLS → Origin Server**, and add it as [a certificate of your own](#a-certificate-of-your-own). It can be valid for up to 15 years. Only Cloudflare trusts it, so the cloud has to stay orange.
+
+**No open port**, for example at home? Use the permanent tunnel. Names that come through it are behind Cloudflare anyway.
+
+What to know first:
+
+- Choose **Full (strict)** at Cloudflare under **SSL/TLS**. "Flexible" works too when visitors come through the panel's machine, but then the way from Cloudflare to you is not encrypted.
+- Cloudflare can read what visitors send.
+- Only websites go through. SSH, a database or a game server needs another name with a grey cloud, and that name shows the address of your machine.
+- In its free plan Cloudflare refuses uploads over 100 MB.
+- Its free certificate covers `example.com` and `blog.example.com`, but not `a.blog.example.com`. Gocker asks before it puts such a name behind it.
+- Somebody who knows the address of your machine can still go there directly. Under **Firewall → Ports** the template **Behind Cloudflare** lets only Cloudflare in.
+- A server that [receives its visitors itself](servers.md#when-visitors-go-straight-to-a-server) sees the addresses of Cloudflare instead of theirs, and needs "Full (strict)".
 
 ## A certificate of your own
 

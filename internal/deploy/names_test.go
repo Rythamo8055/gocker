@@ -25,6 +25,8 @@ type fakeNamer struct {
 	open     bool
 	problem  core.Text
 	woken    int
+	clouds   map[string]bool
+	refuse   error // for Cloud
 }
 
 func (f *fakeNamer) Zones() []string { return append([]string{"example.com"}, f.more...) }
@@ -49,6 +51,24 @@ func (f *fakeNamer) Lead(_ context.Context, host string, ips []string, replace b
 }
 func (f *fakeNamer) Through(_ context.Context, host string, replace bool) error {
 	return f.set(host, "tunnel", replace)
+}
+func (f *fakeNamer) Cloud(_ context.Context, host string, on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.refuse != nil {
+		return f.refuse
+	}
+	if f.clouds == nil {
+		f.clouds = map[string]bool{}
+	}
+	f.clouds[host] = on
+	return nil
+}
+func (f *fakeNamer) cloudOf(host string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	on, asked := f.clouds[host]
+	return fmt.Sprint(asked, on)
 }
 func (f *fakeNamer) Forget(_ context.Context, host string) error {
 	f.mu.Lock()

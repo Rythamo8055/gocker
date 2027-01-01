@@ -22,6 +22,9 @@ var (
 	errNotCovered = core.Bad("host", "not_at_cloudflare", core.T(
 		"This name belongs to no domain of the connected Cloudflare account.",
 		"Bu ad, bağlı Cloudflare hesabındaki hiçbir alan adına ait değil."))
+	errNoRecord = core.Conflict("no_record", core.T(
+		"Cloudflare has no record of its own for this name. Make one there first, or remove the domain here and add it again with “Directly”; then Gocker makes it.",
+		"Cloudflare'de bu ada ait bir kayıt yok. Önce orada bir kayıt oluşturun ya da alan adını buradan kaldırıp “Doğrudan” seçeneğiyle yeniden ekleyin; o zaman kaydı Gocker oluşturur."))
 	errNoAddress = core.Conflict("no_public_address", core.T(
 		"We cannot see a public address of this machine; it is probably behind a router. Choose the permanent tunnel instead.",
 		"Bu makinenin dış adresi görülemiyor; büyük olasılıkla bir yönlendiricinin arkasında. Bunun yerine kalıcı tüneli seçin."))
@@ -46,7 +49,8 @@ func (s *Service) Covers(host string) bool {
 	return ok
 }
 
-// Lead makes a name lead to IP addresses. A record that somebody else made is only replaced when that is wanted.
+// Lead makes a name lead to IP addresses. A record that somebody else made is only replaced when that is wanted. Whether
+// Cloudflare stands in front of the name (orange cloud) stays as it is, see Cloud.
 func (s *Service) Lead(ctx context.Context, host string, ips []string, replace bool) error {
 	var want []record
 	for _, text := range ips {
@@ -81,19 +85,23 @@ func (s *Service) settle(ctx context.Context, host string, want []record, replac
 	}
 	var drop []record
 	var strange []string
+	orange := false // one record of a name with the orange cloud is enough for Cloudflare to treat all of them like that
 	for _, r := range have {
-		if r.Type != "A" && r.Type != "AAAA" && r.Type != "CNAME" {
+		if !leads(r) {
 			continue // mail and the like is none of our business
 		}
 		if i := slices.IndexFunc(want, func(w record) bool {
-			return w.Type == r.Type && strings.EqualFold(w.Content, r.Content) && w.Proxied == r.Proxied
+			return w.Type == r.Type && strings.EqualFold(w.Content, r.Content) && (r.Proxied || !w.Proxied) // a tunnel needs it
 		}); i >= 0 {
 			want = slices.Delete(want, i, i+1)
+			orange = orange || r.Proxied
 			continue
 		}
 		drop = append(drop, r)
 		if r.Comment != s.sign() {
 			strange = append(strange, r.Content)
+		} else if r.Type != "CNAME" {
+			orange = orange || r.Proxied
 		}
 	}
 	if len(strange) > 0 && !replace {
@@ -103,7 +111,7 @@ func (s *Service) settle(ctx context.Context, host string, want []record, replac
 	}
 	var add []record
 	for _, r := range want {
-		r.Name, r.TTL, r.Comment = host, 1, s.sign()
+		r.Name, r.TTL, r.Comment, r.Proxied = host, 1, s.sign(), r.Proxied || orange
 		i := slices.IndexFunc(drop, func(d record) bool { return d.Type == r.Type })
 		if i < 0 {
 			add = append(add, r)
@@ -147,6 +155,34 @@ func (c *client) putBack(ctx context.Context, zone string, list []record) error 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	return c.addRecords(ctx, zone, list)
+}
+
+func leads(r record) bool { return r.Type == "A" || r.Type == "AAAA" || r.Type == "CNAME" }
+
+// Cloud puts Cloudflare in front of a name, or takes it away: then the address of this machine is no secret, and visitors
+// come straight here. Everything else about the records stays, also who made them.
+func (s *Service) Cloud(ctx context.Context, host string, on bool) error {
+	z, ok := s.zoneOf(host)
+	c := s.client()
+	if !ok || c == nil {
+		return errNotCovered
+	}
+	s.records.Lock()
+	defer s.records.Unlock()
+	have, err := c.records(ctx, z.ID, host)
+	if err != nil {
+		return known(err)
+	}
+	have = slices.DeleteFunc(have, func(r record) bool { return !leads(r) })
+	if len(have) == 0 {
+		return errNoRecord
+	}
+	for _, r := range have {
+		if r.Proxied != on {
+			err = errors.Join(err, c.cloud(ctx, z.ID, r.ID, on))
+		}
+	}
+	return known(err)
 }
 
 // Forget removes the records we made for a name. Others stay.

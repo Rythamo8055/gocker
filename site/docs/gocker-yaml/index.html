@@ -117,6 +117,9 @@ apps:
       - shop.example.com
       - host: old.example.com
         https: false
+      - host: blog.example.com
+        via: record                  # Gocker makes the DNS record
+        cloud: true                  # behind Cloudflare (orange cloud) once the certificate is there
       - host: "*.example.com"
         straight: true               # visitors go straight to the app's server; needs a certificate of your own
       - host: www.example.com/shop   # only this path; the name belongs to another app

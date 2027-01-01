@@ -1184,6 +1184,9 @@ func shownDomain(d appfile.Domain) string {
 	if d.Straight != nil && *d.Straight {
 		text += ", straight true"
 	}
+	if d.Cloud != nil && *d.Cloud {
+		text += ", cloud true"
+	}
 	return text
 }
 
@@ -1241,18 +1244,27 @@ func (p *planner) domains(x *section, a *appRow, want []appfile.Domain) error {
 					"%s: %s leads to the app in another way than the file says (https, service, port or via). That cannot be changed while it is in use: take it away with gocker domain %s --remove %s, then run this command again. Nothing was changed.",
 					"%s: %s uygulamaya dosyada yazandan farklı bir yolla götürüyor (https, service, port ya da via). Kullanımdayken değiştirilemez: gocker domain %s --remove %s ile kaldırın, sonra bu komutu yeniden çalıştırın. Hiçbir şey değiştirilmedi.",
 					a.Slug, d.Host, a.Slug, d.Host)
-			} else if d.Straight != nil && was.Straight != *d.Straight {
-				x.change("domains "+d.Host+": straight", strconv.FormatBool(was.Straight), strconv.FormatBool(*d.Straight))
+			}
+			turn := func(what string, was core.Domain, old bool, now *bool) {
+				if now == nil || old == *now {
+					return
+				}
+				x.change("domains "+d.Host+": "+what, strconv.FormatBool(old), strconv.FormatBool(*now))
 				x.do(func(ctx context.Context) error {
-					return p.send(ctx, nil, http.MethodPost, base+"/"+url.PathEscape(was.ID)+"/straight", map[string]any{"on": *d.Straight, "sure": true})
+					return p.send(ctx, nil, http.MethodPost, base+"/"+url.PathEscape(was.ID)+"/"+what, map[string]any{"on": *now, "sure": true})
 				})
 			}
+			turn("straight", a.Domains[at], a.Domains[at].Straight, d.Straight)
+			turn("cloud", a.Domains[at], a.Domains[at].Cloud, d.Cloud)
 			continue
 		} else if d.Via == "" {
 			d.Via = p.w.via(a.Slug, host(d.Host))
 		}
 		x.add('+', shownDomain(d))
 		body := map[string]any{"host": d.Host, "https": d.Secure(), "service": d.Service, "port": d.Port, "via": d.Via, "strip": d.Strip, "straight": d.Straight != nil && *d.Straight}
+		if d.Cloud != nil && *d.Cloud {
+			body["cloud"], body["sure"] = true, true
+		}
 		when.do(func(ctx context.Context) error {
 			if err := p.letGo(ctx, host(d.Host)); err != nil {
 				return err

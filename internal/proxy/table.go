@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"net/http/httputil"
 	"net/url"
@@ -212,11 +213,15 @@ func (p *Proxy) checkKinds(host string) []string {
 	if core.IsStar(host) { // the authority accepts nothing else
 		return kinds
 	}
-	if host != p.privateHost() {
+	if host == p.privateHost() {
+		return kinds
+	}
+	// Cloudflare ends the encrypted connection itself, so the authority would never see our answer there.
+	if !p.http.up.Load() {
+		return append(kinds, checkTLS)
+	}
+	if !p.orange.ask(context.Background(), host) {
 		kinds = append(kinds, checkTLS)
 	}
-	if p.http.up.Load() && host != p.privateHost() {
-		kinds = append(kinds, checkHTTP)
-	}
-	return kinds
+	return append(kinds, checkHTTP)
 }

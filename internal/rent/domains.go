@@ -157,6 +157,9 @@ func (d *Domains) Tunnels() []string { return nil }
 
 func (d *Domains) Through(context.Context, string, bool) error { return core.ErrNoTunnel }
 
+// Cloud is something only Cloudflare has.
+func (d *Domains) Cloud(context.Context, string, bool) error { return core.ErrNoCloud }
+
 func (d *Domains) Tunnel(string) (open bool, problem core.Text) {
 	return false, core.ErrNoTunnel.Message
 }

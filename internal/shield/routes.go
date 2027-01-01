@@ -82,7 +82,6 @@ func (s *Service) get(c *gin.Context) {
 	if a, err := netip.ParseAddr(you); err == nil {
 		mine = s.geo.country(a)
 	}
-	behind := s.behind > 0 && now.Unix()-s.behind < 24*3600
 	running := map[string]attack{}
 	for _, w := range s.crowds {
 		if w.attack != nil {
@@ -114,7 +113,7 @@ func (s *Service) get(c *gin.Context) {
 	}
 	httpx.OK(c, gin.H{
 		"settings": set, "bans": bans[:min(len(bans), shownBans)], "banned": len(bans), "attacks": attacks, "countries": countries,
-		"day": day, "month": month, "you": gin.H{"address": you, "country": mine}, "behindCloudflare": behind, "elsewhere": elsewhere,
+		"day": day, "month": month, "you": gin.H{"address": you, "country": mine}, "elsewhere": elsewhere,
 	})
 }
 

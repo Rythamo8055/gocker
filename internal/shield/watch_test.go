@@ -134,9 +134,6 @@ func TestNoBans(t *testing.T) {
 		t.Fatal(err)
 	}
 	many("who is always let in", 1000, func(int) proxy.Caller { return from("198.51.100.200", "app_1", "GET", "/.env") }, 404)
-	if s.behind == 0 {
-		t.Error("nobody notices that Cloudflare stands in front")
-	}
 	// A wrong password at WordPress is answered with 200.
 	n := 0
 	for ; n < 100 && visit(s, from("203.0.113.4", "app_1", "POST", "/wp-login.php"), 200) == proxy.Pass; n++ {

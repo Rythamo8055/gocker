@@ -94,6 +94,7 @@ type Proxy struct {
 	own       core.Lock   // signs the passes of Gocker's own checks
 	conns     connections // open connections
 	gates     gates       // ports for programs that do not speak HTTP
+	orange    orange      // names behind Cloudflare
 
 	retry time.Duration // between two tries to open a busy port
 	grace time.Duration // for running requests when Gocker stops
@@ -118,7 +119,8 @@ func New(o Options) *Proxy {
 		log: slog.NewLogLogger(slog.Default().Handler(), slog.LevelDebug),
 	}
 	p.conns = connections{crowd: newCrowd(2 * requestLimit()), home: p.home, open: map[net.Conn]netip.Addr{}}
-	p.certs = newCerts(o, certNeeds{name: p.certFor, hosts: p.certHosts, open: p.https.up.Load, kinds: p.checkKinds, byDNS: p.byDNS, kept: o.Kept, known: p.known})
+	p.orange = orange{names: map[string]*orangeName{}, lookup: func(ctx context.Context, host string) ([]string, error) { return p.certs.lookup(ctx, host) }}
+	p.certs = newCerts(o, certNeeds{cloud: p.orange.behind, name: p.certFor, hosts: p.certHosts, open: p.https.up.Load, kinds: p.checkKinds, byDNS: p.byDNS, kept: o.Kept, known: p.known})
 	return p
 }
 

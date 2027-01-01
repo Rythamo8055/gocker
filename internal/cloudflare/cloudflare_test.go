@@ -108,6 +108,13 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		answer(200, in)
+	case parts[0] == "zones" && r.Method == "PATCH":
+		for i := range f.records {
+			if f.records[i].ID == parts[3] {
+				f.records[i].Proxied = in.Proxied
+			}
+		}
+		answer(200, nil)
 	case parts[0] == "zones" && r.Method == "DELETE":
 		f.records = slices.DeleteFunc(f.records, func(x record) bool { return x.ID == parts[3] })
 		answer(200, nil)
@@ -599,5 +606,55 @@ func TestPeopleHearThatTheTunnelIsDown(t *testing.T) {
 	end()
 	if len(n) != 0 {
 		t.Error("a short break is no news", <-n)
+	}
+}
+
+// Whoever switches the orange cloud on at Cloudflare keeps it, whatever Gocker does to the record.
+func TestTheOrangeCloud(t *testing.T) {
+	b := newBench(t, nil)
+	b.connect()
+	ctx := t.Context()
+	const host = "blog.example.com"
+	is := func(what string, err error, want string) {
+		t.Helper()
+		if err != nil || b.api.list(host) != want {
+			t.Errorf("%s: %v, %s", what, err, b.api.list(host))
+		}
+	}
+	if err := b.Cloud(ctx, host, true); code(err) != "no_record" {
+		t.Error("without a record:", err)
+	}
+	is("a new record", b.Lead(ctx, host, []string{"203.0.113.5"}, false), "A 203.0.113.5 false")
+	b.api.with(func() { b.api.records[0].Proxied, b.api.calls = true, nil }) // by hand
+	is("again", b.Lead(ctx, host, []string{"203.0.113.5"}, false), "A 203.0.113.5 true")
+	if len(b.api.calls) != 0 {
+		t.Error("something was changed:", b.api.calls)
+	}
+	is("another address", b.Lead(ctx, host, []string{"203.0.113.6", "2001:db8::6"}, false), "A 203.0.113.6 true, AAAA 2001:db8::6 true")
+	is("off", b.Cloud(ctx, host, false), "A 203.0.113.6 false, AAAA 2001:db8::6 false")
+	b.api.with(func() { b.api.calls = nil })
+	is("off again", b.Cloud(ctx, host, false), "A 203.0.113.6 false, AAAA 2001:db8::6 false")
+	if len(b.api.calls) != 0 {
+		t.Error("something was changed:", b.api.calls)
+	}
+
+	// A record of somebody else stays theirs, and mail is no business of ours.
+	b.api.with(func() {
+		b.api.records = []record{{ID: "a", Type: "CNAME", Name: host, Content: "www.example.net", Comment: "mine"}, {ID: "m", Type: "TXT", Name: host, Content: "x"}}
+	})
+	is("by hand", b.Cloud(ctx, host, true), "CNAME www.example.net true, TXT x false")
+	if b.api.records[0].Comment != "mine" {
+		t.Error("the record changed hands")
+	}
+	b.api.with(func() { b.api.refuse = 400 })
+	if err := b.Cloud(ctx, host, false); code(err) != "cloudflare_refused" {
+		t.Error(err)
+	}
+	b.api.with(func() { b.api.refuse = 0 })
+
+	// What took the place of a tunnel or of somebody's record starts without it: its certificate is not there yet.
+	is("instead of theirs", b.Lead(ctx, host, []string{"203.0.113.5"}, true), "A 203.0.113.5 false, TXT x false")
+	if err := b.Cloud(ctx, "a.example.org", true); code(err) != "not_at_cloudflare" {
+		t.Error(err)
 	}
 }

@@ -47,6 +47,7 @@ type certNeeds struct {
 	byDNS func(host string) bool             // whether we make its records ourselves; may be nil
 	kept  func(host string) *tls.Certificate // one that people brought along for a name, also one that has ended; may be nil
 	known <-chan struct{}                    // closed when the first table is here
+	cloud func(host string) bool             // whether Cloudflare stands in front of a name; may be nil
 }
 
 // certs gets certificates before the first visitor needs them and renews them in time, keeps failing hosts
@@ -411,6 +412,9 @@ func (c *certs) ask(host string) ([]byte, *tls.Certificate, error) {
 	defer cancel()
 	data, err := c.issue(ctx, host)
 	if err != nil {
+		if e, _ := explainCert(err); e.Code == errNotReached.Code && c.cloud != nil && c.cloud(host) {
+			err = errOrange.With(err)
+		}
 		return nil, nil, err
 	}
 	cert, err := readPair(host, data)
