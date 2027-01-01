@@ -63,6 +63,17 @@ Later, [a private tunnel](private-access.md) lets your phone and your laptop in 
 - **Docker or Podman** for apps in containers. When it is missing, the panel shows a button for it. Nothing is installed before you press it.
 - **Without Docker**, for example on FreeBSD, apps can run directly on the machine.
 - **Ports 80 and 443** open to the internet, if you want to use your own domain with a certificate.
+- **A processor** of the kind x86-64 or ARM64. That covers rented servers, the Raspberry Pi with a 64-bit system, and Macs.
+
+### On an old phone
+
+The program for Linux on ARM64 also runs on an Android phone, without root rights and without Docker. Somebody tried it on a Samsung Galaxy A71 with Android 13, started over `adb`: the panel answered within milliseconds, and Gocker took about 42 MB of memory.
+
+- Android is no complete Linux. There is no Docker, no service that starts Gocker after a restart, and no `/etc/resolv.conf`, so Gocker may not find names on the internet.
+- For apps in containers, put a real Linux on the phone, for example postmarketOS. Nobody has told us yet how that goes.
+- A phone that is always plugged in needs air. Old batteries can swell, so limit charging to about 80% if the phone can do that.
+
+It is good for trying things out at home, not for the sites of other people.
 
 ## Check what you download
 
