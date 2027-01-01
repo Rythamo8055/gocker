@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
@@ -46,9 +47,12 @@ func value(env []core.EnvVar, key string) string {
 
 func TestEveryTemplate(t *testing.T) {
 	icons := []string{"database", "globe", "chart", "lock", "cloud", "note", "code", "rss", "flow", "pulse", "mail", "photo", "archive", "bell", "check", "play", "stack", "search"}
-	image := regexp.MustCompile(`^(ghcr\.io/)?[a-z0-9-]+(/[a-z0-9-]+)?:v?[0-9]+[a-z0-9.-]*$`) // a version, not "latest" ...
+	image := regexp.MustCompile(`^((ghcr\.io|codeberg\.org)/)?[a-z0-9-]+(/[a-z0-9-]+)?:v?[0-9]+[a-z0-9.-]*$`) // a version, not "latest" ...
 	newest := []string{"vaultwarden/server:latest-alpine", "listmonk/listmonk:latest", "deluan/navidrome:latest", "actualbudget/actual-server:latest",
-		"stirlingtools/stirling-pdf:latest", "sissbruecker/linkding:latest-alpine", "ghcr.io/open-webui/open-webui:main"} // ... except where an exact version would never get a security fix
+		"stirlingtools/stirling-pdf:latest", "sissbruecker/linkding:latest-alpine", "ghcr.io/open-webui/open-webui:main",
+		"linuxserver/bookstack:latest", "jvmilazz0/kavita:latest", "corentinth/it-tools:latest", "excalidraw/excalidraw:latest", "kanboard/kanboard:latest",
+		"triliumnext/trilium:stable", "searxng/searxng:latest", "nocodb/nocodb:latest", "privatebin/nginx-fpm-alpine:latest", "docuseal/docuseal:latest",
+		"codercom/code-server:latest", "fireflyiii/core:version-6", "miniflux/miniflux:latest", "ghcr.io/homarr-labs/homarr:latest", "ghcr.io/karakeep-app/karakeep:release"} // ... except where an exact version would never get a security fix
 	good := func(s string) bool { return image.MatchString(s) || slices.Contains(newest, s) }
 	volumeName, envName := regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`), regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 	ids := map[string]bool{}
@@ -249,7 +253,7 @@ func TestListRoute(t *testing.T) {
 		return out
 	}
 	for _, item := range body.Items {
-		if got := keys(item); !reflect.DeepEqual(got, []string{"category", "description", "fields", "from", "icon", "id", "memoryMb", "name", "web"}) {
+		if got := keys(item); !reflect.DeepEqual(got, []string{"category", "description", "fields", "from", "icon", "id", "logo", "memoryMb", "name", "site", "tags", "top", "web", "words"}) {
 			t.Fatalf("keys %v", got)
 		}
 		fields, ok := item["fields"].([]any)
@@ -261,6 +265,64 @@ func TestListRoute(t *testing.T) {
 				t.Fatalf("field keys %v", got)
 			}
 		}
+	}
+}
+
+// People find an app by its tags and by other words for it, and see whose it is.
+func TestEveryAppCanBeFound(t *testing.T) {
+	page, err := os.ReadFile("../../web/static/assets/js/shelf.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	logos, top := map[string]bool{}, 0
+	for _, tpl := range All() {
+		if _, ok := abouts[tpl.ID]; !ok {
+			t.Errorf("%s: about.go says nothing of it", tpl.ID)
+		}
+		if tpl.ID != "static" && !strings.HasPrefix(tpl.Site, "https://") {
+			t.Errorf("%s: site %q", tpl.ID, tpl.Site)
+		}
+		if (tpl.Category == categoryApp) != (len(tpl.Tags) > 0) || tpl.Words == "" {
+			t.Errorf("%s: tags %v, words %q", tpl.ID, tpl.Tags, tpl.Words)
+		}
+		for _, tag := range tpl.Tags {
+			if !strings.Contains(string(page), "['"+tag+"',") {
+				t.Errorf("%s: the page does not know the tag %q", tpl.ID, tag)
+			}
+		}
+		if tpl.Top {
+			top++
+		}
+		logos[tpl.ID+".svg"] = tpl.Logo
+	}
+	if top < 9 {
+		t.Errorf("only %d stand out, so they would always be the same ones", top)
+	}
+	files, err := os.ReadDir("../../web/static/assets/logos")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if !logos[f.Name()] {
+			t.Errorf("the logo %s belongs to no app", f.Name())
+		}
+		delete(logos, f.Name())
+		// They come from strangers and are only ever shown as pictures. Nothing in them may do more than draw.
+		b, err := os.ReadFile("../../web/static/assets/logos/" + f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if bad := regexp.MustCompile(`(?i)<script|<foreignObject|<image|<style|<!|\son[a-z]+\s*=|href\s*=\s*["'][^#]|url\(\s*["']?[^#"')]`).Find(b); bad != nil || !bytes.Contains(b, []byte("viewBox")) || len(b) > 32<<10 {
+			t.Errorf("%s: %s, %d bytes", f.Name(), bad, len(b))
+		}
+	}
+	for name, wanted := range logos {
+		if wanted {
+			t.Errorf("no logo %s", name)
+		}
+	}
+	if len(abouts) != len(All()) {
+		t.Errorf("about.go knows %d apps, there are %d", len(abouts), len(All()))
 	}
 }
 

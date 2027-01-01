@@ -112,7 +112,7 @@ func wrong(why core.Text) *core.Error { return core.Bad("", "bad_recipe", why) }
 // template turns the description into what the panel works with. id is the one it gets here.
 func (r recipe) template(id, from string) (Template, error) {
 	t := Template{
-		ID: id, From: from, Name: tidy(r.Name), Category: categoryApp, Description: r.Description.text(), Icon: r.Icon, Fields: []Field{},
+		ID: id, From: from, Name: tidy(r.Name), Category: categoryApp, Description: r.Description.text(), Icon: r.Icon, Fields: []Field{}, Tags: []string{},
 		Web: r.Port > 0 && !r.Inside, MemoryMB: max(r.Memory, 0), StartTime: time.Duration(min(max(r.Minutes, 0), 60)) * time.Minute,
 		Image: r.Image, Command: r.Command, Before: r.Before, Port: r.Port, HealthPath: r.Health, Compose: r.Compose, Service: r.Service,
 	}

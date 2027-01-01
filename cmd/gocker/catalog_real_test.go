@@ -25,6 +25,8 @@ var templateFields = map[string][]m{
 	"ghost":      {{"key": "address", "value": "http://news.example.com"}},
 	"wikijs":     {{"key": "email", "value": "owner@example.com"}},
 	"directus":   {{"key": "email", "value": "owner@example.com"}},
+	"joomla":     {{"key": "email", "value": "owner@example.com"}},
+	"pgadmin":    {{"key": "email", "value": "owner@example.com"}},
 	"open-webui": {{"key": "email", "value": "owner@example.com"}},
 	"adminer":    {{"key": "server", "value": "shop-database"}},
 	"pocket-id":  {{"key": "address", "value": "https://id.example.com"}},
@@ -32,7 +34,7 @@ var templateFields = map[string][]m{
 }
 
 // firstPage is what a visitor opens of an app that has nothing at its main address.
-var firstPage = map[string]string{"typesense": "/health"}
+var firstPage = map[string]string{"typesense": "/health", "mailpit": "/livez"}
 
 // The real test takes long, so a field that it does not fill in must be noticed before.
 func TestReadyMadeAppsAreFilledIn(t *testing.T) {

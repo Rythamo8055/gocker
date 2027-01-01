@@ -22,7 +22,12 @@ type Template struct {
 	Web         bool      `json:"web"`
 	MemoryMB    int       `json:"memoryMb"`
 	Fields      []Field   `json:"fields"`
-	From        string    `json:"from"` // "" = comes with Gocker, "own" = saved here, "list" = from the list of the owner
+	From        string    `json:"from"`  // "" = comes with Gocker, "own" = saved here, "list" = from the list of the owner
+	Site        string    `json:"site"`  // of its makers, "" = none
+	Tags        []string  `json:"tags"`  // what it is for
+	Words       string    `json:"words"` // what people also look for when they mean it
+	Top         bool      `json:"top"`   // stands out at the beginning
+	Logo        bool      `json:"logo"`  // assets/logos/<id>.svg is there
 
 	Image      string        `json:"-"` // with a version tag, unless its makers offer none that gets their updates
 	Command    string        `json:"-"` // becomes App.RunCmd; "" = the image's own

@@ -105,6 +105,12 @@ a.card:hover, button.card:hover { border-color: var(--line-strong); box-shadow: 
 .kv { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: .55rem 1.4rem; } .kv dt { color: var(--ink-2); }
 .stat .value { font-size: 1.55rem; font-weight: 660; letter-spacing: -.02em; line-height: 1.2; font-variant-numeric: tabular-nums; } .stat .label { color: var(--ink-2); font-size: .9rem; }
 .tile { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--tint); color: var(--navy); } .tile svg { width: 22px; height: 22px; } .tile.warm { background: var(--sand); color: var(--sand-ink); }
+.tile.logo { background: #fff; border: 1px solid var(--line); } .tile.logo img { width: 26px; height: 26px; object-fit: contain; }
+.app-tile { position: relative; display: flex; flex-direction: column; gap: .7rem; transition: border-color .12s, box-shadow .12s; } .app-tile:hover { border-color: var(--line-strong); box-shadow: var(--shadow); }
+.app-tile > .row, .app-head { flex-wrap: nowrap; } .app-tile > .row > div, .app-head > div { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.35; } .app-tile > .row button { min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 650; text-align: start; overflow-wrap: anywhere; cursor: pointer; } .app-tile > .row button::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); } .app-tile > .row button:focus-visible { outline: none; } .app-tile > .row button:focus-visible::after { outline: 3px solid var(--focus); outline-offset: 2px; }
+.app-tile .app-about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; } .app-tile .app-foot { margin-top: auto; } .app-tile a { position: relative; z-index: 1; }
+.app-head { margin-bottom: 1rem; } .app-head h2 { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; } @media (max-width: 640px) { .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: .25rem 1rem; scrollbar-width: none; } .chips .btn { flex: none; } }
 
 /* friendly headline on the first page */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 1.5rem; background: var(--hero); border-radius: var(--r-l); padding: 1.6rem 1.8rem 0; overflow: hidden; }

@@ -12,6 +12,9 @@ func TestDescriptionsSayWhatMatters(t *testing.T) {
 	for id, want := range map[string][]words{
 		"wordpress": {first}, "ghost": {first}, "matomo": {first}, "odoo": {first}, "immich": {first}, "glitchtip": {first},
 		"jellyfin": {first, {"/media", "/media"}}, "audiobookshelf": {first}, "navidrome": {first, {"/music", "/music"}}, "actual": {first, {"https", "https"}},
+		"forgejo": {first}, "drupal": {first, {"SQLite", "SQLite"}}, "kavita": {first, {"/books", "/books"}}, "komga": {first, {"/data", "/data"}}, "trilium": {first}, "nocodb": {first},
+		"beszel": {first}, "docuseal": {first}, "homarr": {first}, "firefly": {first}, "homebox": {first, {"ALLOW_REGISTRATION", "ALLOW_REGISTRATION"}}, "karakeep": {first, {"DISABLE_SIGNUPS", "DISABLE_SIGNUPS"}},
+		"bookstack": {{"at once", "hemen"}}, "kanboard": {{"at once", "hemen"}}, "privatebin": {{"https", "https"}},
 		"umami": {{"at once", "hemen"}}, "mealie": {{"at once", "hemen"}}, "vikunja": {{"SIGN_UP", "SIGN_UP"}}, "uptime-kuma": {first}, "gitea": {first}, "memos": {first}, "freshrss": {first, {"SQLite", "SQLite"}},
 		"n8n":         {first, {"N8N_WEBHOOK_URL", "N8N_WEBHOOK_URL"}, {"N8N_SECURE_COOKIE", "N8N_SECURE_COOKIE"}},
 		"metabase":    {first, {"trying it out", "denemek"}, {"PostgreSQL", "PostgreSQL"}},

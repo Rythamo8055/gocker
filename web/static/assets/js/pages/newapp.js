@@ -11,6 +11,7 @@ import { sender, codeNotes } from '../send.js';
 import { newAddress } from './address.js';
 import { allProjects, environmentField, limitFields, takesField } from './projects.js';
 import { listCard } from './recipes.js';
+import { logo, seek, site, some, tagsOf } from '../shelf.js';
 
 export default async function newapp({ query, signal, refresh }) {
   const [address, drivers, repos, catalog, places, projects] = await Promise.all([newAddress(signal), get('/drivers', { signal }), get('/repos', { signal }), get('/catalog', { signal }), get('/places', { signal }).then((r) => r.items), allProjects(signal)]);
@@ -77,25 +78,33 @@ export default async function newapp({ query, signal, refresh }) {
   const publish = (app) => post('/apps', { ...app, ...limitsOf(), environmentId: into, ...picks && { takes: picks.pick() }, address: named });
   const created = (r) => go(`/apps/${r.item.id}/versions/${r.deployment.id}`);
 
+  // What was typed and chosen stays when somebody comes back from an app. Which ones stand out changes with every visit.
+  const looking = { text: '', tag: '' }, standOut = some(catalog.items.filter((x) => x.top), 6);
   function shelf(category) {
-    const grid = h('div', { class: 'grid' });
-    const tile = (x) => h('button', { class: 'card stack-s', type: 'button', onclick: () => template(x) }, h('span', { class: 'row', style: 'flex-wrap:nowrap' }, h('span', { class: 'tile warm' }, icon(x.icon)), h('strong', null, x.name)), h('span', { class: 'muted small' }, tx(x.description)),
-      x.from && h('span', { class: 'faint small' }, x.from === 'own' ? t('saved here', 'burada kaydedildi') : t('from your list', 'listenizden')), x.memoryMb > 0 && h('span', { class: 'faint small' }, t('needs about {0} of memory', 'yaklaşık {0} bellek ister', bytes(x.memoryMb * 1048576))));
-    const search = category === 'app' && field('find', t('Search', 'Ara'), { type: 'search', autocomplete: 'off', oninput: () => draw() });
+    const many = category === 'app', list = h('div', { class: 'stack-l' }), chips = h('div', { class: 'chips', role: 'group', 'aria-label': t('What is it for?', 'Ne için?') });
+    const tile = (x) => h('div', { class: 'card app-tile' }, h('div', { class: 'row' }, logo(x), h('div', null, h('button', { type: 'button', onclick: () => template(x) }, x.name), site(x))), h('p', { class: 'muted small app-about' }, tx(x.description)),
+      h('p', { class: 'app-foot faint small' }, x.from === 'own' ? t('saved here', 'burada kaydedildi') : x.from ? t('from your list', 'listenizden') : x.memoryMb > 0 && t('needs about {0} of memory', 'yaklaşık {0} bellek ister', bytes(x.memoryMb * 1048576))));
+    const part = (title, items) => items.length > 0 && h('section', { class: 'stack' }, title && h('h2', null, title), h('div', { class: 'grid' }, items.map(tile)));
     const draw = () => {
-      const want = search ? search.querySelector('input').value.trim().toLowerCase() : '';
-      const found = catalog.items.filter((x) => x.category === category && (x.name + '\n' + tx(x.description)).toLowerCase().includes(want));
-      fill(grid, found.length ? found.map(tile) : h('p', { class: 'muted' }, t('There is no such app here. With its image or compose file you can still start it: go back and choose one of those.', 'Burada böyle bir uygulama yok. İmajı ya da compose dosyası varsa yine de başlatabilirsiniz: geri dönüp onlardan birini seçin.')));
+      const all = catalog.items.filter((x) => x.category === category).sort((x, y) => x.name.localeCompare(y.name)), own = all.filter((x) => x.from), { text } = looking;
+      const inTag = () => seek(all.filter((x) => !looking.tag || x.tags.includes(looking.tag)), text);
+      let found = many ? inTag() : all;
+      if (!found.length && looking.tag) { looking.tag = ''; found = inTag(); } // what they type is somewhere else
+      if (many) fill(chips, [['', t('All', 'Tümü')], ...tagsOf(all)].map(([id, name]) => h('button', { type: 'button', class: 'btn s ' + (id === looking.tag ? 'primary' : 'quiet'), 'aria-pressed': String(id === looking.tag), 'data-tag': id, onclick: () => { looking.tag = id; draw(); chips.querySelector(`[data-tag="${id}"]`).focus(); } }, name)));
+      fill(list, !found.length ? h('p', { class: 'muted' }, t('There is no such app here. With its image or compose file you can still start it: go back and choose one of those.', 'Burada böyle bir uygulama yok. İmajı ya da compose dosyası varsa yine de başlatabilirsiniz: geri dönüp onlardan birini seçin.'))
+        : !many || looking.tag || text.trim() ? part('', found)
+          : [part(t('Your own', 'Size ait olanlar'), own), part(t('A few to begin with', 'Öne çıkanlar'), standOut), part(t('All apps', 'Bütün uygulamalar'), all.filter((x) => !x.from))]);
     };
+    const search = many && field('find', t('Search', 'Ara'), { type: 'search', autocomplete: 'off', value: looking.text, placeholder: t('such as Google Photos, notes or Trello', 'örneğin Google Fotoğraflar, not ya da Trello'), oninput: (e) => { looking.text = e.target.value; draw(); } });
     draw();
-    fill(body, back(t('Back', 'Geri'), start), search && h('div', { style: 'max-width:360px' }, search), grid,
-      category === 'app' && can('settings.manage') && listCard(signal, async () => { catalog.items = (await get('/catalog', { signal })).items; draw(); }));
+    fill(body, back(t('Back', 'Geri'), start), many && h('div', { class: 'stack' }, h('div', { style: 'max-width:420px' }, search), chips), list,
+      many && can('settings.manage') && listCard(signal, async () => { catalog.items = (await get('/catalog', { signal })).items; draw(); }));
   }
 
   function template(x) {
     const must = x.fields.filter((f) => !f.generated && !f.default), rest = x.fields.filter((f) => f.generated || f.default);
     const draw = (f) => field('v_' + f.key, tx(f.label), { type: f.secret ? 'password' : 'text', autocomplete: 'off', rows: f.lines && 5, value: f.default || '', help: tx(f.help) || (f.generated ? t('Leave it empty: Gocker makes a strong one.', 'Boş bırakın: Gocker güçlü bir değer üretir.') : ''), placeholder: f.generated ? t('made for you', 'sizin için üretilir') : '' });
-    fill(body, back(t('Choose another one', 'Başka birini seç'), () => shelf(x.category)), h('section', { class: 'card' }, h('h2', null, x.name), form({ class: 'narrow', label: t('Start it', 'Başlat'), names: Object.fromEntries(x.fields.map((f) => [f.key, 'v_' + f.key])), onsubmit: async (v) => {
+    fill(body, back(t('Choose another one', 'Başka birini seç'), () => shelf(x.category)), h('section', { class: 'card' }, h('div', { class: 'row app-head' }, logo(x), h('div', null, h('h2', null, x.name), site(x))), form({ class: 'narrow', label: t('Start it', 'Başlat'), names: Object.fromEntries(x.fields.map((f) => [f.key, 'v_' + f.key])), onsubmit: async (v) => {
       const env = x.fields.filter((f) => v['v_' + f.key]).map((f) => ({ key: f.key, value: v['v_' + f.key], secret: f.secret }));
       created(await publish({ name: v.name, source: 'template', templateId: x.id, env, serverId: at(v) }));
     } }, h('p', { class: 'muted' }, tx(x.description)), field('name', t('Name', 'Ad'), { value: x.name, maxlength: 60 }), machine(), projectField(x.category !== 'database'), must.map(draw), rest.length > 0 && h('details', null, h('summary', null, t('More settings', 'Diğer ayarlar')), h('div', { class: 'form' }, rest.map(draw)))), x.from === 'own' && can('settings.manage') && h('p', { class: 'small' }, btn(t('Take it off the list', 'Listeden çıkar'), async () => {

@@ -13,7 +13,7 @@ const (
 )
 
 // all is the shelf in the order people see it: databases first, then apps.
-var all = slices.Concat(databases, several, apps, more)
+var all = known(slices.Concat(databases, several, apps, more, wishes))
 
 // All returns every template that comes with Gocker. The parts of a template are shared, so callers must not change them.
 func All() []Template { return slices.Clone(all) }
