@@ -86,7 +86,8 @@ export default async function newapp({ query, signal, refresh }) {
       h('p', { class: 'app-foot faint small' }, x.from === 'own' ? t('saved here', 'burada kaydedildi') : x.from ? t('from your list', 'listenizden') : x.memoryMb > 0 && t('needs about {0} of memory', 'yaklaşık {0} bellek ister', bytes(x.memoryMb * 1048576))));
     const part = (title, items) => items.length > 0 && h('section', { class: 'stack' }, title && h('h2', null, title), h('div', { class: 'grid' }, items.map(tile)));
     const draw = () => {
-      const all = catalog.items.filter((x) => x.category === category).sort((x, y) => x.name.localeCompare(y.name)), own = all.filter((x) => x.from), { text } = looking;
+      // Databases keep their order: the one for most people comes first.
+      const all = catalog.items.filter((x) => x.category === category).sort((x, y) => (many ? x.name.localeCompare(y.name) : 0)), own = all.filter((x) => x.from), { text } = looking;
       const inTag = () => seek(all.filter((x) => !looking.tag || x.tags.includes(looking.tag)), text);
       let found = many ? inTag() : all;
       if (!found.length && looking.tag) { looking.tag = ''; found = inTag(); } // what they type is somewhere else
