@@ -76,6 +76,12 @@ Apps that need a database or other helpers, such as WordPress, Ghost, Umami and 
 
 To put an existing dump into a database, open the app: **Bring your data along** shows the command for its kind. For the files of another app, such as an uploads folder, look under **Settings → Storage that stays**. The commands run on the machine of the app, next to your file. An administrator can upload the file under **Files** and run the command under **Terminal**, all in the panel.
 
+### Find a ready-made app
+
+Under **New app → A ready-made app**, click on what you need: **Websites (CMS)**, **Media**, **Files and photos**, **Monitoring** and so on. Or type into the search field. It also understands the names of the big services: “Google Photos” finds Immich, “Trello” finds Kanboard and Vikunja, and a typing mistake does no harm. A few well-known apps stand out at the beginning, others with every visit. Under the name of each app you find the website of its makers.
+
+These apps are made by others, and Gocker downloads them from their makers when you start one. Is one missing? Start it from its image or its compose file, or [open an issue](https://github.com/boracomet/gocker/issues).
+
 ### Save an app as a ready-made one
 
 Is an app set up the way you like it? Under **Settings → As a ready-made app**, an administrator can offer it to everybody on the panel. It then stands under **New app → A ready-made app**, or under **A database** if it is one.

@@ -168,8 +168,8 @@ volumes:
 	{
 		ID: "searxng", Name: "SearXNG", Category: categoryApp, Icon: "search", Web: true, MemoryMB: 512,
 		Description: core.T(
-			"Asks many search engines at once and does not tell them who is searching. Everybody who knows the address can use it, so give it a password under Access if it is only for you.",
-			"Birçok arama motoruna aynı anda sorar ve arayanın kim olduğunu onlara söylemez. Adresi bilen herkes kullanabilir; yalnızca sizin içinse Erişim altında bir şifre verin."),
+			"Asks many search engines at once and does not tell them who is searching. Everybody who knows the address can use it. If it is only for you, choose under Domains who can open it.",
+			"Birçok arama motoruna aynı anda sorar ve arayanın kim olduğunu onlara söylemez. Adresi bilen herkes kullanabilir. Yalnızca sizin içinse Alan adları altında kimin açabileceğini seçin."),
 		Fields: []Field{address("http://localhost:8080", "SEARXNG_BASE_URL"), secretKey()},
 		Image:  "searxng/searxng:latest", Port: 8080, HealthPath: "/healthz",
 		Env:     []core.EnvVar{plain("SEARXNG_BASE_URL", "{{address}}"), secret("SEARXNG_SECRET", "{{secretKey}}")},
