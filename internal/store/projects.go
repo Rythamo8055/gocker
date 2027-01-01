@@ -109,6 +109,7 @@ func (s *Store) DeleteGroup(ctx context.Context, id string) (gone bool, err erro
 		for _, q := range []string{
 			`DELETE FROM role_grants WHERE (kind='project' AND target_id=?1) OR (kind='environment' AND target_id IN ` + inside + `)`,
 			`DELETE FROM group_env WHERE owner=?1 OR owner IN ` + inside,
+			`DELETE FROM env_set_uses WHERE owner=?1 OR owner IN ` + inside,
 			`DELETE FROM environments WHERE id=?1 OR project_id=?1`,
 			`DELETE FROM projects WHERE id=?1`,
 		} {
@@ -124,7 +125,7 @@ func (s *Store) DeleteGroup(ctx context.Context, id string) (gone bool, err erro
 
 func groupScope(owner, key string) string { return "group_env:" + owner + ":" + key }
 
-// GroupEnv returns the variables of a project or an environment: every app in it gets them.
+// GroupEnv returns the variables of a project, an environment or a set.
 func (s *Store) GroupEnv(ctx context.Context, owner string) ([]core.EnvVar, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT key, value_enc, secret, build FROM group_env WHERE owner=? ORDER BY key`, owner)
 	return collect(rows, err, func(r scanner) (v core.EnvVar, err error) {
@@ -158,18 +159,20 @@ func (s *Store) GroupEnvCounts(ctx context.Context) (map[string]int, error) {
 
 // SetGroupEnv replaces them.
 func (s *Store) SetGroupEnv(ctx context.Context, owner string, env []core.EnvVar) error {
-	return s.Tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM group_env WHERE owner=?`, owner); err != nil {
+	return s.Tx(ctx, func(tx *sql.Tx) error { return s.putGroupEnv(ctx, tx, owner, env) })
+}
+
+func (s *Store) putGroupEnv(ctx context.Context, tx *sql.Tx, owner string, env []core.EnvVar) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM group_env WHERE owner=?`, owner); err != nil {
+		return err
+	}
+	for _, v := range env {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO group_env (owner, key, value_enc, secret, build) VALUES (?,?,?,?,?)`,
+			owner, v.Key, s.Box.Seal(groupScope(owner, v.Key), v.Value), v.Secret, v.Secret && v.Build); err != nil {
 			return err
 		}
-		for _, v := range env {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO group_env (owner, key, value_enc, secret, build) VALUES (?,?,?,?,?)`,
-				owner, v.Key, s.Box.Seal(groupScope(owner, v.Key), v.Value), v.Secret, v.Secret && v.Build); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // GivenEnv returns what an app gets from its environment and its project, and the names of what it does not take.
@@ -186,7 +189,7 @@ func (s *Store) GivenEnv(ctx context.Context, app core.App) (given []core.EnvVar
 	return given, left, err
 }
 
-// PlaceEnv returns the variables of an environment and its project. The nearer one wins.
+// PlaceEnv returns the variables of an environment and its project, each with those of its sets. The nearer one wins.
 func (s *Store) PlaceEnv(ctx context.Context, environmentID string) ([]core.EnvVar, error) {
 	if environmentID == "" {
 		return []core.EnvVar{}, nil
@@ -197,15 +200,25 @@ func (s *Store) PlaceEnv(ctx context.Context, environmentID string) ([]core.EnvV
 	} else if err != nil {
 		return nil, err
 	}
-	near, err := s.GroupEnv(ctx, e.ID)
+	near, err := s.GroupWithSets(ctx, e.ID)
 	if err != nil {
 		return nil, err
 	}
-	far, err := s.GroupEnv(ctx, e.ProjectID)
+	far, err := s.GroupWithSets(ctx, e.ProjectID)
 	return under(near, far), err
 }
 
-// StartEnv returns every variable an app starts with: its own, then those of its environment and its project. A preview
+// GroupWithSets returns the variables of a project or an environment, then those of its sets.
+func (s *Store) GroupWithSets(ctx context.Context, id string) ([]core.EnvVar, error) {
+	own, err := s.GroupEnv(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	sets, err := s.setEnv(ctx, id)
+	return under(own, sets), err
+}
+
+// StartEnv returns every variable an app starts with: its own, those of its sets, then those of its environment and its project. A preview
 // has its own, then those that the app it is a copy of lets it have; a process its own, then all of its app.
 func (s *Store) StartEnv(ctx context.Context, app core.App) ([]core.EnvVar, error) {
 	own, err := s.Env(ctx, app.ID)
@@ -230,8 +243,12 @@ func (s *Store) StartEnv(ctx context.Context, app core.App) ([]core.EnvVar, erro
 		given, err := s.StartEnv(ctx, of)
 		return under(own, given), err
 	}
+	sets, err := s.SetEnvOf(ctx, app)
+	if err != nil {
+		return nil, err
+	}
 	given, _, err := s.GivenEnv(ctx, app)
-	return under(own, given), err
+	return under(under(own, sets), given), err
 }
 
 // under adds the variables of more that env does not have.

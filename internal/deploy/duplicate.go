@@ -125,6 +125,9 @@ func (s *Service) copyRest(ctx context.Context, p *core.Principal, from, made co
 	if err != nil {
 		return err
 	}
+	if err := s.st.CopyEnvSets(ctx, from.ID, made.ID); err != nil {
+		return err
+	}
 	if err := s.copyGuard(ctx, from, made); err != nil {
 		return err
 	}

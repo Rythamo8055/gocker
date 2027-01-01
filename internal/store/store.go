@@ -453,7 +453,17 @@ ALTER TABLE apps ADD COLUMN takes TEXT NOT NULL DEFAULT ''; -- which variables o
 const version15 = `
 ALTER TABLE domains ADD COLUMN cloud INTEGER NOT NULL DEFAULT 0; -- 1 = Cloudflare stands in front of it once its certificate is there`
 
-var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13, version14, version15}
+// version16 came with 0.7.23.
+const version16 = `
+CREATE TABLE env_sets ( -- variables that belong together and are used in several places; they lie in group_env
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, updated_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE env_set_uses ( -- where: owner is an app, an environment or a project
+  set_id TEXT NOT NULL REFERENCES env_sets(id) ON DELETE CASCADE, owner TEXT NOT NULL,
+  PRIMARY KEY (owner, set_id)
+) STRICT`
+
+var migrations = []string{schema, passkeys, githubApps, version03, protection, version03Last, version04, version05, version06, version07, version08, version09, version10, version11, version12, version13, version14, version15, version16}
 
 // Store is the database plus the box that seals secrets in it.
 type Store struct {

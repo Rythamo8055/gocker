@@ -63,6 +63,20 @@ func TestExportWritesNoSecret(t *testing.T) {
 	gocker(t, "export", "nope").want(t, 1, "no project called nope")
 }
 
+// The values of a package stand in none of the lists, so whoever moves to another panel has to hear of it.
+func TestExportNamesPackages(t *testing.T) {
+	f := statePanel(t)
+	f.json("GET /variable-sets", `{"items":[{"id":"set_1","name":"Mail","uses":[{"id":"app_shop","name":"Shop"},{"id":"app_far","name":"Far away"}]},{"id":"set_2","name":"Idle","uses":[]}]}`)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{{[]string{"export"}, "Mail: Shop, Far away"}, {[]string{"export", "store"}, "Mail: Shop\n"}} {
+		if r := gocker(t, c.args...); r.code != 0 || !strings.Contains(r.err, c.want) || strings.Contains(r.err, "Idle") {
+			t.Errorf("%v: %+v", c.args, r)
+		}
+	}
+}
+
 // What was just written is what is there. The one difference is a variable that is marked as a secret from now on.
 func TestExportThenApplyChangesNothing(t *testing.T) {
 	f := statePanel(t)

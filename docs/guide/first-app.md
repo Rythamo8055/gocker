@@ -143,6 +143,20 @@ Under **Projects**, every project has a page of its own with its apps, its envir
 
 An app gets all of them until you choose. In a new app, and later under **Variables** in the app, turn off **All variables of its project** and tick only what it needs: a mail worker does not have to know the key for payments. What is added to the project later does not reach such an app until you tick it there. Processes and previews of the app follow its choice.
 
+### Write a value once for several projects
+
+Mail server, payments, storage: the same keys are often needed in several projects. Write them once as a package of variables:
+
+1. Open **Settings → Shared variables** and choose **Add** under **Packages of variables**.
+2. Give it a name such as "Mail server" and paste your `.env` file, or type the variables.
+3. Tick every project, environment or single app that gets it, as many as you like, and save.
+
+When a password changes, you change it there once. Gocker then lists the running apps that need the new value and publishes them again if you want; until then they keep the old one.
+
+You can also connect a package, or take it away, in the variables of a project or an app. A value that is written there itself counts more than the one in the package, so a single project can still use another mail address.
+
+Every app that gets a package sees all its values, so make one for each service instead of one big one. Connecting one takes the right to manage the settings of the panel. An app that only takes chosen variables of its project also chooses among those of the packages there.
+
 ### Keep a project apart
 
 On the page of a project (**Projects**) you can turn on **Keep this project apart**. Its apps then have a network of their own: they reach each other as before, under the same short names, but not the apps of other projects, and those do not reach them. It is off until you turn it on.

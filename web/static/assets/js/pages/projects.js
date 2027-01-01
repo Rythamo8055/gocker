@@ -5,6 +5,7 @@ import { h, fill, btn, card, head, note, form, field, check, dialog, confirm, to
 import { icon } from '../icons.js';
 import { can } from '../main.js';
 import { envEditor } from '../parts.js';
+import { packagesField } from './sets.js';
 import { appCard, watchApps, watchUsage } from './home.js';
 import { withoutPreviews } from './previews.js';
 
@@ -38,7 +39,7 @@ export function takesField(vars, takes, own = []) {
 }
 
 // late names the apps that run with older values, and publishes them again.
-const late = (apps) => dialog(t('Saved', 'Kaydedildi'), (close) => {
+export const late = (apps) => dialog(t('Saved', 'Kaydedildi'), (close) => {
   const mine = apps.filter((a) => a.level !== 'view');
   return h('div', { class: 'stack' }, h('p', null, t('These apps get the new values when they are published again:', 'Şu uygulamalar yeni değerleri yeniden yayınlanınca alır:')),
     h('ul', { style: 'margin:0;padding-inline-start:1.2rem' }, apps.map((a) => h('li', null, h('a', { href: '#/apps/' + a.id }, a.name)))),
@@ -52,11 +53,14 @@ const late = (apps) => dialog(t('Saved', 'Kaydedildi'), (close) => {
 
 // variables edits what every app in a project or an environment gets.
 async function variables(path, title, whole) {
-  const { items, given = [] } = await get(path + '/env'), editor = envEditor(items, true, true);
-  const r = await dialog(title, (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async () => close(await put(path + '/env', { items: editor.get() })) },
+  const { items, given = [], sets } = await get(path + '/env'), editor = envEditor(items, true, true), packs = await packagesField(path.split('/').pop(), sets);
+  const r = await dialog(title, (close) => form({ footClass: 'dlg-foot', cancel: () => close(), onsubmit: async () => {
+    const { apps } = await put(path + '/env', { items: editor.get() }), more = await packs?.save() || [];
+    close({ apps: [...apps, ...more.filter((a) => !apps.some((x) => x.id === a.id))] });
+  } },
     h('p', { class: 'muted' }, whole ? t('Every app in this project gets them, in all of its environments. What stands in an environment or in the app itself counts more.', 'Bu projedeki her uygulama, tüm ortamlarda bunları alır. Ortamda ya da uygulamanın kendisinde yazan daha önceliklidir.')
       : t('Every app in this environment gets them. What stands in the app itself counts more.', 'Bu ortamdaki her uygulama bunları alır. Uygulamanın kendisinde yazan daha önceliklidir.')),
-    givenList(given.filter((v) => !items.some((i) => i.key === v.key)), t('These come from the whole project:', 'Bunlar projenin tamamından geliyor:')), editor.el), { wide: true });
+    givenList(given.filter((v) => !items.some((i) => i.key === v.key)), whole ? t('These come from its packages:', 'Bunlar paketlerinden geliyor:') : t('These come from the whole project or from packages:', 'Bunlar projenin tamamından ya da paketlerden geliyor:')), editor.el, packs?.el), { wide: true });
   if (!r) return;
   if (r.apps.length) await late(r.apps); else toast(t('Saved', 'Kaydedildi'));
 }

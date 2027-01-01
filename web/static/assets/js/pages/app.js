@@ -18,6 +18,7 @@ import { trialCard, tryFirst } from './trial.js';
 import { configCard } from './configs.js';
 import { appFileCard, fromFile, keepFromFile } from './appfile.js';
 import { allProjects, environmentField, givenList, takesField } from './projects.js';
+import { packagesField } from './sets.js';
 import { copyCard, copyNote } from './copy.js';
 import { promoteTo } from './promote.js';
 import { saveCard } from './recipes.js';
@@ -262,16 +263,18 @@ export default async function app({ params, signal, refresh }) {
   }
 
   async function variables() {
-    const [{ items, fromFile, given: placed, left, reaches }, { items: shared }] = await Promise.all([get(`/apps/${id}/env`, { signal }), can('settings.manage') ? get('/variables', { signal }) : { items: [] }]), building = a.source === 'git' && a.driver === 'docker', has = (list, v) => list.some((i) => i.key === v.key), outer = placed.filter((v) => !has(items, v)), given = fromFile.filter((v) => !has(items, v) && !has(placed, v)), editor = envEditor(items, true, building, shared), msg = h('div');
+    const [{ items, fromFile, given: placed, left, sets, reaches }, { items: shared }] = await Promise.all([get(`/apps/${id}/env`, { signal }), can('settings.manage') ? get('/variables', { signal }) : { items: [] }]), building = a.source === 'git' && a.driver === 'docker', has = (list, v) => list.some((i) => i.key === v.key), outer = placed.filter((v) => !has(items, v)), given = fromFile.filter((v) => !has(items, v) && !has(placed, v)), editor = envEditor(items, true, building, shared), msg = h('div');
+    const packs = !a.preview.of && !a.follows ? await packagesField(id, sets, signal) : null;
     // An app in a project may take all variables of it or only some. A process and a preview have those of their app.
     const picks = !a.preview.of && !a.follows && placed.length + left.length > 0 && takesField([...placed, ...left.map((key) => ({ key, value: '' }))].sort((x, y) => (x.key < y.key ? -1 : 1)), a.takes, items.map((i) => i.key));
     const project = picks && h('div', { class: 'stack-s', style: 'margin-bottom:1.25rem' }, h('p', { class: 'muted' }, t('These come from the project {0}. To use another value in this app, add one with the same name below.', 'Bunlar {0} projesinden geliyor. Bu uygulamada başka bir değer kullanmak için aşağıya aynı adla bir tane ekleyin.', a.in), ' ', h('a', { href: '#/projects/' + a.projectId }, t('See the project', 'Projeyi gör'))), picks.el);
     const save = async () => {
       const takes = picks ? picks.pick() : a.takes, other = [...takes].sort().join() !== [...a.takes].sort().join();
-      const first = other && await patch(`/apps/${id}`, { takes }), r = await put(`/apps/${id}/env`, { items: editor.get() });
+      const first = other && await patch(`/apps/${id}`, { takes }), r = await put(`/apps/${id}/env`, { items: editor.get() }), moved = await packs?.save() || [];
+      for (const v of moved.length ? [(await get(`/apps/${id}/env`, { signal })).sets] : []) sets.splice(0, sets.length, ...v);
       if (other) a.takes = takes;
       toast(t('Saved', 'Kaydedildi'));
-      if (r.needsDeploy || first.needsDeploy) needsPublish(msg);
+      if (r.needsDeploy || first.needsDeploy || moved.length) needsPublish(msg);
     };
     return h('div', { class: 'stack' }, msg, !a.preview.of && !a.follows && copyNote(a, reaches), h('section', { class: 'card' }, h('p', { class: 'muted', style: 'margin-bottom:1rem' }, t('Settings your app reads when it starts, such as passwords and keys. Stored encrypted; secret ones are never shown again.', 'Uygulamanızın başlarken okuduğu ayarlar: parolalar, anahtarlar gibi. Şifreli saklanır, gizli olanlar bir daha gösterilmez.')),
       building && h('details', { class: 'small', style: 'margin-bottom:1rem' }, h('summary', null, t('Does the build need a secret, such as a key for private packages?', 'Hazırlama sırasında gizli bir değer mi gerekiyor, örneğin özel paketlerin anahtarı?')), h('div', { class: 'stack-s muted' },
@@ -279,8 +282,8 @@ export default async function app({ params, signal, refresh }) {
         h('p', null, t('With your own Dockerfile, write this where a command needs it:', 'Kendi Dockerfile’ınızı kullanıyorsanız, gereken komutta şunu yazın:')), h('code', { class: 'break' }, 'RUN --mount=type=secret,id=NPM_TOKEN NPM_TOKEN="$(cat /run/secrets/NPM_TOKEN)" npm ci'))),
       !picks && givenList(outer, a.follows ? [t('These come from the app this is a process of. To use another value here, add one with the same name below.', 'Bunlar, süreci olduğu uygulamadan geliyor. Burada başka bir değer kullanmak için aşağıya aynı adla bir değişken ekleyin.')] : [t('These come from the app this is a preview of. To use another value in this preview, add one with the same name below.', 'Bunlar, önizlemesi olduğu uygulamadan geliyor. Bu önizlemede başka bir değer kullanmak için aşağıya aynı adla bir tane ekleyin.'), ' ', h('a', { href: `#/apps/${a.preview.of}/settings` }, t('Choose what previews get', 'Önizlemelerin ne alacağını seç'))]),
       givenList(given, t('These come from gocker.yaml in the code. To use another value, add one with the same name below.', 'Bunlar koddaki gocker.yaml dosyasından geliyor. Başka bir değer kullanmak için aşağıya aynı adla bir tane ekleyin.')),
-      locked ? h('div', { class: 'stack' }, readOnly(h('div', null, project, editor.el)), lockedNote())
-        : form({ guard: true, onsubmit: save }, project, editor.el)));
+      locked ? h('div', { class: 'stack' }, readOnly(h('div', { class: 'stack' }, project, editor.el, packs?.el)), lockedNote())
+        : form({ guard: true, onsubmit: save }, project, editor.el, packs?.el)));
   }
 
   async function addresses() {

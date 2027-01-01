@@ -209,6 +209,9 @@ func (s *Store) DeleteApp(ctx context.Context, id string) error {
 		if _, err := tx.ExecContext(ctx, `DELETE FROM alert_rules WHERE app_id=?`, id); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM env_set_uses WHERE owner=?`, id); err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM metrics WHERE app_id=?`, id); err != nil {
 			return err
 		}
@@ -257,7 +260,8 @@ func (s *Store) BuildSecretsMark(ctx context.Context, app core.App) (string, err
 		}
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT e.key, COALESCE(g.value_enc, e.value_enc) FROM app_env e LEFT JOIN shared_env g ON g.key = e.shared WHERE e.app_id IN (?1, ?4) AND e.build=1
-		UNION ALL SELECT e.key, e.value_enc FROM group_env e WHERE e.owner IN (?2, ?3) AND e.build=1 ORDER BY 1, 2`, app.ID, app.EnvironmentID, app.ProjectID, id)
+		UNION ALL SELECT e.key, e.value_enc FROM group_env e WHERE e.owner IN (?2, ?3) AND e.build=1
+		UNION ALL SELECT e.key, e.value_enc FROM group_env e JOIN env_set_uses u ON u.set_id=e.owner WHERE u.owner IN (?1, ?2, ?3, ?4) AND e.build=1 ORDER BY 1, 2`, app.ID, app.EnvironmentID, app.ProjectID, id)
 	list, err := collect(rows, err, func(r scanner) (line string, err error) {
 		var key, sealed string
 		err = r.Scan(&key, &sealed)

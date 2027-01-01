@@ -468,6 +468,18 @@ func (s *session) export(ctx context.Context, in input) error {
 			}
 		}
 	}
+	packs, err := s.packages(ctx, func(id string) bool {
+		if len(in.words) == 0 {
+			return true
+		}
+		return slices.ContainsFunc(w.apps, func(a appRow) bool { return a.ID == id && file.Apps[a.Slug].Project != nil }) ||
+			slices.ContainsFunc(projects, func(p projectRow) bool {
+				return p.ID == id || slices.ContainsFunc(p.Environments, func(e environmentRow) bool { return e.ID == id })
+			})
+	})
+	if err != nil {
+		return err
+	}
 	text, err := file.Text()
 	if err != nil {
 		return err
@@ -488,10 +500,41 @@ func (s *session) export(ctx context.Context, in input) error {
 		s.note(core.Tf("Folders of the machine are not in the file. Somebody who looks after the whole panel gives them to an app, under Settings:\n  %s",
 			"Makinenin klasörleri dosyada değil. Onları bir uygulamaya, tüm paneli yöneten biri Ayarlar altında verir:\n  %s", strings.Join(doors, "\n  ")))
 	}
+	if len(packs) > 0 {
+		s.note(core.Tf("Packages of variables are not in the file. Connect them again in the other panel, under Settings → Shared variables:\n  %s",
+			"Değişken paketleri dosyada değil. Diğer panelde Ayarlar → Ortak değişkenler altında yeniden bağlayın:\n  %s", strings.Join(packs, "\n  ")))
+	}
 	if len(left) > 0 {
 		s.note(core.Tf("You may not manage these, so their settings are not in the file:\n  %s", "Bunları yönetme yetkiniz yok, bu yüzden ayarları dosyada değil:\n  %s", strings.Join(left, "\n  ")))
 	}
 	return nil
+}
+
+// packages lists the packages of variables that are used in one of these places, for somebody who may see them.
+func (s *session) packages(ctx context.Context, here func(id string) bool) (out []string, err error) {
+	type pack struct {
+		Name string `json:"name"`
+		Uses []struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"uses"`
+	}
+	list, err := listOf[pack](ctx, s, "/variable-sets")
+	if missing := (*core.Error)(nil); forbidden(err) || errors.As(err, &missing) && missing.Status == http.StatusNotFound { // or an older panel
+		return nil, nil
+	}
+	for _, v := range list {
+		var names []string
+		for _, u := range v.Uses {
+			if here(u.ID) {
+				names = append(names, u.Name)
+			}
+		}
+		if len(names) > 0 {
+			out = append(out, v.Name+": "+strings.Join(names, ", "))
+		}
+	}
+	return out, err
 }
 
 // groupPath leads to the variables of a project or an environment.

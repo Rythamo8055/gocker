@@ -109,6 +109,7 @@ checks:
 - `limits` of a project can only be changed with a key of somebody who may change the settings of the panel. `gocker export` writes `apart` and `limits` only where they are set.
 - Ports that are open for apps are not in the file. Open them in the panel, where Gocker asks for your password.
 - Secrets that the panel does not have yet are asked for, before anything is changed. In a pipeline nobody can answer, so it stops there and changes nothing. A ready-made app makes up its own passwords.
+- Packages of variables are not in the file. `gocker export` names them and where they are connected.
 - A variable that looks like a password but is not marked as a secret is written as a name only. When you apply the file, it becomes a secret and keeps its value.
 - Without `--yes` a pipeline only sees the difference. The exit code is 1 when there is one, and 0 when the panel is already as the file says.
 - A new app is published at once. The command does not wait for that: `gocker versions APP` tells how it went, and the next `gocker apply` names the apps that never came online. With a line `access` and no `domains`, it gets no address by itself. Changes to one that is online count after its next deployment where they need one, and the command says so.

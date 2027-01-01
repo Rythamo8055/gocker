@@ -264,6 +264,15 @@ func (s *Shelf) from(ctx context.Context, app core.App, b saveBody) (recipe, err
 	if err != nil {
 		return r, err
 	}
+	sets, err := s.o.Store.SetEnvOf(ctx, app)
+	if err != nil {
+		return r, err
+	}
+	for _, e := range sets { // like shared ones: whoever makes an app from it types a value
+		if !slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == e.Key }) {
+			env = append(env, core.EnvVar{Key: e.Key, Secret: e.Secret, Shared: "set"})
+		}
+	}
 	for _, e := range env {
 		if e.Value == "" && !e.Secret && e.Shared == "" && !slices.Contains(slices.Concat(b.Make, b.Ask), e.Key) {
 			continue // the same as if it were not there, and nobody should have to fill it in

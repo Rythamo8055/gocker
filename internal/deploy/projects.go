@@ -21,6 +21,7 @@ const (
 	maxProjects     = 200
 	maxEnvironments = 10
 	maxGroupEnv     = 100
+	maxPicked       = 500 // of a project, an environment and their sets
 	maxGroupName    = 40
 )
 
@@ -82,8 +83,8 @@ func (s *Service) replace(ctx context.Context, p *core.Principal, app *core.App,
 // pickVariables reads which variables of its project an app wants. A name that is not there yet may stand in it: then
 // the app gets that variable as soon as somebody adds it.
 func pickVariables(names []string) (core.Picked, error) {
-	if len(names) > 2*maxGroupEnv {
-		return "", core.Bad("takes", "too_many_variables", core.Tf("At most %d variables fit here.", "Buraya en fazla %d değişken sığar.", 2*maxGroupEnv))
+	if len(names) > maxPicked {
+		return "", core.Bad("takes", "too_many_variables", core.Tf("At most %d variables fit here.", "Buraya en fazla %d değişken sığar.", maxPicked))
 	}
 	for _, name := range names {
 		if name != "*" && !envKey.MatchString(name) {
@@ -481,16 +482,23 @@ func (s *Service) getGroupEnv(isProject bool) gin.HandlerFunc {
 			httpx.Fail(c, err)
 			return
 		}
-		out := gin.H{"items": unseen(env)}
-		if !isProject {
-			whole, err := s.st.GroupEnv(ctx, g.project.ID)
-			if err != nil {
-				httpx.Fail(c, err)
-				return
-			}
-			out["given"] = unseen(whole)
+		sets, err := s.setRefs(ctx, g.id())
+		if err != nil {
+			httpx.Fail(c, err)
+			return
 		}
-		httpx.OK(c, out)
+		all, err := s.st.GroupWithSets(ctx, g.id())
+		if !isProject && err == nil {
+			all, err = s.st.PlaceEnv(ctx, g.id())
+		}
+		if err != nil {
+			httpx.Fail(c, err)
+			return
+		}
+		given := slices.DeleteFunc(all, func(v core.EnvVar) bool {
+			return slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == v.Key })
+		})
+		httpx.OK(c, gin.H{"items": unseen(env), "given": unseen(given), "sets": sets})
 	}
 }
 
@@ -528,7 +536,7 @@ func (s *Service) saveGroupEnv(ctx context.Context, p *core.Principal, id string
 		return g, nil, late, err
 	}
 	if len(items) > maxGroupEnv {
-		return g, nil, late, core.Bad("env", "too_many_variables", core.Tf("At most %d variables fit here.", "Buraya en fazla %d değişken sığar.", maxGroupEnv))
+		return g, nil, late, errManyVariables()
 	}
 	old, err := s.st.GroupEnv(ctx, id)
 	if err != nil {
@@ -541,34 +549,6 @@ func (s *Service) saveGroupEnv(ctx context.Context, p *core.Principal, id string
 	if err != nil || len(changed) == 0 {
 		return g, nil, late, err
 	}
-	all, err := s.st.Apps(ctx)
-	if err != nil {
-		return g, nil, late, err
-	}
-	before := map[string][]core.EnvVar{}
-	inside := slices.DeleteFunc(all, func(a core.App) bool { return !g.holds(a) })
-	for _, a := range inside {
-		if err := onHost(p, a); err != nil { // the value may decide which program an app without a container starts
-			return g, nil, late, err
-		}
-		if before[a.ID], err = s.st.StartEnv(ctx, a); err != nil {
-			return g, nil, late, err
-		}
-	}
-	if err := s.st.SetGroupEnv(ctx, id, env); err != nil {
-		return g, nil, late, err
-	}
-	for _, a := range inside {
-		after, err := s.st.StartEnv(ctx, a)
-		if err != nil {
-			return g, changed, late, err
-		}
-		if a.Follows != "" {
-			continue // it gets them with its app
-		}
-		if l := p.LevelOn(a); l >= core.LevelView && a.CurrentID != "" && !sameValues(before[a.ID], after) {
-			late = append(late, groupApp{a.ID, a.Name, l, !a.Takes.All()})
-		}
-	}
-	return g, changed, late, nil
+	late, err = s.noticed(ctx, p, g.holds, func() error { return s.st.SetGroupEnv(ctx, id, env) })
+	return g, changed, late, err
 }

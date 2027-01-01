@@ -352,7 +352,11 @@ func (s *Service) getEnv(c *gin.Context) {
 		return
 	}
 	given, left, err := s.st.GivenEnv(c.Request.Context(), app)
-	if app.Preview.Of != "" || app.Follows != "" { // what its app lets it have
+	var sets []setRef
+	if err == nil {
+		sets, err = s.setRefs(c.Request.Context(), app.ID)
+	}
+	if err == nil && (app.Preview.Of != "" || app.Follows != "") { // what its app lets it have
 		left = []string{}
 		if given, err = s.st.StartEnv(c.Request.Context(), app); err == nil {
 			given = slices.DeleteFunc(given, func(v core.EnvVar) bool {
@@ -376,7 +380,7 @@ func (s *Service) getEnv(c *gin.Context) {
 			return
 		}
 	}
-	httpx.OK(c, gin.H{"items": unseen(env), "reaches": to, "given": unseen(given), "left": left, "fromFile": f.WithEnv([]core.EnvVar{})})
+	httpx.OK(c, gin.H{"items": unseen(env), "reaches": to, "given": unseen(given), "left": left, "sets": sets, "fromFile": f.WithEnv([]core.EnvVar{})})
 }
 
 // errNoList stops a request that forgot its list. Read as an empty one it would delete everything.

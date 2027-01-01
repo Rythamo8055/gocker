@@ -102,6 +102,7 @@ An app can also [stop a version with an urgent hole](versions.md#stop-a-version-
 ## Secrets
 
 - Write passwords and keys under **Variables** and mark them as secret. They are stored encrypted and never shown again.
+- What several projects need goes into a [package of variables](first-app.md#write-a-value-once-for-several-projects). Make a small one for each service: every app that gets it can read all of it.
 - A company can leave its secrets where they are: in HashiCorp Vault, OpenBao, AWS Secrets Manager, Azure Key Vault, Doppler, Google Secret Manager, Infisical, 1Password or Bitwarden Secrets Manager. Connect the store under **Settings → Shared variables**. The form names the steps to a key that may only read, and **Try it** says what is wrong with it. Then give a shared variable the name of a secret there instead of a value.
 - Gocker reads these secrets again for every new version. When the store does not answer, the last value counts and the panel says so.
 - One store can be connected at a time. Key vaults of Azure must have an address that ends in `vault.azure.net`, and the regions of Amazon in China are not supported. An Infisical of your own must be new enough to know version 4 of its secrets API.

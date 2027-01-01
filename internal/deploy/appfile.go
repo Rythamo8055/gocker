@@ -231,10 +231,14 @@ func (s *Service) writeFile(ctx context.Context, app core.App) (text string, hid
 	if err != nil {
 		return "", nil, err
 	}
+	sets, err := s.st.SetEnvOf(ctx, app)
+	if err != nil {
+		return "", nil, err
+	}
 	env = f.WithEnv(env)
 	text, hidden, err = appfile.Write(app, env, vols)
-	for _, v := range given { // another project would not have them
-		if !slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == v.Key }) {
+	for _, v := range slices.Concat(sets, given) { // another project would not have them
+		if !slices.Contains(hidden, v.Key) && !slices.ContainsFunc(env, func(o core.EnvVar) bool { return o.Key == v.Key }) {
 			hidden = append(hidden, v.Key)
 		}
 	}

@@ -16,6 +16,7 @@ import { startupCard } from './startup.js';
 import { possible, elsewhere, create, use } from '../passkey.js';
 import certs from './certs.js';
 import { vaultCard, place } from './vault.js';
+import { packages } from './sets.js';
 
 const RELEASES = 'https://github.com/boracomet/gocker/releases';
 
@@ -26,7 +27,7 @@ export default async function settings({ params, signal, refresh }) {
 
   // Variables that several apps use, such as the address of a mail server.
   async function variables() {
-    const [{ items }, vault] = await Promise.all([get('/variables', { signal }), get('/vault', { signal })]);
+    const [{ items }, vault, packs] = await Promise.all([get('/variables', { signal }), get('/vault', { signal }), packages(signal, refresh)]);
     // where lets people choose between a value of its own and one that stays in the vault.
     const where = (v, own) => {
       if (!vault.connected && !v?.source) return own;
@@ -47,7 +48,7 @@ export default async function settings({ params, signal, refresh }) {
       where(v, [field('value', t('Value', 'Değer'), { mono: true, type: v?.secret ? 'password' : 'text', value: v?.value || '', autocomplete: 'off', placeholder: v?.secret ? t('hidden, type to replace', 'gizli, değiştirmek için yazın') : '' }),
         !v?.secret && check('secret', t('Secret', 'Gizli'), !v, t('It is never shown again. You can still replace it.', 'Bir daha gösterilmez. Yine de değiştirebilirsiniz.'))])));
     const remove = async (v) => { if (await confirm(t('Delete {0}?', '{0} silinsin mi?', v.key), t('This cannot be undone.', 'Bu geri alınamaz.'), t('Delete', 'Sil'), { danger: true })) { await del('/variables/' + encodeURIComponent(v.key)); refresh(); } };
-    return h('div', { class: 'stack-l' }, h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Shared variables', 'Ortak değişkenler')), btn(t('Add', 'Ekle'), () => edit(), { icon: 'plus', kind: 's' })),
+    return h('div', { class: 'stack-l' }, packs, h('section', { class: 'card flush' }, h('div', { class: 'between' }, h('h2', null, t('Single shared variables', 'Tek tek ortak değişkenler')), btn(t('Add', 'Ekle'), () => edit(), { icon: 'plus', kind: 's' })),
       h('p', { class: 'muted', style: 'padding:0 1.25rem .8rem' }, t('Write a value once and use it in several apps, such as the address and password of your mail server. An app only gets it when you add it under its variables.', 'Bir değeri bir kez yazın, birden çok uygulamada kullanın; örneğin posta sunucunuzun adresini ve parolasını. Uygulama onu yalnızca siz değişkenlerine eklediğinizde alır.')),
       h('div', { class: 'list' }, items.map((v) => h('div', null, h('div', { class: 'grow' }, h('strong', { class: 'mono break' }, v.key), h('div', { class: 'small muted break' }, v.source ? [t('from the vault:', 'kasadan:'), ' ', h('span', { class: 'mono' }, v.source)] : v.secret ? t('hidden', 'gizli') : v.value || t('empty', 'boş')),
         tx(v.problem) && h('div', { class: 'small' }, tx(v.problem), ' ', t('The value read {0} still counts.', '{0} okunan değer hâlâ geçerli.', ago(v.readAt))),
