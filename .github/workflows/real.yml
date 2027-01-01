@@ -8,6 +8,9 @@ on:
       only:
         description: "Only one of them: holes, recipes, catalog, share, podman, vault, git, movein, takeover, everyday, storages, fuzz or laravel"
         default: ""
+      apps:
+        description: "With catalog: only these ready-made apps, such as: homarr nocodb"
+        default: ""
   schedule:
     - cron: "17 3 * * 1"
 
@@ -73,6 +76,7 @@ jobs:
         env:
           GOCKER_TEMPLATE_TEST: "1"
           GOCKER_TEMPLATE_PART: ${{ matrix.part }}
+          GOCKER_TEMPLATE_APPS: ${{ inputs.apps }}
         run: go test -count=1 -timeout 85m -v -run TestReadyMadeApps ./cmd/gocker
 
   everyday:

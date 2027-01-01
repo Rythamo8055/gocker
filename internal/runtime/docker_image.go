@@ -77,7 +77,16 @@ type image struct {
 		Labels     labels
 		Volumes    map[string]struct{}
 		WorkingDir string
+		Entrypoint []string
+		Cmd        []string
 	}
+}
+
+// startsAsFirst tells whether the image brings a program that has to be the very first one in its container, as those
+// built on s6-overlay do. Behind the small helper of the engine it gives up: "can only run as pid 1".
+func (i image) startsAsFirst() bool {
+	line := slices.Concat(i.Config.Entrypoint, i.Config.Cmd)
+	return len(line) > 0 && line[0] == "/init"
 }
 
 func (e *engine) image(ctx context.Context, ref string) (image, error) {

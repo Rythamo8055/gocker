@@ -23,6 +23,7 @@ import (
 // templateFields is what a person has to fill in, because Gocker cannot know it.
 var templateFields = map[string][]m{
 	"ghost":      {{"key": "address", "value": "http://news.example.com"}},
+	"bookstack":  {{"key": "address", "value": "http://try-bookstack.localhost"}},
 	"wikijs":     {{"key": "email", "value": "owner@example.com"}},
 	"directus":   {{"key": "email", "value": "owner@example.com"}},
 	"joomla":     {{"key": "email", "value": "owner@example.com"}},
@@ -73,6 +74,17 @@ func TestReadyMadeApps(t *testing.T) {
 	b.call("GET", "/catalog", nil, &list, 200)
 	if len(list.Items) == 0 {
 		t.Fatal("no ready-made apps")
+	}
+	if only := strings.Fields(os.Getenv("GOCKER_TEMPLATE_APPS")); len(only) > 0 {
+		kept := list.Items[:0]
+		for _, x := range list.Items {
+			if slices.Contains(only, x.ID) {
+				kept = append(kept, x)
+			}
+		}
+		if list.Items = kept; len(kept) != len(only) {
+			t.Fatalf("of %q there are only %v", only, kept)
+		}
 	}
 	create := func(t *testing.T, id, name string, env []m) site {
 		var a appAnswer

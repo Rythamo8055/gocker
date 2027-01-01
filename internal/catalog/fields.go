@@ -84,6 +84,12 @@ func address(def, variable string) Field {
 			"Bunun için bir alan adınız varsa yazın, örneğin https://uygulama.example.com. Sonradan eklerseniz adresini %s değişkenine yazın.", variable)}
 }
 
+// mainAddress is for an app that sends every visitor to the address it was told, so without one nobody gets in.
+func mainAddress() Field {
+	return Field{Key: "address", Label: core.T("Web address", "Web adresi"), rule: urlRule,
+		Help: core.T("The address your visitors will use. All links lead there, so it has to be right. If it changes later, type the new one into the variable ADDRESS.", "Ziyaretçilerinizin kullanacağı adres. Tüm bağlantılar oraya gider, bu yüzden doğru olmalıdır. Sonradan değişirse yenisini ADDRESS değişkenine yazın.")}
+}
+
 func line(label core.Text, value string) Connection { return Connection{Label: label, Value: value} }
 
 func hidden(label core.Text, value string) Connection {

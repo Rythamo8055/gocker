@@ -82,7 +82,7 @@ func (d *Docker) createRequest(e *engine, panel string, s core.InstanceSpec, img
 			CapDrop:     droppedCaps,
 			SecurityOpt: []string{"no-new-privileges"},
 			LogConfig:   &logConfig{Type: "json-file", Config: map[string]string{"max-size": "10m", "max-file": "3"}},
-			Init:        new(true),
+			Init:        new(s.App.RunCmd != "" || !img.startsAsFirst()),
 		},
 	}
 	r.HostConfig.RestartPolicy = &struct{ Name string }{"unless-stopped"}

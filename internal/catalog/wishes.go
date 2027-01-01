@@ -69,7 +69,7 @@ volumes:
 		Description: core.T(
 			"Instructions and knowledge, ordered like books with chapters and pages. It brings its own database. Sign in with admin@admin.com and the password “password”, and change both at once.",
 			"Talimatlar ve bilgiler, bölümleri ve sayfaları olan kitaplar gibi düzenli. Veritabanı içinde gelir. admin@admin.com ve “password” şifresiyle girin, ikisini de hemen değiştirin."),
-		Fields:  []Field{address("http://localhost", "ADDRESS"), hexKey("appKey", 32, core.T("Secret key", "Gizli anahtar")), insidePassword()},
+		Fields:  []Field{mainAddress(), hexKey("appKey", 32, core.T("Secret key", "Gizli anahtar")), insidePassword()},
 		Service: "bookstack", Port: 80, HealthPath: "/status", StartTime: slowStart,
 		Env: []core.EnvVar{plain("ADDRESS", "{{address}}"), secret("APP_KEY", "{{appKey}}"), secret("DB_PASSWORD", "{{dbPassword}}")},
 		Compose: `services:
@@ -180,13 +180,13 @@ volumes:
 		Description: core.T(
 			"Remembers what you own, where it lies and until when it has a guarantee. Create your account right away and then set the variable HBOX_OPTIONS_ALLOW_REGISTRATION to false, so that nobody else can join.",
 			"Nelere sahip olduğunuzu, nerede durduklarını ve garantilerinin ne zaman bittiğini hatırlar. Hesabınızı hemen oluşturun, sonra HBOX_OPTIONS_ALLOW_REGISTRATION değişkenini false yapın ki başka kimse katılamasın."),
-		Fields: []Field{},
+		Fields: []Field{hexKey("pepper", 64, core.T("Secret key", "Gizli anahtar"))},
 		Image:  "ghcr.io/sysadminsmedia/homebox:0", Port: 7745, HealthPath: "/api/v1/status",
-		Env:     []core.EnvVar{plain("HBOX_OPTIONS_ALLOW_REGISTRATION", "true"), plain("HBOX_OPTIONS_ALLOW_ANALYTICS", "false")},
+		Env:     []core.EnvVar{secret("HBOX_AUTH_API_KEY_PEPPER", "{{pepper}}"), plain("HBOX_OPTIONS_ALLOW_REGISTRATION", "true"), plain("HBOX_OPTIONS_ALLOW_ANALYTICS", "false")},
 		Volumes: []core.Volume{volume("data", "/data")},
 	},
 	{
-		ID: "nocodb", Name: "NocoDB", Category: categoryApp, Icon: "stack", Web: true, MemoryMB: 768,
+		ID: "nocodb", Name: "NocoDB", Category: categoryApp, Icon: "stack", Web: true, MemoryMB: 1536,
 		Description: core.T(
 			"Works with a database as with a spreadsheet: tables, forms and boards for the whole team. The first visitor creates the owner account, so open it right away.",
 			"Veritabanıyla bir hesap tablosu gibi çalışın: bütün ekip için tablolar, formlar ve panolar. İlk giren kişi sahip hesabını oluşturur, bu yüzden hemen açın."),
@@ -275,6 +275,8 @@ volumes:
 			"Bütün uygulamalarınız için fareyle düzenlenen bir başlangıç sayfası. İlk giren kişi kurulumu yapar, bu yüzden hemen açın."),
 		Fields: []Field{hexKey("encryptionKey", 64, core.T("Secret key", "Gizli anahtar"))},
 		Image:  "ghcr.io/homarr-labs/homarr:latest", Port: 7575, StartTime: slowStart,
+		// PORT is meant for its inner part only. With the port of the whole app in it, two programs want the same one.
+		Command: `PORT=3000 exec /app/entrypoint.sh sh run.sh`,
 		Env:     []core.EnvVar{secret("SECRET_ENCRYPTION_KEY", "{{encryptionKey}}")},
 		Volumes: []core.Volume{volume("data", "/appdata")},
 	},
@@ -319,6 +321,7 @@ volumes:
   firefly:
     image: fireflyiii/core:version-6
     restart: unless-stopped
+    stop_signal: SIGTERM # it does not hear the one its image names and would be waited for
     depends_on:
       db: {condition: service_healthy}
     environment:
@@ -357,8 +360,8 @@ volumes:
 			"Looks into your PostgreSQL databases and changes them, with all the tools of its makers. Add a server there with the name and the password from the page of your database.",
 			"PostgreSQL veritabanlarınızın içine bakın ve değiştirin; yapımcılarının bütün araçlarıyla. Veritabanınızın sayfasındaki ad ve şifreyle orada bir sunucu ekleyin."),
 		Fields: []Field{adminEmail(), adminPassword()},
-		Image:  "dpage/pgadmin4:9", Port: 80, HealthPath: "/misc/ping", StartTime: slowStart,
-		Env:        []core.EnvVar{plain("PGADMIN_DEFAULT_EMAIL", "{{email}}"), secret("PGADMIN_DEFAULT_PASSWORD", "{{adminPassword}}")},
+		Image:  "dpage/pgadmin4:9", Port: 8080, HealthPath: "/misc/ping", StartTime: slowStart,
+		Env:        []core.EnvVar{plain("PGADMIN_DEFAULT_EMAIL", "{{email}}"), secret("PGADMIN_DEFAULT_PASSWORD", "{{adminPassword}}"), plain("PGADMIN_LISTEN_PORT", "8080")},
 		Volumes:    []core.Volume{volume("data", "/var/lib/pgadmin")},
 		Connection: signIn("PGADMIN_DEFAULT_EMAIL", "PGADMIN_DEFAULT_PASSWORD"),
 	},

@@ -113,11 +113,7 @@ volumes:
 		Description: core.T(
 			"A blog or magazine with a calm editor, newsletters and members. It brings its own database. Open the page /ghost right away, because its first visitor creates the owner account.",
 			"Sade bir düzenleyicisi, bültenleri ve üyeleri olan bir blog ya da dergi. Veritabanı içinde gelir. /ghost sayfasını hemen açın, çünkü oraya ilk giren kişi sahip hesabını oluşturur."),
-		Fields: []Field{
-			{Key: "address", Label: core.T("Web address", "Web adresi"), rule: urlRule,
-				Help: core.T("The address your visitors will use. All links lead there, so it has to be right. If it changes later, type the new one into the variable ADDRESS.", "Ziyaretçilerinizin kullanacağı adres. Tüm bağlantılar oraya gider, bu yüzden doğru olmalıdır. Sonradan değişirse yenisini ADDRESS değişkenine yazın.")},
-			insidePassword(),
-		},
+		Fields:  []Field{mainAddress(), insidePassword()},
 		Service: "ghost", Port: 2368, StartTime: slowStart,
 		Env:        []core.EnvVar{plain("ADDRESS", "{{address}}"), secret("DB_PASSWORD", "{{dbPassword}}")},
 		Connection: []Connection{line(core.T("Editor page", "Düzenleme sayfası"), "/ghost")},

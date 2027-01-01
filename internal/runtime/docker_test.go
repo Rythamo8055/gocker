@@ -47,6 +47,24 @@ func panelOf(t *testing.T, d *Docker) string {
 	return panel
 }
 
+// Images built on s6-overlay end at once when anything runs before them.
+func TestDockerLetsAnImageStartFirst(t *testing.T) {
+	d := newFakeEngine(t).driver(t.TempDir())
+	var own, plain image
+	own.Config.Entrypoint, plain.Config.Entrypoint = []string{"/init"}, []string{"/entrypoint.sh"}
+	spec := dockerSpec()
+	for _, x := range []struct {
+		img  image
+		cmd  string
+		init bool
+	}{{own, "", false}, {own, "npm start", true}, {plain, "", true}} {
+		spec.App.RunCmd = x.cmd
+		if r := d.createRequest(&engine{}, "pnl_1", spec, x.img, 0, nil); *r.HostConfig.Init != x.init {
+			t.Errorf("%v %q: init %v", x.img.Config.Entrypoint, x.cmd, *r.HostConfig.Init)
+		}
+	}
+}
+
 func TestDockerStart(t *testing.T) {
 	f := newFakeEngine(t)
 	f.user = "node"
