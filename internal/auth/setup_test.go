@@ -2,11 +2,13 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"os"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/boracomet/gocker/internal/core"
 )
@@ -61,6 +63,29 @@ func TestSetup(t *testing.T) {
 		t.Error("setup should not be needed")
 	}
 	v.want(409, "already_set_up", "POST", "/setup", setupBody(token, "c@example.com"))
+}
+
+// The panel and the command gocker setup-token may both make the code. Whoever reads it while the other one still
+// writes must not throw it away: somebody could hold it in their hands already.
+func TestSetupTokenIsNotTakenWhileItIsWritten(t *testing.T) {
+	e := newEnv(t)
+	f, err := os.Create(e.s.setupFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, got := core.NewSecret(secretBytes), make(chan string, 1)
+	go func() {
+		token, _, _ := e.s.SetupToken(context.Background())
+		got <- token
+	}()
+	time.Sleep(30 * time.Millisecond)
+	_, err = f.WriteString(want + "\n")
+	if err = errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if token := <-got; token != want {
+		t.Errorf("another code: %q instead of %q", token, want)
+	}
 }
 
 func TestShortSetupTokenIsReplaced(t *testing.T) {

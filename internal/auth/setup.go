@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -42,19 +43,24 @@ func (s *Service) SetupToken(ctx context.Context) (token string, needed bool, er
 }
 
 func (s *Service) readSetupFile() (string, error) {
-	b, err := os.ReadFile(s.setupFile())
-	if err != nil {
-		return "", err
-	}
-	token := strings.TrimSpace(string(b))
-	if len(token) != secretLen {
-		// Half written or edited: a short token would be easy to guess.
-		if err := os.Remove(s.setupFile()); err != nil {
+	for try := 0; ; try++ {
+		b, err := os.ReadFile(s.setupFile())
+		if err != nil {
 			return "", err
 		}
-		return "", os.ErrNotExist
+		if token := strings.TrimSpace(string(b)); len(token) == secretLen {
+			return token, nil
+		}
+		if try == 10 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond) // somebody else may be writing it right now, and that one will be valid
 	}
-	return token, nil
+	// Left half written, or edited: a short token would be easy to guess.
+	if err := os.Remove(s.setupFile()); err != nil {
+		return "", err
+	}
+	return "", os.ErrNotExist
 }
 
 func writeNew(path, text string) error {
